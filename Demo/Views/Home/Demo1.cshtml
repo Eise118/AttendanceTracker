@@ -1,0 +1,36 @@
+﻿@* @model IEnumerable<Student>
+
+@{
+    ViewBag.Title = "Home | Demo 1 - Filtering";
+}
+
+<p>
+    <a href="?">All</a>
+
+    @foreach (var p in ViewBag.Programs)
+    {
+        <text>|</text>
+        <a href="?programId=@p.Id">@p.Id</a>
+    }
+</p>
+
+<p>@Model.Count() record(s)</p>
+
+<table class="table">
+    <tr>
+        <th>Id</th>
+        <th>Name</th>
+        <th>Gender</th>
+        <th>Program</th>
+    </tr>
+
+    @foreach (var s in Model)
+    {
+        <tr>
+            <td>@s.Id</td>
+            <td>@s.Name</td>
+            <td>@s.Gender</td>
+            <td>@s.ProgramId</td>
+        </tr>
+    }
+</table> *@

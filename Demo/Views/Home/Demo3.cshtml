@@ -1,0 +1,38 @@
+﻿@* @model IEnumerable<Student>
+
+@{
+    ViewBag.Title = "Home | Demo 3 - Sorting";
+    string[] fields = ["Id", "Name", "Gender", "Program"];
+}
+
+<p>@Model.Count() record(s)</p>
+
+<table class="table">
+    <tr>
+        @foreach (var f in fields)
+        {
+            string d = "asc";
+            string c = "";
+
+            if (f == ViewBag.Sort)
+            {
+                d = ViewBag.Dir == "des" ? "asc" : "des";
+                c = ViewBag.Dir;
+            }
+
+            <th>
+                <a href="?sort=@f&dir=@d" class="@c">@f</a>
+            </th>
+        }
+    </tr>
+
+    @foreach (var s in Model)
+    {
+        <tr>
+            <td>@s.Id</td>
+            <td>@s.Name</td>
+            <td>@s.Gender</td>
+            <td>@s.ProgramId</td>
+        </tr>
+    }
+</table> *@

@@ -1,0 +1,32 @@
+﻿@* @model IEnumerable<Student>
+
+@{
+    ViewBag.Title = "Home | Demo 2 - Searching";
+}
+
+<form>
+    @Html.TextBox("name", "",
+                  new { type = "search", autofocus = "", data_trim = "" })
+    <button>Search</button>
+</form>
+
+<p>@Model.Count() record(s)</p>
+
+<table class="table">
+    <tr>
+        <th>Id</th>
+        <th>Name</th>
+        <th>Gender</th>
+        <th>Program</th>
+    </tr>
+
+    @foreach (var s in Model)
+    {
+        <tr>
+            <td>@s.Id</td>
+            <td>@s.Name</td>
+            <td>@s.Gender</td>
+            <td>@s.ProgramId</td>
+        </tr>
+    }
+</table> *@
