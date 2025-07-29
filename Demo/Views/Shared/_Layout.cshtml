@@ -12,17 +12,78 @@
 </head>
 <body>
     <header>
-        <h1><a href="/">Database SELECT (Continued)</a></h1>
+        
+        @{
+			string headerTitle = "Login Page";
+        
+            @if (User.Identity!.IsAuthenticated)
+            {
+                if(User.IsInRole("Admin"))
+                {
+                    headerTitle = "Admin Dashboard";
+                }
+                else if (User.IsInRole("Teacher"))
+                {
+                    headerTitle = "Teacher Dashboard";
+                }
+                else if (User.IsInRole("Student"))
+                {
+                    headerTitle = "Student Dashboard";
+			    }
+            }
+
+        }
+
+		<h1>@headerTitle</h1>
+
+        @if (User.Identity.IsAuthenticated)
+        {
+            <p>Welcome, @User.Identity.Name!</p>
+            <div>
+                @(User.IsInRole("Student") ? "Student" : "")
+                @(User.IsInRole("Teacher") ? "Teacher" : "")
+                @(User.IsInRole("Admin") ? "Admin" : "")
+            </div>
+        }
+        else
+        {
+            <p>Please log in to access your dashboard.</p>
+		}
+
+
+
+
     </header>
 
     <nav>
-        <a href="/">Index</a>
-        <a href="/Home/Demo1">Demo 1</a>
-        <a href="/Home/Demo2">Demo 2</a>
-        <a href="/Home/Demo3">Demo 3</a>
-        <a href="/Home/Demo4">Demo 4</a>
-        <a href="/Home/Demo5">Demo 5</a>
-        <div></div>
+        <a href="/">Home</a>
+
+        @if (User.Identity!.IsAuthenticated)
+        {
+            if (User.IsInRole("Student"))
+            {
+                <a href="/Student/ViewAttendance">View Attendance</a>
+                <a href="/Student/ViewClasses">View Classes</a>
+            }
+            else if (User.IsInRole("Teacher"))
+            {
+                <a href="/Teacher/ManageClasses">Manage Classes</a>
+                <a href="/Teacher/ManageAttendance">Manage Attendance</a>
+            }
+            else if (User.IsInRole("Admin"))
+            {
+                <a href="/Admin/ManageUsers">Manage Users</a>
+                <a href="/Admin/Dashboard">Dashboard</a>
+            }
+
+            <div class="spacer"></div>
+            <a href="/Account/Logout">Logout</a>
+        }
+        else
+        {
+            <a href="/Account/SignUp">Sign Up</a>
+            <a href="/Account/Login">Login</a>
+        }
     </nav>
 
     <main>

@@ -1,0 +1,54 @@
+﻿@model UserVM
+@{
+    ViewBag.Title = "Sign Up Page";
+}
+
+<form class="form" method="post" enctype="multipart/form-data">
+    <div asp-validation-summary="All" class="text-danger"></div>
+
+    <label asp-for="Id">User ID</label>
+    <input asp-for="Id" data-upper data-trim />
+    <span asp-validation-for="Id" class="text-danger"></span>
+    @* <small class="form-text text-muted">Format: 2 digits, 3 uppercase letters, 5 digits (e.g., 12ABC12345)</small> *@
+
+    <label asp-for="Name">Full Name</label>
+    <input asp-for="Name" data-trim />
+    <span asp-validation-for="Name" class="text-danger"></span>
+
+    <label asp-for="Email">Email Address</label>
+    <input asp-for="Email" type="email" data-trim />
+    <span asp-validation-for="Email" class="text-danger"></span>
+
+    <label asp-for="Password">Password</label>
+    <input asp-for="Password" type="password" />
+    <span asp-validation-for="Password" class="text-danger"></span>
+
+    <label asp-for="Phone">Phone Number</label>
+    <input asp-for="Phone" data-trim />
+    <span asp-validation-for="Phone" class="text-danger"></span>
+
+    <label>Gender</label>
+    <div>
+        <label>
+            <input type="radio" asp-for="Gender" value="M" checked /> Male
+        </label>
+        <label>
+            <input type="radio" asp-for="Gender" value="F" /> Female
+        </label>
+    </div>
+    <span asp-validation-for="Gender" class="text-danger"></span>
+
+    <label asp-for="Role">Role</label>
+    <select asp-for="Role">
+        <option value="">-- Select Role --</option>
+        <option value="Student">Student</option>
+        <option value="Teacher">Teacher</option>
+        <option value="Admin">Admin</option>
+    </select>
+    <span asp-validation-for="Role" class="text-danger"></span>
+
+    <section style="margin-top: 1rem;">
+        <button type="submit">Register</button>
+        <button type="reset">Reset</button>
+    </section>
+</form>

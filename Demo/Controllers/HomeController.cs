@@ -15,9 +15,7 @@ public class HomeController : Controller
     // GET: Home/Index
     public IActionResult Index()
     {
-        var m = db.Students;
-
-        return View(m);
+        return View();
     }
 
     // GET: Home/Detail

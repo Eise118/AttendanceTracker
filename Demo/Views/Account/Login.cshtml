@@ -1,36 +1,44 @@
-﻿@* @model IVMrable<Student>
-
+﻿@model UserLoginVM
 @{
-    ViewBag.Title = "Home | Demo 1 - Filtering";
+    ViewBag.Title = "Login Page";
 }
 
-<p>
-    <a href="?">All</a>
+@* <form asp-action="Login" method="post">
+    <div>
+        <label asp-for="Id">User ID</label>
+        <input asp-for="Id" />
+        @* <span asp-validation-for="Id" class="text-danger"></span> 
+    </div>
 
-    @foreach (var p in ViewBag.Programs)
-    {
-        <text>|</text>
-        <a href="?programId=@p.Id">@p.Id</a>
-    }
-</p>
+    <div>
+        <label asp-for="Password"></label>
+        <input asp-for="Password" type="password" />
+    </div>
 
-<p>@Model.Count() record(s)</p>
+    <button type="submit">Login</button>
 
-<table class="table">
-    <tr>
-        <th>Id</th>
-        <th>Name</th>
-        <th>Gender</th>
-        <th>Program</th>
-    </tr>
+</form> *@
 
-    @foreach (var s in Model)
-    {
-        <tr>
-            <td>@s.Id</td>
-            <td>@s.Name</td>
-            <td>@s.Gender</td>
-            <td>@s.ProgramId</td>
-        </tr>
-    }
-</table> *@
+<form class="form" method="post">
+
+    <div asp-validation-summary="ModelOnly"></div>
+
+    <label asp-for="Id">User ID</label>
+    <input asp-for="Id" />
+    <span asp-validation-for="Id"></span>
+
+    <label asp-for="Password"></label>
+    <input asp-for="Password">
+    <span asp-validation-for="Password"></span>
+
+    <br>
+    <label>
+        <input asp-for="RememberMe">Remember Me
+    </label>
+    <br>
+
+    <section>
+        <button>Login</button>
+        <button type="reset">Reset</button>
+    </section>
+</form>
