@@ -1,0 +1,61 @@
+﻿.attendance-card {
+        border-radius: 10px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    }
+
+    .attendance-header {
+        background-color: #4a6fdc;
+        color: white;
+        padding: 15px;
+        border-radius: 10px 10px 0 0;
+    }
+
+    .today-class-header, .attendance-history-header {
+        font-size: 1.2rem;
+        font-weight: bold;
+        margin-bottom: 10px;
+        padding-bottom: 8px;
+        border-bottom: 2px solid #eee;
+    }
+
+    .today-class-content {
+        padding: 15px;
+        background-color: #f8f9fa;
+        border-radius: 8px;
+    }
+
+    .attendance-status {
+        margin-top: 8px;
+        font-style: italic;
+    }
+
+        .attendance-status.marked {
+            font-weight: bold;
+        }
+
+    .no-class {
+        padding: 20px;
+        background-color: #f8f9fa;
+        text-align: center;
+        border-radius: 8px;
+    }
+
+    .attendance-history {
+        margin-top: 20px;
+    }
+
+    .attendance-summary .card {
+        border-radius: 8px;
+    }
+
+    .table-responsive {
+        margin-top: 15px;
+    }
+
+    .badge {
+        font-size: 0.9rem;
+    }
+
+    .alert {
+        border-radius: 5px;
+    }

@@ -17,17 +17,6 @@ public class AccountController : Controller
         this.env = env;
     }
 
-    //public IActionResult Login()
-    //{
-    //    return View();
-    //}
-
-    //public bool CheckId(string id)
-    //{
-    //    // No existing product with the given id
-    //    return db.Users.Any(u => u.Id == vm.Id);
-    //}
-
     public IActionResult CheckUserId(string id)
     {
         bool available = !db.Users.Any(u => u.Id == id);
@@ -57,23 +46,28 @@ public class AccountController : Controller
 
             if (user != null && hp.VerifyPassword(user.Hash, vm.Password))
             {
-                // Sign in using helper 
-                hp.SignIn(user.Id, user.Name, user.Role,  vm.RememberMe);
+                string role = user.Role;
+                
+                // Debug the role
+                Console.WriteLine($"User role sign in is {role}");
+                
+                hp.SignIn(user.Id, user.Name, role, vm.RememberMe);
 
-                // Set session or cookie for logged-in user
+                // Set session variables
                 HttpContext.Session.SetString("UserId", user.Id);
+                HttpContext.Session.SetString("UserName", user.Name);
+                HttpContext.Session.SetString("UserRole", role);
 
-                //Reedirect based on Role
-
-                if (user.Role == "Student")
+                // Redirect based on Role
+                if (role == "Student")
                 {
                     return RedirectToAction("Index", "Student");
                 }
-                else if (user.Role == "Teacher")
+                else if (role == "Teacher")
                 {
                     return RedirectToAction("Index", "Teacher");
                 }
-                else if (user.Role == "Admin")
+                else if (role == "Admin")
                 {
                     return RedirectToAction("Index", "Admin");
                 }
@@ -96,31 +90,62 @@ public class AccountController : Controller
     [HttpPost]
     public IActionResult SignUp(UserVM vm)
     {
-        // Log validation state
-        foreach (var state in ModelState)
-        {
-            if (state.Value.Errors.Count > 0)
-            {
-                Console.WriteLine($"Error in {state.Key}: {string.Join(", ", state.Value.Errors.Select(e => e.ErrorMessage))}");
-            }
-        }
-
         if (ModelState.IsValid)
         {
-            db.Users.Add(new()
+            // Create the appropriate user type based on the selected role
+            switch (vm.Role)
             {
-                Id = vm.Id,
-                Name = vm.Name,
-                Email = vm.Email,
-                Hash = hp.HassPassword(vm.Password), // Hash the password
-                Phone = vm.Phone ?? "",
-                Gender = vm.Gender,
-                Status = "Active",
-                //Role = vm.Role
-            });
+                case "Student":
+                    var student = new DB.Student
+                    {
+                        Id = vm.Id,
+                        Name = vm.Name,
+                        Email = vm.Email,
+                        Hash = hp.HassPassword(vm.Password),
+                        Phone = vm.Phone ?? "",
+                        Gender = vm.Gender,
+                        Status = "Active",
+                        CourseId = 1, // Default course ID 
+                        Group = "G1", // Default group 
+                        EnrollmentDate = DateTime.Now
+                    };
+                    db.Students.Add(student);
+                    break;
+
+                case "Teacher":
+                    var teacher = new DB.Teacher
+                    {
+                        Id = vm.Id,
+                        Name = vm.Name,
+                        Email = vm.Email,
+                        Hash = hp.HassPassword(vm.Password),
+                        Phone = vm.Phone ?? "",
+                        Gender = vm.Gender,
+                        Status = "Active"
+                    };
+                    db.Teachers.Add(teacher);
+                    break;
+
+                case "Admin":
+                    var admin = new DB.Admin
+                    {
+                        Id = vm.Id,
+                        Name = vm.Name,
+                        Email = vm.Email,
+                        Hash = hp.HassPassword(vm.Password),
+                        Phone = vm.Phone ?? "",
+                        Gender = vm.Gender,
+                        Status = "Active"
+                    };
+                    db.Admins.Add(admin);
+                    break;
+
+                default:
+                    ModelState.AddModelError("Role", "Please select a valid role");
+                    return View(vm);
+            }
+
             db.SaveChanges();
-
-
             TempData["Info"] = "Register successfully. Please login.";
             return RedirectToAction("Login");
         }

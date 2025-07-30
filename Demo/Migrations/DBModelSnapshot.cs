@@ -264,7 +264,7 @@ namespace Demo.Migrations
             modelBuilder.Entity("Demo.Models.DB+Student", b =>
                 {
                     b.HasOne("Demo.Models.DB+Course", "Course")
-                        .WithMany()
+                        .WithMany("Students")
                         .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -275,6 +275,11 @@ namespace Demo.Migrations
             modelBuilder.Entity("Demo.Models.DB+Classroom", b =>
                 {
                     b.Navigation("ClassroomStudents");
+                });
+
+            modelBuilder.Entity("Demo.Models.DB+Course", b =>
+                {
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("Demo.Models.DB+Student", b =>

@@ -136,6 +136,8 @@ public class DB : DbContext
 
         [MaxLength(3)]
         public string CourseCode { get; set; }
+
+        public List<Student> Students { get; set; } = [];  
     }
 
 

@@ -1,5 +1,57 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
+﻿@model IEnumerable<Demo.Models.ClassroomVM>
+
 @{
+    ViewBag.Title = "My Enrolled Classes";
 }
+
+<div class="container">
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    @if (Model != null && Model.Any())
+    {
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Classroom</th>
+                    <th>Period</th>
+                    <th>Teacher</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var c in Model)
+                {
+                    <tr>
+                        <td>@c.Name</td>
+                        <td>@c.Period</td>
+                        <td>@c.TeacherName</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+    else
+    {
+        <p>You are not enrolled in any classes yet.</p>
+    }
+</div>
+
+    @* <h3 class="mt-4">Enroll in a New Class</h3>
+    <form asp-action="EnrollInClass" method="post">
+        <div class="form-group">
+            <label for="classroomId">Available Classes:</label>
+            <select name="classroomId" id="classroomId" class="form-control" asp-items="ViewBag.AvailableClasses">
+                <option value="">-- Select a Class --</option>
+            </select>
+        </div>
+        <button type="submit" class="btn btn-primary mt-2">Enroll</button>
+    </form> *@
+</div>

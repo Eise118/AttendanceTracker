@@ -1,6 +1,155 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
+﻿@model AttendanceVM
 @{
+    ViewBag.Title = "My Attendance";
 }
-<p> attendance</p></>
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/ViewAttendanceStyle.css" />
+}
+
+<div class="card mb-4 attendance-card">
+    <div class="card-header attendance-header">
+        <div class="row">
+            <div class="col-md-8">
+                <h3>Welcome, @Model.StudentName (@Model.StudentId)</h3>
+                <p>Course: @Model.CourseName | Date: @DateTime.Now.ToString("dd MMMM yyyy")</p>
+            </div>
+            <div class="col-md-4 text-end">
+                <i class="fas fa-user-graduate fa-2x"></i>
+            </div>
+        </div>
+    </div>
+
+    <div class="card-body">
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success">@TempData["Success"]</div>
+        }
+        
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger">@TempData["Error"]</div>
+        }
+
+        <!-- Today's Class Section -->
+        <div class="today-class mb-4">
+            <div class="today-class-header">
+                <i class="fas fa-bell"></i> Today's Class
+            </div>
+            @if (Model.TodaysClass != null)
+            {
+                <div class="today-class-content">
+                    <div class="row">
+                        <div class="col-md-8">
+                            <h4>@Model.TodaysClass.Name (@Model.TodaysClass.Period.ToString("h:mm tt"))</h4>
+                            <p>Teacher: @Model.TodaysClass.TeacherName</p>
+                        </div>
+                        <div class="col-md-4">
+                            @if (Model.TodaysAttendance == null)
+                            {
+                                <form asp-action="MarkAttendance" method="post" class="mt-2">
+                                    <input type="hidden" name="classroomId" value="@Model.TodaysClass.Id" />
+                                    <input type="hidden" name="status" value="Present" />
+                                    <button type="submit" class="btn btn-success">
+                                        <i class="fas fa-check"></i> Mark Present
+                                    </button>
+                                </form>
+                                <p class="attendance-status">Status: Not Yet Marked</p>
+                            }
+                            else
+                            {
+                                <div class="attendance-status marked">
+                                    <span class="@(Model.TodaysAttendance.Status == "Present" ? "badge bg-success" : 
+                                              Model.TodaysAttendance.Status == "Absent" ? "badge bg-danger" : 
+                                              Model.TodaysAttendance.Status == "Late" ? "badge bg-warning" : "badge bg-secondary")">
+                                        @Model.TodaysAttendance.Status
+                                    </span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="no-class">
+                    <p>You have no classes scheduled for today.</p>
+                </div>
+            }
+        </div>
+
+        <!-- Attendance History Section -->
+        <div class="attendance-history">
+            <div class="attendance-history-header">
+                <i class="fas fa-chart-line"></i> Attendance History
+            </div>
+            @if (Model.AttendanceHistory != null && Model.AttendanceHistory.Any())
+            {
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Class</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var record in Model.AttendanceHistory)
+                            {
+                                <tr>
+                                    <td>@record.Date.ToString("dd MMM yyyy")</td>
+                                    <td>@record.ClassroomName</td>
+                                    <td>
+                                        <span class="@(record.Status == "Present" ? "badge bg-success" : 
+                                                    record.Status == "Absent" ? "badge bg-danger" : 
+                                                    record.Status == "Late" ? "badge bg-warning" : "badge bg-secondary")">
+                                            @record.Status
+                                        </span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Attendance Summary -->
+                <div class="row mt-4 attendance-summary">
+                    <div class="col-md-4">
+                        <div class="card bg-success text-white">
+                            <div class="card-body text-center">
+                                <h5>Present</h5>
+                                <h2>@Model.AttendanceHistory.Count(r => r.Status == "Present")</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-danger text-white">
+                            <div class="card-body text-center">
+                                <h5>Absent</h5>
+                                <h2>@Model.AttendanceHistory.Count(r => r.Status == "Absent")</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card bg-warning text-dark">
+                            <div class="card-body text-center">
+                                <h5>Late</h5>
+                                <h2>@Model.AttendanceHistory.Count(r => r.Status == "Late")</h2>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <p>No attendance records found.</p>
+            }
+        </div>
+    </div>
+</div>
+
+@section head {
+    <link rel="stylesheet" href="~/css/ViewAttendanceStyle.css" />
+}
+

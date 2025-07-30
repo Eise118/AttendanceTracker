@@ -20,7 +20,6 @@ public class Helper
             new(ClaimTypes.NameIdentifier, id),
             new(ClaimTypes.Name, name),
             new(ClaimTypes.Role, role),
-
         ];
 
         ClaimsIdentity identity = new(claims, "Cookies");
@@ -29,6 +28,7 @@ public class Helper
 
         AuthenticationProperties properties = new()
         {
+            ExpiresUtc = rememberMe ? DateTimeOffset.UtcNow.AddDays(14) : DateTimeOffset.UtcNow.AddHours(2),
             IsPersistent = rememberMe,
         };
 
