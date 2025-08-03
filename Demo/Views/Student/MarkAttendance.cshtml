@@ -1,0 +1,99 @@
+﻿@* @model ClassroomVM
+@{
+    ViewBag.Title = "Mark Attendance";
+}
+
+<div class="card">
+    <div class="card-header bg-primary text-white">
+        <h2>Mark Attendance</h2>
+        <p class="mb-0">@DateTime.Now.ToString("dddd, MMMM d, yyyy")</p>
+    </div>
+    <div class="card-body">
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger">@TempData["Error"]</div>
+        }
+
+        <div class="row">
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h4>Class Information</h4>
+                    </div>
+                    <div class="card-body">
+                        @if (Model != null)
+                        {
+                            <h5 class="card-title">@Model.Name</h5>
+                            <p class="card-text"><strong>Time:</strong> @Model.Period.ToString("h:mm tt")</p>
+                            <p class="card-text"><strong>Teacher:</strong> @Model.TeacherName</p>
+                            <p class="card-text"><strong>Location:</strong> Room @Model.ClassroomPlace</p>
+                        }
+                        else
+                        {
+                            <p class="text-muted">No class information available.</p>
+                        }
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header">
+                        <h4>Record Attendance</h4>
+                    </div>
+                    <div class="card-body">
+                        @if (Model != null)
+                        {
+                            <form asp-action="MarkAttendance" method="post">
+                                <input type="hidden" name="classroomId" value="@Model.Id" />
+                                
+                                <div class="form-check mb-3">
+                                    <input class="form-check-input" type="radio" name="status" id="statusPresent" value="Present" checked />
+                                    <label class="form-check-label" for="statusPresent">
+                                        <span class="badge bg-success">Present</span>
+                                    </label>
+                                </div>
+                                
+                                <div class="form-check mb-4">
+                                    <input class="form-check-input" type="radio" name="status" id="statusAbsent" value="Absent" />
+                                    <label class="form-check-label" for="statusAbsent">
+                                        <span class="badge bg-danger">Absent</span>
+                                    </label>
+                                </div>
+                                
+                                <div class="d-grid">
+                                    <button type="submit" class="btn btn-primary">Submit Attendance</button>
+                                </div>
+                            </form>
+                        }
+                        else
+                        {
+                            <div class="alert alert-warning">
+                                <p>No active class found to mark attendance for.</p>
+                                <a asp-action="ViewClasses" class="btn btn-sm btn-outline-secondary mt-2">View My Classes</a>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-3">
+            <a asp-action="ViewAttendance" class="btn btn-outline-primary">
+                <i class="fas fa-arrow-left"></i> Back to Attendance Overview
+            </a>
+        </div>
+    </div>
+</div>
+
+@section head {
+    <style>
+        .card-header h4 {
+            margin-bottom: 0;
+        }
+        .badge {
+            font-size: 1rem;
+            padding: 0.5rem 1rem;
+        }
+    </style>
+} *@

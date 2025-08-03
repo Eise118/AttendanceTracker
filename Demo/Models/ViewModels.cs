@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using System.ComponentModel.DataAnnotations;
 
 namespace Demo.Models;
@@ -57,9 +58,6 @@ public class UserLoginVM
 public class AttendanceVM
 {
     public string StudentId { get; set; }
-    public string StudentName { get; set; }
-    public string CourseName { get; set; }
-
     public ClassroomVM TodaysClass { get; set; }
     public AttendanceRecordVM TodaysAttendance { get; set; }
     public List<AttendanceRecordVM> AttendanceHistory { get; set; }
@@ -86,11 +84,22 @@ public class ClassroomVM
     [Required]
     public string TeacherId { get; set; }
 
+    [Required]
     public string TeacherName { get; set; }
+
+    [Required]
+    public string ClassroomPlace { get; set; }
+
+    [Required]
+    public int CourseId { get; set; }
+
+    [Required, MaxLength(100)]
+    public string CourseName { get; set; }
 }
 
 public class CourseVM
 {
+    [Required]
     public int Id { get; set; }
 
     [Required, MaxLength(100)]
@@ -99,5 +108,69 @@ public class CourseVM
     [Required, MaxLength(3)]
     public string CourseCode { get; set; }
 }
+
+public class CreateClassroomVM
+{
+    [Required]
+    [Display(Name = "Classroom Name")]
+    public string Name { get; set; }
+
+    [Required]
+    [Display(Name = "Classroom Location")]
+    public string ClassroomPlace { get; set; }
+
+    [Required]
+    [Display(Name = "Start Date")]
+    [DataType(DataType.Date)]
+    public DateTime StartDate { get; set; } = DateTime.Today;
+    
+    [Required]
+    [Display(Name = "Class Time")]
+    [DataType(DataType.Time)]
+    public DateTime ClassTime { get; set; } = DateTime.Today.AddHours(9); // Default to 9 AM
+    
+    [Display(Name = "Day of Week")]
+    public DayOfWeek DayOfWeek { get; set; } = DayOfWeek.Monday;
+    
+    [Required]
+    [Display(Name = "Course")]
+    public int CourseId { get; set; }
+    
+    [Required]
+    [Display(Name = "Teacher")]
+    public string TeacherId { get; set; }
+    
+    // For dropdown lists
+    public List<SelectListItem> AvailableCourses { get; set; } = new();
+    public List<SelectListItem> AvailableTeachers { get; set; } = new();
+    public List<SelectListItem> DaysOfWeek { get; set; } = new();
+    
+    // For student selection
+    public List<string> SelectedStudentIds { get; set; } = new();
+    public List<StudentSelectVM> AvailableStudents { get; set; } = new();
+    
+    // Preview of generated dates
+    public List<DateTime> GeneratedDates { get; set; } = new();
+    
+    public CreateClassroomVM()
+    {
+        // Initialize days of week dropdown
+        DaysOfWeek = Enum.GetValues<DayOfWeek>().Select(d => new SelectListItem
+        {
+            Value = ((int)d).ToString(),
+            Text = d.ToString()
+        }).ToList();
+    }
+}
+
+public class StudentSelectVM
+{
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Email { get; set; }
+    public bool IsSelected { get; set; }
+}
+
+
 
 

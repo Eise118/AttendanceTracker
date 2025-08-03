@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap">
     <link rel="stylesheet" href="/css/pager.css">
     <link rel="stylesheet" href="/css/app.css" asp-append-version="true">
+
     @RenderSection("head", false)
 </head>
 <body>
@@ -64,6 +65,7 @@
             {
                 <a href="/Student/ViewAttendance">View Attendance</a>
                 <a href="/Student/ViewClasses">View Classes</a>
+                <a href="/Student/MarkAttendance">Mark Attendance</a>
             }
             else if (User.IsInRole("Teacher"))
             {
@@ -72,8 +74,9 @@
             }
             else if (User.IsInRole("Admin"))
             {
+                <a href="/Admin/ViewClasses">View Classroom</a>
                 <a href="/Admin/ManageUsers">Manage Users</a>
-                <a href="/Admin/Dashboard">Dashboard</a>
+                <a href="/Admin/AddClasses">Added Classes</a>
             }
 
             <div class="spacer"></div>
@@ -101,6 +104,12 @@
     <script src="/js/jquery.validate.min.js"></script>
     <script src="/js/jquery.validate.unobtrusive.min.js"></script>
     <script src="/js/app.js" asp-append-version="true"></script>
+
+    <script src="~/js/supportScript.js" asp-append-version="true"></script>
+
+
     @RenderSection("foot", false)
+    @RenderSection("Scripts", false)
+
 </body>
 </html>

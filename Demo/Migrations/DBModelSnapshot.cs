@@ -61,6 +61,18 @@ namespace Demo.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AttendancCode")
+                        .IsRequired()
+                        .HasMaxLength(6)
+                        .HasColumnType("nvarchar(6)");
+
+                    b.Property<string>("ClassroomPlace")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -74,6 +86,8 @@ namespace Demo.Migrations
                         .HasColumnType("nvarchar(10)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CourseId");
 
                     b.HasIndex("TeacherId");
 
@@ -101,7 +115,7 @@ namespace Demo.Migrations
 
                     b.HasIndex("StudentId");
 
-                    b.ToTable("ClassroomStudent");
+                    b.ToTable("ClassroomStudents");
                 });
 
             modelBuilder.Entity("Demo.Models.DB+Course", b =>
@@ -233,11 +247,19 @@ namespace Demo.Migrations
 
             modelBuilder.Entity("Demo.Models.DB+Classroom", b =>
                 {
+                    b.HasOne("Demo.Models.DB+Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Demo.Models.DB+Teacher", "Teacher")
                         .WithMany()
                         .HasForeignKey("TeacherId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Course");
 
                     b.Navigation("Teacher");
                 });

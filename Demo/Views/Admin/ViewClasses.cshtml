@@ -1,0 +1,48 @@
+﻿@model IEnumerable<ClassroomVM>
+
+@{
+	ViewBag.Title = "Admin DashBoard";
+}
+
+
+@if (Model != null && Model.Any())
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Classroom Name</th>
+                <th>Course</th>
+                <th>Teacher</th>
+                <th>Location</th>
+                <th>Time</th>
+				<th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var c in Model)
+            {
+                <tr>
+                    <td>@c.Name</td>
+                    <td>@c.CourseName</td>
+                    <td>@c.TeacherName</td>
+                    <td>@c.ClassroomPlace</td>
+                    <td>@c.Period.ToString("dd MMM yyyy - HH:mm")</td>
+                    <td>
+                        <div class="btn-group">
+                            <a asp-action="ClassroomDetails" asp-route-id="c.Id" class="btn btn-sm btn-info">
+                                <i class="fas fa-info-circle"></i> Details
+                            </a>
+                            <a asp-action="EditClassroom" asp-route-id="@c.Id" class="btn btn-sm btn-warning">
+                                <i class="fas fa-edit"></i> Edit
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    <p>No classrooms found. Click the button above to add a new classroom.</p>
+}

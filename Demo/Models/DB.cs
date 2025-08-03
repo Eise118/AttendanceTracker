@@ -24,6 +24,8 @@ public class DB : DbContext
 
     public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
 
+    public DbSet<ClassroomStudent> ClassroomStudents { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -51,6 +53,18 @@ public class DB : DbContext
             .HasOne(ar => ar.Classroom)
             .WithMany()
             .HasForeignKey(ar => ar.ClassroomId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Classroom>()
+            .HasOne(c => c.Course)
+            .WithMany()
+            .HasForeignKey(c => c.CourseId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Classroom>()
+            .HasOne(c => c.Teacher)
+            .WithMany()
+            .HasForeignKey(c => c.TeacherId)
             .OnDelete(DeleteBehavior.Restrict);
 
     }
@@ -115,11 +129,19 @@ public class DB : DbContext
         public string Name { get; set; }
 
         public DateTime Period { get; set; }
+
+        public string ClassroomPlace { get; set; } 
+
         // FK
+        public int CourseId { get; set; }
+        public Course Course { get; set; }
+
         public string TeacherId { get; set; }
 
         public Teacher Teacher { get; set; }
 
+        [MaxLength(6)]
+        public string AttendancCode { get; set; } 
         // Navigation
         public List<ClassroomStudent> ClassroomStudents { get; set; } = [];
 
