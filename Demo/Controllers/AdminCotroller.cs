@@ -4,214 +4,213 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 
-namespace Demo.Controllers
+namespace Demo.Controllers;
+
+[Authorize(Roles = "Admin")]
+public class AdminController : Controller
 {
-    [Authorize(Roles = "Admin")]
-    public class AdminController : Controller
+    private readonly DB db;
+
+    public AdminController(DB db)
     {
-        private readonly DB db;
+        this.db = db;
+    }
 
-        public AdminController(DB db)
-        {
-            this.db = db;
-        }
+    public IActionResult Index()
+    {
+        // Dashboard stats
+        ViewBag.StudentCount = db.Students.Count();
+        ViewBag.TeacherCount = db.Teachers.Count();
+        ViewBag.ClassroomCount = db.Classrooms.Count();
+        ViewBag.SubjectCount = db.Subjects.Count();
+        
+        return View();
+    }
 
-        public IActionResult Index()
-        {
-            return View();
-        }
-
-        // Get: Admin/Classroom
-        public IActionResult ViewClasses()
-        {
-            var classrooms = db.Classrooms
-                .Include(c => c.Teacher)
-                .Include(c => c.Course)
-                .Select(c => new ClassroomVM
-                {
-                    Id = c.Id,
-                    Name = c.Name,
-                    Period = c.Period,
-                    TeacherId = c.TeacherId,
-                    TeacherName = c.Teacher.Name,
-                    ClassroomPlace = c.ClassroomPlace,
-                    CourseId = c.CourseId,
-                    CourseName = c.Course.Name
-                })
-                .ToList();
-
-            return View(classrooms);
-        }
-
-        public IActionResult AddClasses()
-        {
-            var viewModel = new CreateClassroomVM
+    // Get: Admin/ViewClasses
+    public IActionResult ViewClasses()
+    {
+        var classrooms = db.Classrooms
+            .Include(c => c.Teacher)
+            .Include(c => c.Subject)
+            .Select(c => new ClassroomVM
             {
-                AvailableCourses = db.Courses
-                    .Select(c => new SelectListItem
-                    {
-                        Value = c.Id.ToString(),
-                        Text = $"{c.Name} ({c.CourseCode})"
-                    })
-                    .ToList(),
+                ClassroomId = c.ClassroomId,
+                GradeCode = c.GradeCode,
+                SubjectId = c.SubjectId,
+                SubjectName = c.Subject.Name,
+                TeacherId = c.TeacherId,
+                TeacherName = c.Teacher.Name,
+                Schedule = c.Schedule,
+                Status = c.status
+            })
+            .ToList();
 
-                AvailableTeachers = db.Teachers
-                    .Select(t => new SelectListItem
-                    {
-                        Value = t.Id,
-                        Text = t.Name
-                    })
-                    .ToList()
-            };
+        return View(classrooms);
+    }
 
-            return View(viewModel);
-        }
-
-        // AJAX endpoint to get students by course
-        [HttpGet]
-        public IActionResult GetStudentsByCourse(int courseId)
+    // GET: Admin/AddClasses
+    public IActionResult AddClasses()
+    {
+        var viewModel = new CreateClassroomVM
         {
-            Console.WriteLine($"GetStudentsByCourse called with courseId: {courseId}");
-            
-            var students = db.Students
-                .Where(s => s.CourseId == courseId)
-                .Select(s => new StudentSelectVM
+            AvailableSubjects = db.Subjects
+                .Select(s => new SelectListItem
                 {
-                    Id = s.Id,
-                    Name = s.Name,
-                    Email = s.Email,
-                    IsSelected = false
+                    Value = s.SubjectId.ToString(),
+                    Text = $"{s.Name} ({s.SubjectCode})"
                 })
-                .ToList();
+                .ToList(),
 
-            Console.WriteLine($"Found {students.Count} students for course {courseId}");
-            
-            foreach(var student in students)
-            {
-                Console.WriteLine($"Student: {student.Id} - {student.Name}");
-            }
-
-            return Json(students);
-        }
-
-        // POST: Admin/AddClasses
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult AddClasses(CreateClassroomVM model, List<DateTime> scheduledDates)
-        {
-            if (ModelState.IsValid)
-            {
-                try
-                {
-                    if (scheduledDates == null || scheduledDates.Count == 0)
-                    {
-                        // Generate 14 weeks of dates if none provided
-                        scheduledDates = GenerateClassSchedule(model.StartDate, model.ClassTime, model.DayOfWeek, 14);
-                    }
-
-                    // Create classrooms for all 14 weeks
-                    List<DB.Classroom> createdClassrooms = new List<DB.Classroom>();
-                    
-                    foreach (var date in scheduledDates)
-                    {
-                        // Create the classroom with the specific date/time
-                        var classroom = new DB.Classroom
-                        {
-                            Name = $"{model.Name} - {date:MMM dd}",
-                            Period = date,
-                            ClassroomPlace = model.ClassroomPlace,
-                            CourseId = model.CourseId,
-                            TeacherId = model.TeacherId
-                        };
-
-                        db.Classrooms.Add(classroom);
-                        db.SaveChanges(); // Save to get the ID
-                        createdClassrooms.Add(classroom);
-                        
-                        // Assign students to this classroom
-                        if (model.SelectedStudentIds != null && model.SelectedStudentIds.Any())
-                        {
-                            foreach (var studentId in model.SelectedStudentIds)
-                            {
-                                db.ClassroomStudents.Add(new DB.ClassroomStudent
-                                {
-                                    ClassroomId = classroom.Id,
-                                    StudentId = studentId
-                                });
-                            }
-                        }
-                    }
-                    
-                    db.SaveChanges();
-
-                    TempData["Success"] = $"Created {scheduledDates.Count} classes for {model.Name} with {model.SelectedStudentIds?.Count ?? 0} students.";
-                    return RedirectToAction(nameof(ViewClasses));
-                }
-                catch (Exception ex)
-                {
-                    ModelState.AddModelError("", "Error creating classroom: " + ex.Message);
-                }
-            }
-
-            // If we got this far, something failed, redisplay form
-            // Re-populate the dropdown lists
-            model.AvailableCourses = db.Courses
-                .Select(c => new SelectListItem
-                {
-                    Value = c.Id.ToString(),
-                    Text = $"{c.Name} ({c.CourseCode})"
-                })
-                .ToList();
-
-            model.AvailableTeachers = db.Teachers
+            AvailableTeachers = db.Teachers
                 .Select(t => new SelectListItem
                 {
                     Value = t.Id,
                     Text = t.Name
                 })
-                .ToList();
+                .ToList()
+        };
 
-            // Re-populate student list based on selected course
-            if (model.CourseId > 0)
+        return View(viewModel);
+    }
+
+    // AJAX endpoint for student search by grade/stream
+    [HttpGet]
+    public IActionResult GetStudentsByGrade(int grade, string stream)
+    {
+        var students = db.Students
+            .Where(s => s.Grade == grade && s.Stream == stream)
+            .Select(s => new StudentSelectVM
             {
-                model.AvailableStudents = db.Students
-                    .Where(s => s.CourseId == model.CourseId)
-                    .Select(s => new StudentSelectVM
-                    {
-                        Id = s.Id,
-                        Name = s.Name,
-                        Email = s.Email,
-                        IsSelected = model.SelectedStudentIds != null && model.SelectedStudentIds.Contains(s.Id)
-                    })
-                    .ToList();
-            }
+                Id = s.Id,
+                Name = s.Name,
+                Email = s.Email,
+                Grade = s.Grade,
+                Stream = s.Stream,
+                EnrollmentDate = s.EnrollmentDate,
+                IsSelected = false
+            })
+            .ToList();
 
-            return View(model);
+        return Json(students);
+    }
+    
+    // AJAX endpoint for teacher search
+    [HttpGet]
+    public IActionResult SearchTeachers(string term)
+    {
+        if (string.IsNullOrEmpty(term) || term.Length < 2)
+        {
+            return Json(new List<object>());
         }
         
-        // Helper method to generate 14-week schedule
-        private List<DateTime> GenerateClassSchedule(DateTime startDate, DateTime classTime, DayOfWeek dayOfWeek, int weeks)
+        var teachers = db.Teachers
+            .Where(t => t.Id.Contains(term) || t.Name.Contains(term))
+            .Select(t => new { id = t.Id, name = t.Name })
+            .Take(10)
+            .ToList();
+            
+        return Json(teachers);
+    }
+
+    // POST: Admin/AddClasses
+    [HttpPost]
+    public IActionResult AddClasses(CreateClassroomVM model)
+    {
+        if (ModelState.IsValid)
         {
-            var result = new List<DateTime>();
-            
-            // Combine date and time
-            var dateTime = new DateTime(
-                startDate.Year, startDate.Month, startDate.Day, 
-                classTime.Hour, classTime.Minute, 0
-            );
-            
-            // Find the first occurrence of the specified day of week
-            int daysUntilNextDay = ((int)dayOfWeek - (int)dateTime.DayOfWeek + 7) % 7;
-            dateTime = dateTime.AddDays(daysUntilNextDay);
-            
-            // Generate dates for the specified number of weeks
-            for (int i = 0; i < weeks; i++)
+            try
             {
-                result.Add(dateTime);
-                dateTime = dateTime.AddDays(7); // Add one week
+                var classroom = new Classroom
+                {
+                    GradeCode = model.GradeCode,
+                    SubjectId = model.SubjectId,
+                    TeacherId = model.TeacherId,
+                    Schedule = model.Schedule,
+                    status = "Active"
+                };
+
+                db.Classrooms.Add(classroom);
+                db.SaveChanges();
+                
+                if (model.SelectedStudentIds != null && model.SelectedStudentIds.Any())
+                {
+                    foreach (var studentId in model.SelectedStudentIds)
+                    {
+                        db.ClassroomStudents.Add(new ClassroomStudent
+                        {
+                            ClassroomId = classroom.ClassroomId,
+                            StudentId = studentId
+                        });
+                    }
+                    
+                    db.SaveChanges();
+                }
+
+                TempData["Success"] = $"Class created successfully for {model.GradeCode}";
+                return RedirectToAction("ViewClasses");
             }
-            
-            return result;
+            catch (Exception ex)
+            {
+                ModelState.AddModelError("", $"Error creating class: {ex.Message}");
+            }
         }
+        
+        // If we got this far, something failed, redisplay form
+        model.AvailableSubjects = db.Subjects
+            .Select(s => new SelectListItem
+            {
+                Value = s.SubjectId.ToString(),
+                Text = $"{s.Name} ({s.SubjectCode})"
+            })
+            .ToList();
+
+        model.AvailableTeachers = db.Teachers
+            .Select(t => new SelectListItem
+            {
+                Value = t.Id,
+                Text = t.Name
+            })
+            .ToList();
+            
+        return View(model);
+    }
+    
+    // Subject management
+    public IActionResult Subjects()
+    {
+        var subjects = db.Subjects
+            .Select(s => new SubjectVM
+            {
+                SubjectId = s.SubjectId,
+                Name = s.Name,
+                SubjectCode = s.SubjectCode,
+                Department = s.Department
+            })
+            .ToList();
+            
+        return View(subjects);
+    }
+    
+    [HttpPost]
+    public IActionResult AddSubject(SubjectVM model)
+    {
+        if (ModelState.IsValid)
+        {
+            var subject = new Subject
+            {
+                Name = model.Name,
+                SubjectCode = model.SubjectCode,
+                Department = model.Department
+            };
+            
+            db.Subjects.Add(subject);
+            db.SaveChanges();
+            
+            TempData["Success"] = "Subject added successfully";
+            return RedirectToAction("Subjects");
+        }
+        
+        return View(model);
     }
 }

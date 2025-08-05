@@ -15,6 +15,7 @@ builder.Services.AddSession(options => {
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Strict;
 });
+
 //Add authentication 
 builder.Services.AddAuthentication()
     .AddCookie(options => {

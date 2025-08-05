@@ -8,7 +8,7 @@
 
     <div>
         <h4>Classroom Details</h4>
-        
+
         <div>
             <label asp-for="Name">Name</label>
             <input asp-for="Name" />
@@ -21,12 +21,27 @@
             <span asp-validation-for="ClassroomPlace"></span>
         </div>
 
+        <!-- Teacher Search Feature - Replace dropdown -->
         <div>
             <label asp-for="TeacherId">Teacher</label>
-            <select asp-for="TeacherId" asp-items="Model.AvailableTeachers">
-                <option value="">-- Select Teacher --</option>
-            </select>
-            <span asp-validation-for="TeacherId"></span>
+            <div style="display: flex; gap: 10px; margin-bottom: 10px;">
+                <input type="text" id="teacherSearch" placeholder="Search by ID or name..." style="flex-grow: 1;" />
+                <button type="button" id="searchTeacherBtn">Search</button>
+            </div>
+            <div id="teacherSearchResults" style="max-height: 200px; overflow-y: auto; margin-bottom: 10px;">
+                <!-- Search results will appear here -->
+            </div>
+
+            <!-- Hidden field to store selected teacher ID -->
+            <input type="hidden" asp-for="TeacherId" id="selectedTeacherId" />
+
+            <!-- Display selected teacher info -->
+            <div id="selectedTeacherInfo" style="padding: 8px; margin-top: 8px; background-color: #f8f9fa; border-radius: 4px; display: none;">
+                Selected Teacher: <strong id="selectedTeacherName"></strong>
+                <span id="selectedTeacherId_display"></span>
+            </div>
+
+            <span asp-validation-for="TeacherId" class="text-danger"></span>
         </div>
 
         <div>
@@ -37,34 +52,34 @@
             <span asp-validation-for="CourseId"></span>
         </div>
     </div>
-    
+
     <div>
         <h4>Class Schedule</h4>
-        
+
         <div>
             <label asp-for="StartDate">First Class Date</label>
             <input asp-for="StartDate" type="date" />
             <span asp-validation-for="StartDate"></span>
         </div>
-        
+
         <div>
             <label asp-for="ClassTime">Class Time</label>
             <input asp-for="ClassTime" type="time" />
             <span asp-validation-for="ClassTime"></span>
         </div>
-        
+
+        <!-- Auto-detect day of week from start date -->
+        <input asp-for="DayOfWeek" type="hidden" id="detectedDayOfWeek" />
         <div>
-            <label asp-for="DayOfWeek">Day of Week</label>
-            <select asp-for="DayOfWeek" asp-items="Model.DaysOfWeek">
-            </select>
-            <span asp-validation-for="DayOfWeek"></span>
+            <span>Day of Week: <strong id="dayOfWeekDisplay"></strong></span>
+            <div><small style="color: #6c757d;">Automatically detected</small></div><br>
         </div>
-        
+
         <button type="button" id="previewSchedule">Preview 14-Week Schedule</button>
-        
+
         <div id="schedulePreview" style="display:none;">
             <h5>14-Week Schedule Preview:</h5>
-            <table id="previewTable">
+            <table id="previewTable" border="1">
                 <thead>
                     <tr>
                         <th>Week</th>
@@ -80,22 +95,7 @@
     </div>
 
     <div>
-        <h4>Students</h4>
-        <div>
-            <button type="button" id="selectAll">Select All</button>
-            <button type="button" id="deselectAll">Deselect All</button>
-        </div>
-        
-        <p id="coursePrompt">Please select a course to view available students.</p>
-        <div id="studentList" style="display:none;">
-            <!-- Students will be loaded here -->
-        </div>
-    </div>
-
-    <div>
         <button type="submit">Create Class Schedule (14 weeks)</button>
         <a asp-action="ViewClasses">Cancel</a>
     </div>
 </form>
-
-

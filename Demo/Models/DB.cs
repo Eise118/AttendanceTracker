@@ -2,200 +2,162 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace Demo.Models;
-
-#nullable disable warnings
-
-public class DB : DbContext
+namespace Demo.Models
 {
-    public DB(DbContextOptions options) : base(options) { }
-
-    // DbSet
-    public DbSet<User> Users { get; set; }
-    public DbSet<Student> Students { get; set; }
-
-    public DbSet<Teacher> Teachers { get; set; }
-
-    public DbSet<Admin> Admins { get; set; }
-
-    public DbSet<Classroom> Classrooms { get; set; }
-
-    public DbSet<Course> Courses { get; set; }
-
-    public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
-
-    public DbSet<ClassroomStudent> ClassroomStudents { get; set; }
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    public class DB : DbContext
     {
-        base.OnModelCreating(modelBuilder);
+        public DB(DbContextOptions<DB> options) : base(options) { }
 
-        modelBuilder.Entity<ClassroomStudent>()
-            .HasOne(cs => cs.Student)
-            .WithMany(s => s.ClassroomStudent)
-            .HasForeignKey(cs => cs.StudentId)
-            .OnDelete(DeleteBehavior.Restrict);
+        public DbSet<User> Users { get; set; }
+        public DbSet<Student> Students { get; set; }
+        public DbSet<Teacher> Teachers { get; set; }
+        public DbSet<Admin> Admins { get; set; }
+        public DbSet<Subject> Subjects { get; set; }
+        public DbSet<Classroom> Classrooms { get; set; }
+        public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
+        public DbSet<ClassroomStudent> ClassroomStudents { get; set; }
 
-        modelBuilder.Entity<ClassroomStudent>()
-            .HasOne(cs => cs.Classroom)
-            .WithMany(c => c.ClassroomStudents)
-            .HasForeignKey(cs => cs.ClassroomId)
-            .OnDelete(DeleteBehavior.Restrict);
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            base.OnModelCreating(modelBuilder);
 
+            // 1. Configure Student-Classroom many-to-many relationship
+            modelBuilder.Entity<ClassroomStudent>()
+                .HasOne(cs => cs.Student)
+                .WithMany(s => s.ClassroomStudents)
+                .HasForeignKey(cs => cs.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<AttendanceRecord>()
-            .HasOne(ar => ar.Student)
-            .WithMany()
-            .HasForeignKey(ar => ar.StudentId)
-            .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<ClassroomStudent>()
+                .HasOne(cs => cs.Classroom)
+                .WithMany(c => c.ClassroomStudents)
+                .HasForeignKey(cs => cs.ClassroomId)
+                .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<AttendanceRecord>()
-            .HasOne(ar => ar.Classroom)
-            .WithMany()
-            .HasForeignKey(ar => ar.ClassroomId)
-            .OnDelete(DeleteBehavior.Restrict);
+            // 2. Configure AttendanceRecord relationships
+            modelBuilder.Entity<AttendanceRecord>()
+                .HasOne(ar => ar.Student)
+                .WithMany()
+                .HasForeignKey(ar => ar.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<Classroom>()
-            .HasOne(c => c.Course)
-            .WithMany()
-            .HasForeignKey(c => c.CourseId)
-            .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<AttendanceRecord>()
+                .HasOne(ar => ar.Classroom)
+                .WithMany()
+                .HasForeignKey(ar => ar.ClassroomId)
+                .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<Classroom>()
-            .HasOne(c => c.Teacher)
-            .WithMany()
-            .HasForeignKey(c => c.TeacherId)
-            .OnDelete(DeleteBehavior.Restrict);
+            // 3. Configure Classroom foreign keys
+            modelBuilder.Entity<Classroom>()
+                .HasOne(c => c.Subject)
+                .WithMany()
+                .HasForeignKey(c => c.SubjectId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<Classroom>()
+                .HasOne(c => c.Teacher)
+                .WithMany()
+                .HasForeignKey(c => c.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+        }
 
     }
-
-    // Entity Classes -------------------------------------------------------------
-
 
     public class User
     {
-        [Key, MaxLength(10)]
+        [Key]
         public string Id { get; set; }
-        [MaxLength(100)]
-        public string Name { get; set; }
-        [MaxLength(100)]
-        public string Email { get; set; }
-        [MaxLength(100)]
-        public string Hash { get; set; }
-        [MaxLength(20)]
-        public string Phone { get; set; }
-        [MaxLength(1)]
-        public char Gender { get; set; } // 'M' or 'F'
-        public string? PhotoURL { get; set; }
 
-        public string Status { get; set; } = "Active"; // "Active", "Inactive", "Suspended"
-        public string Role => GetType().Name;
+        public string Name { get; set; }
+        public string? Email { get; set; }
+        public string? Phone { get; set; }
+        public string PasswordHash { get; set; }
+        public string Role { get; set; } // Admin, Teacher, Student
+
+        public string? PhotoPath { get; set; } // Path to profile photo
+
+        public string Status { get; set; } = "Active"; // Active, Inactive, Suspended
     }
+
     public class Student : User
     {
-        // Column
+        public int Grade { get; set; } // e.g., 1, 2, 3, etc.
+        public string Stream { get; set; } // e.g., A, B, C
 
-        // FK
-        public int CourseId { get; set; }
+        public string ParentPhone { get; set; }
 
-        public Course Course { get; set; }
+        public string ParentEmail { get; set; }
 
-        public List<ClassroomStudent> ClassroomStudent { get; set; } = [];
-
-        public DateTime EnrollmentDate { get; set; }
-
-        public string Group { get; set; } // G2, G2
-
-
-
+        public DateOnly EnrollmentDate { get; set; } // Date of enrollment
+        public List<ClassroomStudent> ClassroomStudents { get; set; } = [];
     }
 
     public class Teacher : User
     {
+        public string Qualification { get; set; }
+        public string ?Department { get; set; }
 
+        public List<Classroom> Classrooms { get; set; } = [];
     }
 
     public class Admin : User
     {
+    }
 
+    public class Subject
+    {
+        [Key]
+        public int SubjectId { get; set; }
+        public string Name { get; set; }
+        public string SubjectCode { get; set; }
+        public string Department { get; set; }
     }
 
     public class Classroom
     {
-        // Column
-        [Key, DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-        public int Id { get; set; }
-        [MaxLength(100)]
-        public string Name { get; set; }
+        [Key]
+        public int ClassroomId { get; set; }
 
-        public DateTime Period { get; set; }
+        public string GradeCode { get; set; } // e.g., 3A
 
-        public string ClassroomPlace { get; set; } 
-
-        // FK
-        public int CourseId { get; set; }
-        public Course Course { get; set; }
+        public int SubjectId { get; set; }
+        public Subject Subject { get; set; }
 
         public string TeacherId { get; set; }
-
         public Teacher Teacher { get; set; }
 
-        [MaxLength(6)]
-        public string AttendancCode { get; set; } 
-        // Navigation
+        public DateTime Schedule { get; set; } // Date and Time for class
+
         public List<ClassroomStudent> ClassroomStudents { get; set; } = [];
 
-    }
-
-
-    public class Course
-    {
-        // Column
-        [Key, DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-        public int Id { get; set; }
-        [MaxLength(100)]
-        public string Name { get; set; }
-
-        [MaxLength(3)]
-        public string CourseCode { get; set; }
-
-        public List<Student> Students { get; set; } = [];  
-    }
-
-
-    public class AttendanceRecord
-    {
-        // Column
-        [Key, DatabaseGenerated(DatabaseGeneratedOption.Identity)]
-        public int Id { get; set; }
-        public DateTime Date { get; set; }
-        public string Status { get; set; } // "Present", "Absent", "Late"
-
-        // FK
-        public int ClassroomId { get; set; }
-        public string StudentId { get; set; }
-
-        public Student Student { get; set; }
-        public Classroom Classroom { get; set; }
-
+        public string status { get; set; } = "Active"; // Active, Inactive, Suspended
     }
 
     public class ClassroomStudent
     {
-        [Key, DatabaseGenerated(DatabaseGeneratedOption.Identity)]
+        [Key]
         public int Id { get; set; }
-
-        public string StudentId { get; set; }
-        public Student Student { get; set; }
 
         public int ClassroomId { get; set; }
         public Classroom Classroom { get; set; }
 
+        public string StudentId { get; set; }
+        public Student Student { get; set; }
     }
 
+    public class AttendanceRecord
+    {
+        [Key]
+        public int Id { get; set; }
 
+        public int ClassroomId { get; set; }
+        public Classroom Classroom { get; set; }
+
+        public string StudentId { get; set; }
+        public Student Student { get; set; }
+
+        public DateTime Date { get; set; }
+        public string Status { get; set; } // Present, Absent, Late, etc.
+        public string? Reason { get; set; } // Optional for absence/late
+    }
 }
-
-
-
-
