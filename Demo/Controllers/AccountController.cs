@@ -166,7 +166,6 @@ public class AccountController : Controller
         return RedirectToAction("Login");
     }
 
-    // Add this method to your AccountController if it doesn't exist elsewhere
     private string GenerateUserIdForAdmin()
     {
         // Get current year's last two digits

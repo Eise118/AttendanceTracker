@@ -136,8 +136,7 @@ public class AdminController : Controller
                 return RedirectToAction("Index");
             }
             catch (Exception ex)
-            {
-                // Log the exception details for debugging
+            {   // debug purpose
                 Console.WriteLine($"Error saving student: {ex.Message}");
                 if (ex.InnerException != null)
                 {
