@@ -31,10 +31,10 @@ public class HomeController : Controller
         return View(m);
     }
 
-    public IActionResult Login()
-    {
-               return View();
-    }
+    //public IActionResult Login()
+    //{
+    //           return View();
+    //}
 
     //// GET: Home/Demo1
     //public IActionResult Demo1(string? programId)

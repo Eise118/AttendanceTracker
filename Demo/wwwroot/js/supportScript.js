@@ -10,7 +10,7 @@
         console.log('Support script loaded');
         
         // Grade and stream selection handler
-        $('#gradeSelect, #streamSelect').on('change', function() {
+        $('#gradeSelect, #streamSelect').on('change', function() {``
             const grade = $('#gradeSelect').val();
             const stream = $('#streamSelect').val();
             
@@ -150,22 +150,63 @@
         // Initialize day of week on page load
         updateDayOfWeek();
         
-        // Function to update day of week based on selected date
+        // Function to update day of week display when start date changes
         function updateDayOfWeek() {
-            const startDate = $('#StartDate').val();
+            const startDateInput = document.getElementById('StartDate');
+            const dayOfWeekDisplay = document.getElementById('dayOfWeekDisplay');
+            const dayOfWeekInput = document.getElementById('detectedDayOfWeek');
             
-            if (startDate) {
-                const date = new Date(startDate);
-                const dayOfWeek = date.getDay(); // 0 = Sunday, 1 = Monday, etc.
-                const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            if (startDateInput && startDateInput.value) {
+                const date = new Date(startDateInput.value);
+                const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+                const dayName = daysOfWeek[date.getDay()];
                 
-                // Update the hidden input with the numeric day of week (for form submission)
-                $('#detectedDayOfWeek').val(dayOfWeek);
+                if (dayOfWeekDisplay) {
+                    dayOfWeekDisplay.textContent = dayName;
+                }
                 
-                // Update the display
-                $('#dayOfWeekDisplay').text(dayNames[dayOfWeek]);
+                if (dayOfWeekInput) {
+                    dayOfWeekInput.value = dayName;
+                }
+            }
+        }
+        
+        // Function to generate preview of 14-week schedule
+        function generateSchedulePreview() {
+            const startDateInput = document.getElementById('StartDate');
+            const classTimeInput = document.getElementById('ClassTime');
+            const previewTable = document.getElementById('previewTable').getElementsByTagName('tbody')[0];
+            const schedulePreview = document.getElementById('schedulePreview');
+            
+            if (startDateInput && startDateInput.value && classTimeInput && classTimeInput.value) {
+                // Clear previous preview
+                previewTable.innerHTML = '';
                 
-                console.log('Detected day of week:', dayNames[dayOfWeek]);
+                const startDate = new Date(startDateInput.value);
+                const classTime = classTimeInput.value;
+                
+                // Generate 14 weeks of classes
+                for (let i = 0; i < 14; i++) {
+                    const classDate = new Date(startDate);
+                    classDate.setDate(classDate.getDate() + (i * 7)); // Add weeks
+                    
+                    const row = previewTable.insertRow();
+                    
+                    // Week number
+                    const weekCell = row.insertCell(0);
+                    weekCell.textContent = (i + 1);
+                    
+                    // Date
+                    const dateCell = row.insertCell(1);
+                    dateCell.textContent = classDate.toLocaleDateString();
+                    
+                    // Time
+                    const timeCell = row.insertCell(2);
+                    timeCell.textContent = classTime;
+                }
+                
+                // Show preview
+                schedulePreview.style.display = 'block';
             }
         }
         
@@ -191,9 +232,10 @@
             
             // Set the time
             start.setHours(hours, minutes, 0, 0);
+            const dayOfWeek = start.getDay(); // 0-6 (Sunday-Saturday)
             
-            // No need to adjust day of week - we use the exact date provided
             console.log('First class will be on:', start);
+            console.log('Day of week:', dayOfWeek);
             
             // Generate 14 weeks of classes on the same day of week
             let html = '';
@@ -213,9 +255,129 @@
             $('#schedulePreview').show();
             
             console.log('Preview table updated with 14 weeks');
+            
+            // Store the day of week in a hidden field
+            $('#DayOfWeek').val(dayOfWeek);
         });
+        
+        // Add functionality for multiple schedules if needed
+        $('#addSchedule').click(function() {
+            const scheduleContainer = $('#scheduleContainer');
+            const scheduleCount = $('.schedule-item').length;
+            
+            const newSchedule = `
+            <div class="schedule-item border p-3 mb-3">
+                <h5>Schedule #${scheduleCount + 1}</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label>Day of Week</label>
+                            <select name="Schedules[${scheduleCount}].DayOfWeek" class="form-control">
+                                <option value="0">Sunday</option>
+                                <option value="1">Monday</option>
+                                <option value="2">Tuesday</option>
+                                <option value="3">Wednesday</option>
+                                <option value="4">Thursday</option>
+                                <option value="5">Friday</option>
+                                <option value="6">Saturday</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Start Time</label>
+                            <input type="time" name="Schedules[${scheduleCount}].StartTime" class="form-control" />
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Duration (minutes)</label>
+                            <input type="number" name="Schedules[${scheduleCount}].DurationMinutes" class="form-control" value="60" min="15" step="15" />
+                        </div>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm btn-danger remove-schedule">Remove</button>
+            </div>
+            `;
+            
+            scheduleContainer.append(newSchedule);
+        });
+        
+        // Remove schedule event
+        $(document).on('click', '.remove-schedule', function() {
+            $(this).closest('.schedule-item').remove();
+            
+            // Renumber the schedules
+            $('.schedule-item h5').each(function(index) {
+                $(this).text(`Schedule #${index + 1}`);
+            });
+        });
+        
+        // Rest of existing code...
     });
 
     // Call your function
     initializeFeature();
 });
+
+// Teacher search function
+function searchTeachers() {
+    const searchInput = document.getElementById('teacherSearch');
+    const resultsContainer = document.getElementById('teacherSearchResults');
+    
+    if (!searchInput || !searchInput.value || searchInput.value.length < 2) {
+        if (resultsContainer) {
+            resultsContainer.innerHTML = '<p>Please enter at least 2 characters</p>';
+        }
+        return;
+    }
+    
+    // Perform AJAX request to search teachers
+    fetch(`/Admin/SearchTeachers?term=${encodeURIComponent(searchInput.value)}`)
+        .then(response => response.json())
+        .then(data => {
+            if (resultsContainer) {
+                if (data.length === 0) {
+                    resultsContainer.innerHTML = '<p>No teachers found</p>';
+                } else {
+                    let html = '<ul style="list-style: none; padding: 0;">';
+                    data.forEach(teacher => {
+                        html += `<li style="padding: 8px; margin: 4px 0; border: 1px solid #ddd; cursor: pointer;" 
+                                 onclick="selectTeacher('${teacher.id}', '${teacher.name}')">${teacher.name} (${teacher.id})</li>`;
+                    });
+                    html += '</ul>';
+                    resultsContainer.innerHTML = html;
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error searching teachers:', error);
+            if (resultsContainer) {
+                resultsContainer.innerHTML = '<p>Error searching teachers</p>';
+            }
+        });
+}
+
+// Function to select a teacher from search results
+function selectTeacher(id, name) {
+    const teacherIdInput = document.getElementById('selectedTeacherId');
+    const selectedTeacherInfo = document.getElementById('selectedTeacherInfo');
+    const selectedTeacherName = document.getElementById('selectedTeacherName');
+    const selectedTeacherId_display = document.getElementById('selectedTeacherId_display');
+    
+    if (teacherIdInput) {
+        teacherIdInput.value = id;
+    }
+    
+    if (selectedTeacherInfo && selectedTeacherName && selectedTeacherId_display) {
+        selectedTeacherName.textContent = name;
+        selectedTeacherId_display.textContent = ` (${id})`;
+        selectedTeacherInfo.style.display = 'block';
+    }
+    
+    // Clear search results after selection
+    const resultsContainer = document.getElementById('teacherSearchResults');
+    if (resultsContainer) {
+        resultsContainer.innerHTML = '';
+    }
+}

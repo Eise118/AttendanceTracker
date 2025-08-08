@@ -75,7 +75,7 @@
             else if (User.IsInRole("Admin"))
             {
                 <a href="/Admin/ViewClasses">View Classroom</a>
-                <a href="/Admin/ManageUsers">Manage Users</a>
+                <a href="/Admin/SignUpMenu">Manage Users</a>
                 <a href="/Admin/AddClasses">Added Classes</a>
             }
 
@@ -84,7 +84,7 @@
         }
         else
         {
-            <a href="/Account/SignUp">Sign Up</a>
+            @* <a href="/Admin/SignUpAdmin">Sign Up</a> *@
             <a href="/Account/Login">Login</a>
         }
     </nav>
@@ -99,17 +99,17 @@
         Copyrighted &copy; @DateTime.Today.Year
     </footer>
 
-    <script src="/js/jquery.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+
+
     <script src="/js/jquery.unobtrusive-ajax.min.js"></script>
     <script src="/js/jquery.validate.min.js"></script>
     <script src="/js/jquery.validate.unobtrusive.min.js"></script>
     <script src="/js/app.js" asp-append-version="true"></script>
 
-    <script src="~/js/supportScript.js" asp-append-version="true"></script>
-
+    @RenderSection("Scripts", false)
 
     @RenderSection("foot", false)
-    @RenderSection("Scripts", false)
 
 </body>
 </html>

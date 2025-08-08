@@ -33,14 +33,14 @@
                 <div class="today-class-content">
                     <div class="row">
                         <div class="col-md-8">
-                            <h4>@Model.TodaysClass.Name (@Model.TodaysClass.Period.ToString("h:mm tt"))</h4>
+                            <h4>@Model.TodaysClass.GradeCode (@Model.TodaysClass.ClassTime.ToString("h:mm tt"))</h4>
                             <p>Teacher: @Model.TodaysClass.TeacherName</p>
                         </div>
                         <div class="col-md-4">
                             @if (Model.TodaysAttendance == null)
                             {
                                 <form asp-action="MarkAttendance" method="post" class="mt-2">
-                                    <input type="hidden" name="classroomId" value="@Model.TodaysClass.Id" />
+                                    <input type="hidden" name="classroomId" value="@Model.TodaysClass.ClassroomId" />
                                     <input type="hidden" name="status" value="Present" />
                                     <button type="submit" class="btn btn-success">
                                         <i class="fas fa-check"></i> Mark Present
@@ -91,7 +91,7 @@
                             {
                                 <tr>
                                     <td>@record.Date.ToString("dd MMM yyyy")</td>
-                                    <td>@record.ClassroomName</td>
+                                    <td>@record.GradeCode</td>
                                     <td>
                                         <span class="@(record.Status == "Present" ? "badge bg-success" :
                                                                 record.Status == "Absent" ? "badge bg-danger" :

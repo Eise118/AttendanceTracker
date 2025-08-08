@@ -25,14 +25,18 @@ public class StudentController : Controller
             
         ViewBag.Student = student;
         
-        // Get today's classes
+        // Get today's classes - updated for ClassSchedule
         var today = DateTime.Today;
+        var dayOfWeek = today.DayOfWeek;
+        var currentTime = DateTime.Now.TimeOfDay;
+        
         var classes = db.Classrooms
             .Include(c => c.Subject)
             .Include(c => c.Teacher)
+            .Include(c => c.ClassSchedules)
             .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                     && c.Schedule.Date == today
-                     && c.status == "Active")
+                     && c.ClassSchedules.Any(s => s.DayOfWeek == dayOfWeek)
+                     && c.Status == "Active")
             .ToList();
             
         return View(classes);
@@ -49,8 +53,9 @@ public class StudentController : Controller
         var classroomVMs = db.Classrooms
             .Include(c => c.Teacher)
             .Include(c => c.Subject)
+            .Include(c => c.ClassSchedules)
             .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                     && c.status == "Active")
+                     && c.Status == "Active")
             .Select(c => new ClassroomVM
             {
                 ClassroomId = c.ClassroomId,
@@ -59,7 +64,21 @@ public class StudentController : Controller
                 SubjectName = c.Subject.Name,
                 TeacherId = c.TeacherId,
                 TeacherName = c.Teacher.Name,
-                Schedule = c.Schedule
+                // Use the first schedule time as the primary class time
+                ClassTime = c.ClassSchedules.Any() 
+                    ? DateTime.Today.Add(c.ClassSchedules.First().StartTime)
+                    : DateTime.Today,
+                DayOfWeek = c.ClassSchedules.Any() 
+                    ? c.ClassSchedules.First().DayOfWeek.ToString() 
+                    : "Not Scheduled",
+                Status = c.Status,
+                Schedules = c.ClassSchedules.Select(s => new ClassScheduleVM
+                {
+                    Id = s.Id,
+                    DayOfWeek = s.DayOfWeek,
+                    StartTime = s.StartTime,
+                    Duration = s.Duration
+                }).ToList()
             })
             .ToList();
 
@@ -75,12 +94,16 @@ public class StudentController : Controller
         }
 
         var today = DateTime.Today;
+        var dayOfWeek = today.DayOfWeek;
+        
+        // Find today's class based on the day of week
         var todaysClass = db.Classrooms
             .Include(c => c.Teacher)
             .Include(c => c.Subject)
+            .Include(c => c.ClassSchedules)
             .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                     && c.Schedule.Date == today
-                     && c.status == "Active")
+                     && c.ClassSchedules.Any(s => s.DayOfWeek == dayOfWeek)
+                     && c.Status == "Active")
             .FirstOrDefault();
 
         var attendanceHistory = db.AttendanceRecords
@@ -106,7 +129,19 @@ public class StudentController : Controller
                 SubjectName = todaysClass.Subject.Name,
                 TeacherId = todaysClass.TeacherId,
                 TeacherName = todaysClass.Teacher.Name,
-                Schedule = todaysClass.Schedule
+                ClassTime = todaysClass.ClassSchedules.Any() 
+                    ? DateTime.Today.Add(todaysClass.ClassSchedules.First().StartTime)
+                    : DateTime.Today,
+                DayOfWeek = todaysClass.ClassSchedules.Any() 
+                    ? todaysClass.ClassSchedules.First().DayOfWeek.ToString() 
+                    : "Not Scheduled",
+                Schedules = todaysClass.ClassSchedules.Select(s => new ClassScheduleVM
+                {
+                    Id = s.Id,
+                    DayOfWeek = s.DayOfWeek,
+                    StartTime = s.StartTime,
+                    Duration = s.Duration
+                }).ToList()
             } : null,
 
             TodaysAttendance = todaysAttendance != null ? new AttendanceRecordVM
@@ -144,14 +179,15 @@ public class StudentController : Controller
 
         if (!classroomId.HasValue)
         {
-            var today = DateTime.Today;
+            var now = DateTime.Today;
             var todaysClass = db.Classrooms
                 .Include(c => c.Teacher)
                 .Include(c => c.Subject)
+                .Include(c => c.ClassSchedules)
                 .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                         && c.Schedule.Date == today
-                         && c.status == "Active")
-                .OrderBy(c => c.Schedule)
+                         && c.ClassSchedules.Any(s => s.DayOfWeek == now.DayOfWeek)
+                         && c.Status == "Active")
+                .OrderBy(c => c.ClassSchedules.FirstOrDefault().StartTime)
                 .FirstOrDefault();
                 
             if (todaysClass == null)
@@ -203,8 +239,10 @@ public class StudentController : Controller
             SubjectName = classroom.Subject.Name,
             TeacherId = classroom.TeacherId,
             TeacherName = classroom.Teacher.Name,
-            Schedule = classroom.Schedule
-        };
+            ClassTime = classroom.ClassSchedules.Any() 
+                ? DateTime.Today.Add(classroom.ClassSchedules.First().StartTime)
+                : DateTime.Today
+};
         
         return View(classroomVM);
     }

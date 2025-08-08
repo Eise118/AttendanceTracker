@@ -1,0 +1,37 @@
+﻿@model BaseUserVM
+@{
+    ViewBag.Title = "User Registration - Role Selection";
+}
+
+
+<div class="role-selection-container">
+    <h3>Choose the type of user to register:</h3>
+    
+    <div class="role-options">
+        <form method="post" asp-action="SignUpMenu">
+            <div class="role-option">
+                <button type="submit" name="role" value="Student" class="role-button">
+                    <i class="fas fa-user-graduate"></i>
+                    <span>Student</span>
+                    <p>Register a new student with grade, stream, and parent contact information</p>
+                </button>
+            </div>
+            
+            <div class="role-option">
+                <button type="submit" name="role" value="Teacher" class="role-button">
+                    <i class="fas fa-chalkboard-teacher"></i>
+                    <span>Teacher</span>
+                    <p>Register a new teacher with qualifications and department</p>
+                </button>
+            </div>
+            
+            <div class="role-option">
+                <button type="submit" name="role" value="Admin" class="role-button">
+                    <i class="fas fa-user-shield"></i>
+                    <span>Administrator</span>
+                    <p>Register a new administrator with full system access</p>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
