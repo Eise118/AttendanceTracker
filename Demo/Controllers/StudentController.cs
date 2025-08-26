@@ -31,11 +31,9 @@ public class StudentController : Controller
         var currentTime = DateTime.Now.TimeOfDay;
         
         var classes = db.Classrooms
-            .Include(c => c.Subject)
-            .Include(c => c.Teacher)
-            .Include(c => c.ClassSchedules)
-            .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                     && c.ClassSchedules.Any(s => s.DayOfWeek == dayOfWeek)
+            .Include(c => c.ClassSessions)
+            .Where(c => c.Students.Any(cs => cs.StudentId == studentId) 
+                     && c.ClassSessions.Any(s => s.ClassSchedule.DayOfWeek == dayOfWeek)
                      && c.Status == "Active")
             .ToList();
             
@@ -51,33 +49,36 @@ public class StudentController : Controller
         }
 
         var classroomVMs = db.Classrooms
-            .Include(c => c.Teacher)
-            .Include(c => c.Subject)
-            .Include(c => c.ClassSchedules)
-            .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                     && c.Status == "Active")
+            .Include(c => c.ClassSessions)
+                .ThenInclude(cs => cs.Subject)
+            .Include(c => c.ClassSessions)
+                .ThenInclude(cs => cs.Teacher)
+            .Include(c => c.Students)
+                .ThenInclude(cs => cs.Student)
+            .Where(c => c.Students.Any(cs => cs.StudentId == studentId) 
+                    && c.Status == "Active")
             .Select(c => new ClassroomVM
             {
-                ClassroomId = c.ClassroomId,
+                ClassroomId = c.Id,
                 GradeCode = c.GradeCode,
-                SubjectId = c.SubjectId,
-                SubjectName = c.Subject.Name,
-                TeacherId = c.TeacherId,
-                TeacherName = c.Teacher.Name,
+                SubjectId = c.ClassSessions.Any() ? c.ClassSessions.First().SubjectId : 0,
+                SubjectName = c.ClassSessions.Any() ? c.ClassSessions.First().Subject.Name : "Not Assigned",
+                TeacherId = c.ClassSessions.Any() ? c.ClassSessions.First().TeacherId : "Not Assigned",
+                TeacherName = c.ClassSessions.Any() ? c.ClassSessions.First().Teacher.Name : "Not Assigned",
                 // Use the first schedule time as the primary class time
-                ClassTime = c.ClassSchedules.Any() 
-                    ? DateTime.Today.Add(c.ClassSchedules.First().StartTime)
+                ClassTime = c.ClassSessions.Any() 
+                    ? DateTime.Today.Add(c.ClassSessions.First().ClassSchedule.StartTime)
                     : DateTime.Today,
-                DayOfWeek = c.ClassSchedules.Any() 
-                    ? c.ClassSchedules.First().DayOfWeek.ToString() 
+                DayOfWeek = c.ClassSessions.Any() 
+                    ? c.ClassSessions.First().ClassSchedule.DayOfWeek.ToString() 
                     : "Not Scheduled",
                 Status = c.Status,
-                Schedules = c.ClassSchedules.Select(s => new ClassScheduleVM
+                Schedules = c.ClassSessions.Select(s => new ClassScheduleVM
                 {
                     Id = s.Id,
-                    DayOfWeek = s.DayOfWeek,
-                    StartTime = s.StartTime,
-                    Duration = s.Duration
+                    DayOfWeek = s.ClassSchedule.DayOfWeek,
+                    StartTime = s.ClassSchedule.StartTime,
+                    EndTime = s.ClassSchedule.EndTime
                 }).ToList()
             })
             .ToList();
@@ -85,203 +86,202 @@ public class StudentController : Controller
         return View(classroomVMs);
     }
 
-    public IActionResult ViewAttendance()
-    {
-        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
+//    public IActionResult ViewAttendance()
+//    {
+//        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+//        if (string.IsNullOrEmpty(studentId))
+//        {
+//            return RedirectToAction("Login", "Account");
+//        }
 
-        var today = DateTime.Today;
-        var dayOfWeek = today.DayOfWeek;
+//        var today = DateTime.Today;
+//        var dayOfWeek = today.DayOfWeek;
         
-        // Find today's class based on the day of week
-        var todaysClass = db.Classrooms
-            .Include(c => c.Teacher)
-            .Include(c => c.Subject)
-            .Include(c => c.ClassSchedules)
-            .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                     && c.ClassSchedules.Any(s => s.DayOfWeek == dayOfWeek)
-                     && c.Status == "Active")
-            .FirstOrDefault();
+//        // Find today's class based on the day of week
+//        var todaysClass = db.Classrooms
+//            .Include(c => c.Teacher)
+//            .Include(c => c.Subject)
+//            .Include(c => c.ClassSchedules)
+//            .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
+//                     && c.ClassSchedules.Any(s => s.DayOfWeek == dayOfWeek)
+//                     && c.Status == "Active")
+//            .FirstOrDefault();
 
-        var attendanceHistory = db.AttendanceRecords
-            .Include(ar => ar.Classroom)
-            .ThenInclude(c => c.Subject)
-            .Where(ar => ar.StudentId == studentId)
-            .OrderByDescending(ar => ar.Date)
-            .Take(10)
-            .ToList();
+//        var attendanceHistory = db.AttendanceRecords
+//            .Include(ar => ar.Classroom)
+//            .ThenInclude(c => c.Subject)
+//            .Where(ar => ar.StudentId == studentId)
+//            .OrderByDescending(ar => ar.Date)
+//            .Take(10)
+//            .ToList();
 
-        var todaysAttendance = attendanceHistory
-            .FirstOrDefault(ar => ar.Date.Date == today &&
-                              (todaysClass != null && ar.ClassroomId == todaysClass.ClassroomId));
+//        var todaysAttendance = attendanceHistory
+//            .FirstOrDefault(ar => ar.Date.Date == today &&
+//                              (todaysClass != null && ar.ClassroomId == todaysClass.ClassroomId));
 
-        var attendanceVM = new AttendanceVM
-        {
-            StudentId = studentId,
-            TodaysClass = todaysClass != null ? new ClassroomVM
-            {
-                ClassroomId = todaysClass.ClassroomId,
-                GradeCode = todaysClass.GradeCode,
-                SubjectId = todaysClass.SubjectId,
-                SubjectName = todaysClass.Subject.Name,
-                TeacherId = todaysClass.TeacherId,
-                TeacherName = todaysClass.Teacher.Name,
-                ClassTime = todaysClass.ClassSchedules.Any() 
-                    ? DateTime.Today.Add(todaysClass.ClassSchedules.First().StartTime)
-                    : DateTime.Today,
-                DayOfWeek = todaysClass.ClassSchedules.Any() 
-                    ? todaysClass.ClassSchedules.First().DayOfWeek.ToString() 
-                    : "Not Scheduled",
-                Schedules = todaysClass.ClassSchedules.Select(s => new ClassScheduleVM
-                {
-                    Id = s.Id,
-                    DayOfWeek = s.DayOfWeek,
-                    StartTime = s.StartTime,
-                    Duration = s.Duration
-                }).ToList()
-            } : null,
+//        var attendanceVM = new AttendanceVM
+//        {
+//            StudentId = studentId,
+//            TodaysClass = todaysClass != null ? new ClassroomVM
+//            {
+//                ClassroomId = todaysClass.ClassroomId,
+//                GradeCode = todaysClass.GradeCode,
+//                SubjectId = todaysClass.SubjectId,
+//                SubjectName = todaysClass.Subject.Name,
+//                TeacherId = todaysClass.TeacherId,
+//                TeacherName = todaysClass.Teacher.Name,
+//                ClassTime = todaysClass.ClassSchedules.Any() 
+//                    ? DateTime.Today.Add(todaysClass.ClassSchedules.First().StartTime)
+//                    : DateTime.Today,
+//                DayOfWeek = todaysClass.ClassSchedules.Any() 
+//                    ? todaysClass.ClassSchedules.First().DayOfWeek.ToString() 
+//                    : "Not Scheduled",
+//                Schedules = todaysClass.ClassSchedules.Select(s => new ClassScheduleVM
+//                {
+//                    Id = s.Id,
+//                    DayOfWeek = s.DayOfWeek,
+//                    StartTime = s.StartTime,
+//                }).ToList()
+//            } : null,
 
-            TodaysAttendance = todaysAttendance != null ? new AttendanceRecordVM
-            {
-                Id = todaysAttendance.Id,
-                Date = todaysAttendance.Date,
-                Status = todaysAttendance.Status,
-                Reason = todaysAttendance.Reason,
-                ClassroomId = todaysAttendance.ClassroomId,
-                SubjectName = todaysAttendance.Classroom.Subject.Name
-            } : null,
+//            TodaysAttendance = todaysAttendance != null ? new AttendanceRecordVM
+//            {
+//                Id = todaysAttendance.Id,
+//                Date = todaysAttendance.Date,
+//                Status = todaysAttendance.Status,
+//                Reason = todaysAttendance.Reason,
+//                ClassroomId = todaysAttendance.ClassroomId,
+//                SubjectName = todaysAttendance.Classroom.Subject.Name
+//            } : null,
 
-            AttendanceHistory = attendanceHistory.Select(ar => new AttendanceRecordVM
-            {
-                Id = ar.Id,
-                Date = ar.Date,
-                Status = ar.Status,
-                Reason = ar.Reason,
-                ClassroomId = ar.ClassroomId,
-                SubjectName = ar.Classroom.Subject.Name
-            }).ToList()
-        };
+//            AttendanceHistory = attendanceHistory.Select(ar => new AttendanceRecordVM
+//            {
+//                Id = ar.Id,
+//                Date = ar.Date,
+//                Status = ar.Status,
+//                Reason = ar.Reason,
+//                ClassroomId = ar.ClassroomId,
+//                SubjectName = ar.Classroom.Subject.Name
+//            }).ToList()
+//        };
 
-        return View(attendanceVM);
-    }
+//        return View(attendanceVM);
+//    }
 
-    [HttpGet]
-    public IActionResult MarkAttendance(int? classroomId)
-    {
-        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
+//    [HttpGet]
+//    public IActionResult MarkAttendance(int? classroomId)
+//    {
+//        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+//        if (string.IsNullOrEmpty(studentId))
+//        {
+//            return RedirectToAction("Login", "Account");
+//        }
 
-        if (!classroomId.HasValue)
-        {
-            var now = DateTime.Today;
-            var todaysClass = db.Classrooms
-                .Include(c => c.Teacher)
-                .Include(c => c.Subject)
-                .Include(c => c.ClassSchedules)
-                .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
-                         && c.ClassSchedules.Any(s => s.DayOfWeek == now.DayOfWeek)
-                         && c.Status == "Active")
-                .OrderBy(c => c.ClassSchedules.FirstOrDefault().StartTime)
-                .FirstOrDefault();
+//        if (!classroomId.HasValue)
+//        {
+//            var now = DateTime.Today;
+//            var todaysClass = db.Classrooms
+//                .Include(c => c.Teacher)
+//                .Include(c => c.Subject)
+//                .Include(c => c.ClassSchedules)
+//                .Where(c => c.ClassroomStudents.Any(cs => cs.StudentId == studentId) 
+//                         && c.ClassSchedules.Any(s => s.DayOfWeek == now.DayOfWeek)
+//                         && c.Status == "Active")
+//                .OrderBy(c => c.ClassSchedules.FirstOrDefault().StartTime)
+//                .FirstOrDefault();
                 
-            if (todaysClass == null)
-            {
-                TempData["Info"] = "No classes scheduled for today.";
-                return RedirectToAction("ViewAttendance");
-            }
+//            if (todaysClass == null)
+//            {
+//                TempData["Info"] = "No classes scheduled for today.";
+//                return RedirectToAction("ViewAttendance");
+//            }
             
-            classroomId = todaysClass.ClassroomId;
-        }
+//            classroomId = todaysClass.ClassroomId;
+//        }
         
-        var classroom = db.Classrooms
-            .Include(c => c.Teacher)
-            .Include(c => c.Subject)
-            .FirstOrDefault(c => c.ClassroomId == classroomId.Value);
+//        var classroom = db.Classrooms
+//            .Include(c => c.Teacher)
+//            .Include(c => c.Subject)
+//            .FirstOrDefault(c => c.ClassroomId == classroomId.Value);
             
-        if (classroom == null)
-        {
-            TempData["Error"] = "Class not found.";
-            return RedirectToAction("ViewAttendance");
-        }
+//        if (classroom == null)
+//        {
+//            TempData["Error"] = "Class not found.";
+//            return RedirectToAction("ViewAttendance");
+//        }
         
-        var isEnrolled = db.ClassroomStudents.Any(cs => 
-            cs.StudentId == studentId && cs.ClassroomId == classroomId.Value);
+//        var isEnrolled = db.ClassroomStudents.Any(cs => 
+//            cs.StudentId == studentId && cs.ClassroomId == classroomId.Value);
             
-        if (!isEnrolled)
-        {
-            TempData["Error"] = "You are not enrolled in this class.";
-            return RedirectToAction("ViewAttendance");
-        }
+//        if (!isEnrolled)
+//        {
+//            TempData["Error"] = "You are not enrolled in this class.";
+//            return RedirectToAction("ViewAttendance");
+//        }
         
-        var today = DateTime.Today;
-        var existingRecord = db.AttendanceRecords
-            .FirstOrDefault(ar => ar.StudentId == studentId &&
-                              ar.ClassroomId == classroomId.Value &&
-                              ar.Date.Date == today);
+//        var today = DateTime.Today;
+//        var existingRecord = db.AttendanceRecords
+//            .FirstOrDefault(ar => ar.StudentId == studentId &&
+//                              ar.ClassroomId == classroomId.Value &&
+//                              ar.Date.Date == today);
                               
-        if (existingRecord != null)
-        {
-            TempData["Info"] = $"Attendance already marked as {existingRecord.Status}";
-            return RedirectToAction("ViewAttendance");
-        }
+//        if (existingRecord != null)
+//        {
+//            TempData["Info"] = $"Attendance already marked as {existingRecord.Status}";
+//            return RedirectToAction("ViewAttendance");
+//        }
         
-        var classroomVM = new ClassroomVM
-        {
-            ClassroomId = classroom.ClassroomId,
-            GradeCode = classroom.GradeCode,
-            SubjectId = classroom.SubjectId,
-            SubjectName = classroom.Subject.Name,
-            TeacherId = classroom.TeacherId,
-            TeacherName = classroom.Teacher.Name,
-            ClassTime = classroom.ClassSchedules.Any() 
-                ? DateTime.Today.Add(classroom.ClassSchedules.First().StartTime)
-                : DateTime.Today
-};
+//        var classroomVM = new ClassroomVM
+//        {
+//            ClassroomId = classroom.ClassroomId,
+//            GradeCode = classroom.GradeCode,
+//            SubjectId = classroom.SubjectId,
+//            SubjectName = classroom.Subject.Name,
+//            TeacherId = classroom.TeacherId,
+//            TeacherName = classroom.Teacher.Name,
+//            ClassTime = classroom.ClassSchedules.Any() 
+//                ? DateTime.Today.Add(classroom.ClassSchedules.First().StartTime)
+//                : DateTime.Today
+//};
         
-        return View(classroomVM);
-    }
+//        return View(classroomVM);
+//    }
     
-    [HttpPost]
-    public IActionResult MarkAttendance(int classroomId, string status, string reason = null)
-    {
-        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
+//    [HttpPost]
+//    public IActionResult MarkAttendance(int classroomId, string status, string reason = null)
+//    {
+//        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+//        if (string.IsNullOrEmpty(studentId))
+//        {
+//            return RedirectToAction("Login", "Account");
+//        }
 
-        var today = DateTime.Today;
-        var existingRecord = db.AttendanceRecords
-            .FirstOrDefault(ar => ar.StudentId == studentId &&
-                                ar.ClassroomId == classroomId &&
-                                ar.Date.Date == today);
+//        var today = DateTime.Today;
+//        var existingRecord = db.AttendanceRecords
+//            .FirstOrDefault(ar => ar.StudentId == studentId &&
+//                                ar.ClassroomId == classroomId &&
+//                                ar.Date.Date == today);
 
-        if (existingRecord != null)
-        {
-            existingRecord.Status = status;
-            existingRecord.Reason = reason;
-        }
-        else
-        {
-            var newRecord = new AttendanceRecord
-            {
-                StudentId = studentId,
-                ClassroomId = classroomId,
-                Date = DateTime.Now,
-                Status = status,
-                Reason = reason
-            };
-            db.AttendanceRecords.Add(newRecord);
-        }
+//        if (existingRecord != null)
+//        {
+//            existingRecord.Status = status;
+//            existingRecord.Reason = reason;
+//        }
+//        else
+//        {
+//            var newRecord = new AttendanceRecord
+//            {
+//                StudentId = studentId,
+//                ClassroomId = classroomId,
+//                Date = DateTime.Now,
+//                Status = status,
+//                Reason = reason
+//            };
+//            db.AttendanceRecords.Add(newRecord);
+//        }
 
-        db.SaveChanges();
-        TempData["Success"] = "Attendance recorded successfully!";
-        return RedirectToAction("ViewAttendance");
-    }
+//        db.SaveChanges();
+//        TempData["Success"] = "Attendance recorded successfully!";
+//        return RedirectToAction("ViewAttendance");
+//    }
 }

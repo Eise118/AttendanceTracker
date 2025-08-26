@@ -21,7 +21,6 @@ public abstract class BaseUserVM
     [Required]
     [EmailAddress(ErrorMessage = "Invalid Email Address.")]
     [StringLength(100)]
-    // Remove the Remote validation from here - we'll apply it selectively in derived classes
     public string Email { get; set; }
 
     [Required]
@@ -128,14 +127,6 @@ public class UserLoginVM
     public bool RememberMe { get; set; } = false;
 }
 
-// Keep all other existing view models below
-public class AttendanceVM
-{
-    public string StudentId { get; set; }
-    public ClassroomVM TodaysClass { get; set; }
-    public AttendanceRecordVM TodaysAttendance { get; set; }
-    public List<AttendanceRecordVM> AttendanceHistory { get; set; } = [];
-}
 
 public class AttendanceRecordVM
 {
@@ -148,33 +139,14 @@ public class AttendanceRecordVM
     public string GradeCode { get; set; } // Add this property to match with the Classroom model
 }
 
-public class ClassroomVM
+public class AttendanceVM
 {
-    public int ClassroomId { get; set; }
-    
-    [Required]
-    public string GradeCode { get; set; }
-    
-    [Required]
-    public int SubjectId { get; set; }
-    
-    public string SubjectName { get; set; }
-    
-    [Required]
-    public string TeacherId { get; set; }
-    
-    public string TeacherName { get; set; }
-    
-    [Required]
-    public DateTime ClassTime { get; set; } // Keep for backward compatibility
-    
-    public string DayOfWeek { get; set; } // Day of the week for the primary schedule
-    
-    public string Status { get; set; } = "Active";
-    
-    // New property for multiple schedules
-    public List<ClassScheduleVM> Schedules { get; set; } = [];
+    public string StudentId { get; set; }
+    public ClassroomVM TodaysClass { get; set; }
+    public AttendanceRecordVM TodaysAttendance { get; set; }
+    public List<AttendanceRecordVM> AttendanceHistory { get; set; } = [];
 }
+
 
 public class SubjectVM
 {
@@ -190,57 +162,7 @@ public class SubjectVM
     public string Department { get; set; }
 }
 
-public class CreateClassroomVM
-{
-    [Required]
-    [Display(Name = "Grade Code")]
-    public string GradeCode { get; set; }
-    
-    [Required]
-    [Display(Name = "Subject")]
-    public int SubjectId { get; set; }
-    
-    [Required]
-    [Display(Name = "Teacher")]
-    public string TeacherId { get; set; }
-    
-    [Required]
-    [Display(Name = "First Class Date")]
-    [DataType(DataType.Date)]
-    public DateTime StartDate { get; set; } = DateTime.Now.AddDays(1).Date;
 
-    [Required]
-    [Display(Name = "End Class Date")]
-    [DataType(DataType.Date)]
-    public DateTime EndDate { get; set; } = DateTime.Now.AddDays(1).Date;
-
-    [Required]
-    [Display(Name = "Class Time")]
-    [DataType(DataType.Time)]
-    public TimeSpan ClassTime { get; set; } = new TimeSpan(9, 0, 0); // Default to 9:00 AM
-    
-    [Display(Name = "Day of Week")]
-    public string DayOfWeek { get; set; }
-
-
-
-    // For dropdowns
-    public List<SelectListItem> AvailableSubjects { get; set; } = [];
-    public List<SelectListItem> AvailableTeachers { get; set; } = [];
-    
-    // For student selection
-    public List<string> SelectedStudentIds { get; set; } = [];
-    
-    [NotMapped]
-    public DateTime Schedule 
-    { 
-        get 
-        {
-            // Combine StartDate and ClassTime
-            return StartDate.Add(ClassTime);
-        }
-    }
-}
 
 public class StudentSelectVM
 {
@@ -253,19 +175,210 @@ public class StudentSelectVM
     public bool IsSelected { get; set; }
 }
 
-// Add this new ViewModel for ClassSchedule
+// View model for displaying classroom details
+public class ClassroomVM
+{
+    public int ClassroomId { get; set; }
+    public string GradeCode { get; set; }
+    public int SubjectId { get; set; }
+    public string SubjectName { get; set; }
+    public string TeacherId { get; set; }
+    public string TeacherName { get; set; }
+    public int AcademicYear { get; set; }
+    public DateTime ClassTime { get; set; }
+    public string DayOfWeek { get; set; }
+    public string Status { get; set; }
+    public List<ClassScheduleVM> Schedules { get; set; } = [];
+    public List<StudentVM> EnrolledStudents { get; set; } = [];
+}
+
+// View model for displaying class schedule
 public class ClassScheduleVM
 {
     public int Id { get; set; }
     public DayOfWeek DayOfWeek { get; set; }
     public TimeSpan StartTime { get; set; }
-    public TimeSpan Duration { get; set; }
-    
-    // Helper properties
-    public string DayName => DayOfWeek.ToString();
-    public string StartTimeString => $"{StartTime.Hours:00}:{StartTime.Minutes:00}";
-    public string EndTimeString => $"{(StartTime + Duration).Hours:00}:{(StartTime + Duration).Minutes:00}";
+    public TimeSpan EndTime { get; set; }
+    public string SubjectName { get; set; } = "";
+    public string TeacherName { get; set; } = "";
+    public string TermName { get; set; } = "";
+    public string Status { get; set; } = "Active";
 }
+
+public class UniqueClassSessionVM
+{
+    public int Id { get; set; }
+    public DayOfWeek DayOfWeek { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+    public string SubjectName { get; set; } = "";
+    public string TeacherName { get; set; } = "";
+
+}
+// View model for creating a new classroom
+public class CreateClassroomVM
+{
+    [Required]
+    [Display(Name = "GradeCode")]
+    [RegularExpression(@"^\d{1,2}[A-G]$", ErrorMessage = "Grade code must be in format like '7A', '8B', etc.")]
+    public string GradeCode { get; set; }
+
+    [Required]
+    [Display(Name = "Academic Year")]
+    public int AcademicYear { get; set; }
+
+    // Selected students to be enrolled in this class
+    public List<string> SelectedStudentIds { get; set; } = [];
+    public List<SelectListItem> AvailableYears { get; set; } = [];
+
+}
+
+// View model for displaying student information
+public class StudentVM
+{
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Email { get; set; }
+    public int Grade { get; set; }
+    public string Stream { get; set; }
+    public DateOnly EnrollmentDate { get; set; }
+}
+
+// View model for managing terms
+public class TermVM
+{
+    public int Id { get; set; }
+    
+    [Required]
+    public string Name { get; set; }
+    
+    [Required]
+    [DataType(DataType.Date)]
+    public DateTime StartDate { get; set; }
+    
+    [Required]
+    [DataType(DataType.Date)]
+    public DateTime EndDate { get; set; }
+    
+    public int ClassScheduleCount { get; set; }
+}
+
+// Create Term View Model
+public class CreateTermVM
+{
+    [Required]
+    public string Name { get; set; }
+    
+    [Required]
+    [DataType(DataType.Date)]
+    public DateTime StartDate { get; set; }
+    
+    [Required]
+    [DataType(DataType.Date)]
+    public DateTime EndDate { get; set; }
+}
+
+// View model for creating class schedules
+public class CreateClassScheduleVM
+{
+    [Required]
+    public int TermId { get; set; }
+    
+    [Required]
+    public int ClassroomId { get; set; }
+    
+    [Required]
+    public int SubjectId { get; set; }
+    
+    [Required]
+    public string TeacherId { get; set; }
+    
+    [Required]
+    public DayOfWeek DayOfWeek { get; set; }
+    
+    [Required]
+    public TimeSpan StartTime { get; set; }
+    
+    [Required]
+    public TimeSpan EndTime { get; set; }
+    
+    public bool GenerateSessions { get; set; } = true;
+    
+    // dropdowns
+    public List<SelectListItem> AvailableTerms { get; set; } = [];
+    public List<SelectListItem> AvailableClassrooms { get; set; } = [];
+    public List<SelectListItem> AvailableSubjects { get; set; } = [];
+    public List<SelectListItem> AvailableTeachers { get; set; } = [];
+}
+
+public class CreateUniqueClassSessionVM
+{
+    [Required]
+    public int ClassroomId { get; set; }
+    
+    [Required]
+    public int SubjectId { get; set; }
+    
+    [Required]
+    public string TeacherId { get; set; }
+    
+    [Required]
+    [DataType(DataType.Date)]
+    public DateTime SessionDate { get; set; } = DateTime.Today;
+    
+    [Required]
+    public TimeSpan StartTime { get; set; } = new TimeSpan(9, 0, 0);
+    
+    [Required]
+    public TimeSpan EndTime { get; set; } = new TimeSpan(10, 0, 0);
+    
+    
+    // Lists for dropdowns
+    public List<SelectListItem> AvailableClassrooms { get; set; } = [];
+    public List<SelectListItem> AvailableSubjects { get; set; } = [];
+    public List<SelectListItem> AvailableTeachers { get; set; } = [];
+}
+
+public class AddStudentsToClassroomVM
+{
+    public int ClassroomId { get; set; }
+    public string GradeCode { get; set; }
+    public int AcademicYear { get; set; }
+    public int CurrentStudentsCount { get; set; }
+    
+    public List<StudentSelectVM> AvailableStudents { get; set; } = [];
+    public List<string> SelectedStudentIds { get; set; } = [];
+    
+    public List<int> AvailableGrades { get; set; } = [];
+    public List<string> AvailableStreams { get; set; } = [];
+}
+
+// View model for editing a class schedule
+public class EditClassScheduleVM
+{
+    public int Id { get; set; }
+    public int TermId { get; set; }
+    public int ClassroomId { get; set; }
+    public string ClassroomName { get; set; } = "";
+    public int SubjectId { get; set; }
+    public string TeacherId { get; set; } = "";
+    public DayOfWeek DayOfWeek { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+    public string Status { get; set; } = "Active";
+    public bool UpdateSessions { get; set; } = true;
+    
+    public List<SelectListItem> AvailableTerms { get; set; } = [];
+    public List<SelectListItem> AvailableSubjects { get; set; } = [];
+    public List<SelectListItem> AvailableTeachers { get; set; } = [];
+}
+
+
+
+
+
+
+
 
 
 

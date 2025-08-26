@@ -13,20 +13,17 @@ public class DB : DbContext
     public DbSet<Teacher> Teachers { get; set; }
     public DbSet<Admin> Admins { get; set; }
     public DbSet<Subject> Subjects { get; set; }
-    public DbSet<Classroom> Classrooms { get; set; }
+
+    public DbSet<Classroom> Classrooms { get; set; }   
+    public DbSet<ClassSession> ClassSessions { get; set; } 
+    public DbSet<ClassroomStudent> ClassroomStudents { get; set; } 
     public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
-    public DbSet<ClassroomStudent> ClassroomStudents { get; set; }
+    public DbSet<Term> Terms { get; set; }
     public DbSet<ClassSchedule> ClassSchedules { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
-        modelBuilder.Entity<ClassSchedule>()
-            .HasOne(cs => cs.Classroom)
-            .WithMany(c => c.ClassSchedules)
-            .HasForeignKey(cs => cs.ClassroomId)
-            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.Entity<ClassroomStudent>()
             .HasOne(cs => cs.Student)
@@ -36,9 +33,33 @@ public class DB : DbContext
 
         modelBuilder.Entity<ClassroomStudent>()
             .HasOne(cs => cs.Classroom)
-            .WithMany(c => c.ClassroomStudents)
+            .WithMany(cg => cg.Students)
             .HasForeignKey(cs => cs.ClassroomId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ClassSession>()
+            .HasOne(cs => cs.Classroom)
+            .WithMany(cg => cg.ClassSessions)
+            .HasForeignKey(cs => cs.ClassroomId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ClassSession>()
+            .HasOne(cs => cs.Subject)
+            .WithMany()
+            .HasForeignKey(cs => cs.SubjectId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ClassSession>()
+            .HasOne(cs => cs.Teacher)
+            .WithMany(t => t.ClassSessions)
+            .HasForeignKey(cs => cs.TeacherId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<ClassSession>()
+            .HasOne(cs => cs.ClassSchedule)
+            .WithMany(cs => cs.ClassSessions)
+            .HasForeignKey(cs => cs.ClassScheduleId)
+            .OnDelete(DeleteBehavior.Cascade); 
 
         modelBuilder.Entity<AttendanceRecord>()
             .HasOne(ar => ar.Student)
@@ -47,24 +68,23 @@ public class DB : DbContext
             .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<AttendanceRecord>()
-            .HasOne(ar => ar.Classroom)
+            .HasOne(ar => ar.ClassSession)
             .WithMany()
-            .HasForeignKey(ar => ar.ClassroomId)
+            .HasForeignKey(ar => ar.ClassSessionId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<ClassSchedule>()
+            .HasOne(cs => cs.Classroom)
+            .WithMany()
+            .HasForeignKey(cs => cs.ClassroomId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        modelBuilder.Entity<Classroom>()
-            .HasOne(c => c.Subject)
+        modelBuilder.Entity<ClassSchedule>()
+            .HasOne(cs => cs.Teacher)
             .WithMany()
-            .HasForeignKey(c => c.SubjectId)
-            .OnDelete(DeleteBehavior.Restrict);
-
-        modelBuilder.Entity<Classroom>()
-            .HasOne(c => c.Teacher)
-            .WithMany(t => t.Classrooms)
-            .HasForeignKey(c => c.TeacherId)
+            .HasForeignKey(cs => cs.TeacherId)
             .OnDelete(DeleteBehavior.Restrict);
     }
-
 }
 
 public class User
@@ -78,41 +98,33 @@ public class User
     public string Email { get; set; }
     [MaxLength(100)]
     public string Hash { get; set; }
-    [MaxLength(20)]
-
     public int Age { get; set; }
     public string Phone { get; set; }
     public string Role { get; set; } // Admin, Teacher, Student
     public char Gender { get; set; } // 'M' or 'F'
 
-    public string? PhotoPath { get; set; } // Path to profile photo
-
-    public string Status { get; set; } = "Active"; // Active, Inactive, Suspended
+    public string? PhotoPath { get; set; }
+    public string Status { get; set; } = "Active";
 }
 
 public class Student : User
 {
-    public int Grade { get; set; } // e.g., 1, 2, 3, etc.
-    public string Stream { get; set; } // e.g., A, B, C
-
+    public int Grade { get; set; }
+    public string Stream { get; set; }
     public string ParentPhone { get; set; }
-
     public string ParentEmail { get; set; }
+    public DateOnly EnrollmentDate { get; set; }
 
-    public DateOnly EnrollmentDate { get; set; } // Date of enrollment
     public List<ClassroomStudent> ClassroomStudents { get; set; } = [];
 }
 
 public class Teacher : User
 {
-    // Keep existing property but change documentation
-    // Comma-separated list of qualifications
     public string Qualification { get; set; }
     public string? Department { get; set; }
-    
-    public List<Classroom> Classrooms { get; set; } = [];
-    
-    // Helper method to get qualifications as a list
+
+    public List<ClassSession> ClassSessions { get; set; } = [];
+
     [NotMapped]
     public List<string> QualificationList
     {
@@ -121,9 +133,7 @@ public class Teacher : User
     }
 }
 
-public class Admin : User
-{
-}
+public class Admin : User { }
 
 public class Subject
 {
@@ -137,24 +147,63 @@ public class Subject
 public class Classroom
 {
     [Key]
-    public int ClassroomId { get; set; }
+    public int Id { get; set; }
 
-    public string GradeCode { get; set; } // e.g., 3A
-
-    public int SubjectId { get; set; }
-    public Subject Subject { get; set; }
-
-    public string TeacherId { get; set; }
-    public Teacher Teacher { get; set; }
-
+    public string GradeCode { get; set; } // e.g., 1A
     public DateOnly Year { get; set; }
 
-    public List<ClassSchedule> ClassSchedules { get; set; } = [];
+    public List<ClassSession> ClassSessions { get; set; } = [];
+    public List<ClassroomStudent> Students { get; set; } = [];
 
-    public List<ClassroomStudent> ClassroomStudents { get; set; } = [];
+    public string Status { get; set; } = "Active";
+}
 
+public class ClassSchedule
+{
+    [Key]
+    public int Id { get; set; }
+    
+    public int TermId { get; set; }
+    public Term Term { get; set; }
+    
+    public int ClassroomId { get; set; }
+    public Classroom Classroom { get; set; }
+    
+    public int SubjectId { get; set; }
+    public Subject Subject { get; set; }
+    
+    public string TeacherId { get; set; }
+    public Teacher Teacher { get; set; }
+    
+    public DayOfWeek DayOfWeek { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+    
+    public string Status { get; set; } = "Active";
+    
+    public List<ClassSession> ClassSessions { get; set; } = [];
+}
 
-    public string Status { get; set; } = "Active"; // Active, Inactive, Suspended
+public class ClassSession
+{
+    [Key]
+    public int Id { get; set; }
+    
+    public int ClassScheduleId { get; set; }
+    public ClassSchedule ClassSchedule { get; set; }
+    
+    public DateOnly SessionDate { get; set; }
+    public bool IsCancelled { get; set; }
+    public string? CancellationReason { get; set; }
+    
+    public int ClassroomId { get; set; }
+    public Classroom Classroom { get; set; }
+    
+    public int SubjectId { get; set; }
+    public Subject Subject { get; set; }
+    
+    public string TeacherId { get; set; }
+    public Teacher Teacher { get; set; }
 }
 
 public class ClassroomStudent
@@ -174,29 +223,24 @@ public class AttendanceRecord
     [Key]
     public int Id { get; set; }
 
-    public int ClassroomId { get; set; }
-    public Classroom Classroom { get; set; }
+    public int ClassSessionId { get; set; }
+    public ClassSession ClassSession { get; set; }
 
     public string StudentId { get; set; }
     public Student Student { get; set; }
 
     public DateTime Date { get; set; }
-    public string Status { get; set; } // Present, Absent, Late, etc.
-    public string? Reason { get; set; } // Optional for absence/late
+    public string Status { get; set; } // Present, Absent, Late
+    public string? Reason { get; set; }
 }
 
-public class ClassSchedule
+public class Term
 {
     [Key]
     public int Id { get; set; }
+    public string Name { get; set; } // e.g., "Fall 2025"
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
     
-    public int ClassroomId { get; set; }
-    public Classroom Classroom { get; set; }
-    
-    public DayOfWeek DayOfWeek { get; set; }
-    public TimeSpan StartTime { get; set; }
-
-    public TimeSpan EndTime { get; set; }
-
-    public TimeSpan Duration { get; set; } = TimeSpan.FromHours(1); // Default 1-hour classes
+    public List<ClassSchedule> ClassSchedules { get; set; } = [];
 }

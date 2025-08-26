@@ -1,6 +1,5 @@
 global using Demo.Models;
 global using Demo;
-
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSqlServer<DB>($@"

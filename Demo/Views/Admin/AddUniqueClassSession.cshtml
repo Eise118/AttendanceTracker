@@ -1,0 +1,77 @@
+@model CreateUniqueClassSessionVM
+
+@{
+    ViewData["Title"] = "Add Special Class Session";
+}
+
+<div class="container">
+    <h2>@ViewData["Title"]</h2>
+    
+    <div class="alert alert-info">
+        <i class="fa fa-info-circle"></i> Use this form to create a one-time special class session that doesn't follow the regular weekly schedule.
+    </div>
+    
+    <form asp-action="AddUniqueClassSession" method="post">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="ClassroomId">Classroom</label>
+                    <select asp-for="ClassroomId" class="form-control" asp-items="Model.AvailableClassrooms">
+                        <option value="">-- Select Classroom --</option>
+                    </select>
+                    <span asp-validation-for="ClassroomId" class="text-danger"></span>
+                </div>
+                
+                <div class="form-group mb-3">
+                    <label asp-for="SubjectId">Subject</label>
+                    <select asp-for="SubjectId" class="form-control" asp-items="Model.AvailableSubjects">
+                        <option value="">-- Select Subject --</option>
+                    </select>
+                    <span asp-validation-for="SubjectId" class="text-danger"></span>
+                </div>
+                
+                <div class="form-group mb-3">
+                    <label asp-for="TeacherId">Teacher</label>
+                    <select asp-for="TeacherId" class="form-control" asp-items="Model.AvailableTeachers">
+                        <option value="">-- Select Teacher --</option>
+                    </select>
+                    <span asp-validation-for="TeacherId" class="text-danger"></span>
+                </div>
+            </div>
+            
+            <div class="col-md-6">
+                <div class="form-group mb-3">
+                    <label asp-for="SessionDate">Date</label>
+                    <input asp-for="SessionDate" type="date" class="form-control" />
+                    <span asp-validation-for="SessionDate" class="text-danger"></span>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group mb-3">
+                            <label asp-for="StartTime">Start Time</label>
+                            <input asp-for="StartTime" type="time" class="form-control" />
+                            <span asp-validation-for="StartTime" class="text-danger"></span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="form-group mb-3">
+                            <label asp-for="EndTime">End Time</label>
+                            <input asp-for="EndTime" type="time" class="form-control" />
+                            <span asp-validation-for="EndTime" class="text-danger"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="form-group mt-3">
+            <button type="submit" class="btn btn-primary">Create Special Class Session</button>
+            <a asp-action="ViewClasses" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js"></script>
+}

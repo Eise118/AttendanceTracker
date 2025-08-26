@@ -1,0 +1,105 @@
+﻿.timetable-container {
+    overflow-x: auto;
+    margin-bottom: 20px;
+}
+
+.timetable {
+    display: flex;
+    flex-direction: column;
+    min-width: 800px;
+    border: 1px solid var(--gray);
+}
+
+.timetable-header {
+    display: flex;
+    background-color: var(--light-gray);
+    font-weight: bold;
+    border-bottom: 2px solid var(--gray);
+}
+
+.timetable-header-cell {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    border-right: 1px solid var(--gray);
+}
+
+    .timetable-header-cell:first-child {
+        flex: 0 0 100px;
+    }
+
+.timetable-row {
+    display: flex;
+    border-bottom: 1px solid var(--gray);
+    position: relative;
+}
+
+.timetable-day-cell {
+    flex: 0 0 100px;
+    padding: 10px;
+    background-color: var(--light-gray);
+    border-right: 1px solid var(--gray);
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+}
+
+.timetable-periods {
+    flex: 1;
+    display: flex;
+    position: relative;
+    min-height: 70px;
+}
+
+.timetable-period {
+    flex: 1;
+    border-right: 1px dashed var(--gray);
+}
+
+.timetable-class {
+    position: absolute;
+    top: 0;
+    height: calc(100% - 4px);
+    border-radius: 4px;
+    margin: 2px 0;
+    overflow: hidden;
+    transition: all 0.3s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+
+    .timetable-class:hover {
+        box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+        z-index: 10;
+        transform: translateY(-2px);
+    }
+
+.timetable-class-content {
+    padding: 5px;
+    font-size: 0.85rem;
+    height: 100%;
+}
+
+.timetable-class-subject {
+    font-weight: bold;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+.timetable-class-time {
+    font-size: 0.75rem;
+    color: #fff;
+    opacity: 0.9;
+}
+
+.timetable-class-teacher {
+    font-size: 0.75rem;
+    font-style: italic;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #fff;
+    opacity: 0.9;
+}

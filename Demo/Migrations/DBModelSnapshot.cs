@@ -30,7 +30,7 @@ namespace Demo.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("ClassroomId")
+                    b.Property<int>("ClassSessionId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("Date")
@@ -49,7 +49,7 @@ namespace Demo.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClassroomId");
+                    b.HasIndex("ClassSessionId");
 
                     b.HasIndex("StudentId");
 
@@ -70,33 +70,11 @@ namespace Demo.Migrations
                     b.Property<int>("DayOfWeek")
                         .HasColumnType("int");
 
-                    b.Property<TimeSpan>("Duration")
-                        .HasColumnType("time");
-
                     b.Property<TimeSpan>("EndTime")
                         .HasColumnType("time");
 
                     b.Property<TimeSpan>("StartTime")
                         .HasColumnType("time");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ClassroomId");
-
-                    b.ToTable("ClassSchedules");
-                });
-
-            modelBuilder.Entity("Demo.Models.Classroom", b =>
-                {
-                    b.Property<int>("ClassroomId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("ClassroomId"));
-
-                    b.Property<string>("GradeCode")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -109,14 +87,85 @@ namespace Demo.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
-                    b.Property<DateOnly>("Year")
-                        .HasColumnType("date");
+                    b.Property<int>("TermId")
+                        .HasColumnType("int");
 
-                    b.HasKey("ClassroomId");
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassroomId");
 
                     b.HasIndex("SubjectId");
 
                     b.HasIndex("TeacherId");
+
+                    b.HasIndex("TermId");
+
+                    b.ToTable("ClassSchedules");
+                });
+
+            modelBuilder.Entity("Demo.Models.ClassSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CancellationReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("ClassScheduleId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ClassroomId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsCancelled")
+                        .HasColumnType("bit");
+
+                    b.Property<DateOnly>("SessionDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TeacherId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClassScheduleId");
+
+                    b.HasIndex("ClassroomId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("TeacherId");
+
+                    b.ToTable("ClassSessions");
+                });
+
+            modelBuilder.Entity("Demo.Models.Classroom", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("GradeCode")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("Year")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
 
                     b.ToTable("Classrooms");
                 });
@@ -170,13 +219,35 @@ namespace Demo.Migrations
                     b.ToTable("Subjects");
                 });
 
+            modelBuilder.Entity("Demo.Models.Term", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Terms");
+                });
+
             modelBuilder.Entity("Demo.Models.User", b =>
                 {
                     b.Property<string>("Id")
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<int>("Age")
-                        .HasMaxLength(20)
                         .HasColumnType("int");
 
                     b.Property<string>("Discriminator")
@@ -275,14 +346,103 @@ namespace Demo.Migrations
 
             modelBuilder.Entity("Demo.Models.AttendanceRecord", b =>
                 {
+                    b.HasOne("Demo.Models.ClassSession", "ClassSession")
+                        .WithMany()
+                        .HasForeignKey("ClassSessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Models.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ClassSession");
+
+                    b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Demo.Models.ClassSchedule", b =>
+                {
                     b.HasOne("Demo.Models.Classroom", "Classroom")
                         .WithMany()
                         .HasForeignKey("ClassroomId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("Demo.Models.Student", "Student")
+                    b.HasOne("Demo.Models.Subject", "Subject")
                         .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Models.Teacher", "Teacher")
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Models.Term", "Term")
+                        .WithMany("ClassSchedules")
+                        .HasForeignKey("TermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Classroom");
+
+                    b.Navigation("Subject");
+
+                    b.Navigation("Teacher");
+
+                    b.Navigation("Term");
+                });
+
+            modelBuilder.Entity("Demo.Models.ClassSession", b =>
+                {
+                    b.HasOne("Demo.Models.ClassSchedule", "ClassSchedule")
+                        .WithMany("ClassSessions")
+                        .HasForeignKey("ClassScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Models.Classroom", "Classroom")
+                        .WithMany("ClassSessions")
+                        .HasForeignKey("ClassroomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Models.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Models.Teacher", "Teacher")
+                        .WithMany("ClassSessions")
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ClassSchedule");
+
+                    b.Navigation("Classroom");
+
+                    b.Navigation("Subject");
+
+                    b.Navigation("Teacher");
+                });
+
+            modelBuilder.Entity("Demo.Models.ClassroomStudent", b =>
+                {
+                    b.HasOne("Demo.Models.Classroom", "Classroom")
+                        .WithMany("Students")
+                        .HasForeignKey("ClassroomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Demo.Models.Student", "Student")
+                        .WithMany("ClassroomStudents")
                         .HasForeignKey("StudentId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
@@ -294,58 +454,19 @@ namespace Demo.Migrations
 
             modelBuilder.Entity("Demo.Models.ClassSchedule", b =>
                 {
-                    b.HasOne("Demo.Models.Classroom", "Classroom")
-                        .WithMany("ClassSchedules")
-                        .HasForeignKey("ClassroomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Classroom");
+                    b.Navigation("ClassSessions");
                 });
 
             modelBuilder.Entity("Demo.Models.Classroom", b =>
                 {
-                    b.HasOne("Demo.Models.Subject", "Subject")
-                        .WithMany()
-                        .HasForeignKey("SubjectId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                    b.Navigation("ClassSessions");
 
-                    b.HasOne("Demo.Models.Teacher", "Teacher")
-                        .WithMany("Classrooms")
-                        .HasForeignKey("TeacherId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Subject");
-
-                    b.Navigation("Teacher");
+                    b.Navigation("Students");
                 });
 
-            modelBuilder.Entity("Demo.Models.ClassroomStudent", b =>
-                {
-                    b.HasOne("Demo.Models.Classroom", "Classroom")
-                        .WithMany("ClassroomStudents")
-                        .HasForeignKey("ClassroomId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Demo.Models.Student", "Student")
-                        .WithMany("ClassroomStudents")
-                        .HasForeignKey("StudentId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.Navigation("Classroom");
-
-                    b.Navigation("Student");
-                });
-
-            modelBuilder.Entity("Demo.Models.Classroom", b =>
+            modelBuilder.Entity("Demo.Models.Term", b =>
                 {
                     b.Navigation("ClassSchedules");
-
-                    b.Navigation("ClassroomStudents");
                 });
 
             modelBuilder.Entity("Demo.Models.Student", b =>
@@ -355,7 +476,7 @@ namespace Demo.Migrations
 
             modelBuilder.Entity("Demo.Models.Teacher", b =>
                 {
-                    b.Navigation("Classrooms");
+                    b.Navigation("ClassSessions");
                 });
 #pragma warning restore 612, 618
         }

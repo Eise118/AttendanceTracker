@@ -1,47 +1,124 @@
-﻿@model IEnumerable<ClassroomVM>
+﻿@model List<ClassroomVM>
 
 @{
-	ViewBag.Title = "Admin DashBoard";
+    ViewData["Title"] = "Classrooms Management";
 }
 
+@section head {
+    <link rel="stylesheet" href="~/css/AdminStyle.css" p-append-version="true">
+}
 
-@if (Model != null && Model.Any())
-{
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Classroom Name</th>
-                <th>Course</th>
-                <th>Teacher</th>
-                <th>Location</th>
-                <th>Time</th>
-				<th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var c in Model)
-            {
+<div class="container mt-4">
+    <div class="admin-header d-flex justify-content-between align-items-center">
+        <h2 class="admin-title">@ViewData["Title"]</h2>
+        <div class="admin-actions">
+            <a asp-action="AddClasses" class="admin-btn admin-btn-primary">
+                <i class="fa fa-plus"></i> Add Classroom
+            </a>
+            <a asp-action="AddUniqueClassSession" class="admin-btn admin-btn-success">
+                <i class="fa fa-calendar-plus"></i> Add Special Class session
+            </a>
+        </div>
+    </div>
+    
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    
+    <div class="admin-search">
+        <input type="text" id="classroomSearch" placeholder="Search classrooms...">
+    </div>
+    
+    <div class="table-responsive">
+        <table class="admin-table classroom-table">
+            <thead>
                 <tr>
-                    <td>@c.GradeCode</td>
-                    <td>@c.SubjectName</td>
-                    <td>@c.TeacherName</td>
-                    <td>@c.ClassTime.ToString("dd MMM yyyy - HH:mm")</td>
-                    <td>
-                        <div class="btn-group">
-                            <a asp-action="ClassroomDetails" asp-route-id="c.ClassroomId" class="btn btn-sm btn-info">
-                                <i class="fas fa-info-circle"></i> Details
-                            </a>
-                            <a asp-action="EditClassroom" asp-route-id="@c.ClassroomId" class="btn btn-sm btn-warning">
-                                <i class="fas fa-edit"></i> Edit
-                            </a>
-                        </div>
-                    </td>
+                    <th>Grade</th>
+                    <th>Schedule</th>
+                    <th>Students</th>
+                    <th>Status</th>
+                    <th>Actions</th>
                 </tr>
-            }
-        </tbody>
-    </table>
-}
-else
-{
-    <p>No classrooms found. Click the button above to add a new classroom.</p>
+            </thead>
+            <tbody>
+                @foreach (var classroom in Model)
+                {
+                    <tr class="classroom-row">
+                        <td>
+                            <strong>@classroom.GradeCode</strong>
+                        </td>
+                        <td>
+                            @if (classroom.Schedules.Any())
+                            {
+                                <div class="schedule-preview">
+                                    @* @foreach (var schedule in classroom.Schedules.Take(1))
+                                    {
+                                        <div class="schedule-item">
+                                            <span class="schedule-day">@schedule.DayOfWeek:</span>
+                                            <span class="schedule-time">@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</span>
+                                        </div>
+                                    } *@
+                                    
+                                    @* @if (classroom.Schedules.Count > 1)
+                                    {
+                                        <div class="schedule-count">+@(classroom.Schedules.Count - 1) more sessions</div>
+                                    } *@
+
+                                    
+                                        <div class="schedule-count">@(classroom.Schedules.Count)</div>
+                                </div>
+                            }
+                            else
+                            {
+                                <span class="text-muted">Not scheduled</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="count-info">@classroom.EnrolledStudents.Count students</span>
+                        </td>
+                        <td>
+                            @if (classroom.Status == "Active")
+                            {
+                                <span class="status-badge status-active">Active</span>
+                            }
+                            else
+                            {
+                                <span class="status-badge status-inactive">@classroom.Status</span>
+                            }
+                        </td>
+                        <td>
+                            <div class="admin-btn-group">
+                                <a asp-action="ClassroomDetails" asp-route-id="@classroom.ClassroomId" class="admin-btn admin-btn-info">
+                                    <i class="fa fa-eye"></i> Details
+                                </a>
+                                <a asp-action="AddClassSchedule" asp-route-classroomId="@classroom.ClassroomId" class="admin-btn admin-btn-outline admin-btn-outline-primary">
+                                    <i class="fa fa-calendar-plus"></i> Add Schedule
+                                </a>
+                                <a asp-action="AddStudentsToClass" asp-route-id="@classroom.ClassroomId" class="admin-btn admin-btn-outline admin-btn-outline-success">
+                                    <i class="fa fa-user-plus"></i> Add Students
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+                
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center">No classrooms found.</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    
+    <div id="filteredCount" class="text-muted mt-2"></div>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js"></script>
 }

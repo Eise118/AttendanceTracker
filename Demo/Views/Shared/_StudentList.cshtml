@@ -1,0 +1,42 @@
+@model List<StudentSelectVM>
+
+@if (!Model.Any())
+{
+    <div class="alert alert-warning">
+        No students found for this grade. Please check your grade selection.
+    </div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover">
+            <thead>
+                <tr>
+                    <th style="width: 50px;"></th>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Email</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var student in Model)
+                {
+                    <tr class="student-item">
+                        <td>
+                            <div class="form-check">
+                                <input type="checkbox" class="form-check-input student-checkbox" 
+                                       name="selectedStudentIds"
+                                       id="student_@student.Id" 
+                                       value="@student.Id" 
+                                       @(student.IsSelected ? "checked" : "")>
+                            </div>
+                        </td>
+                        <td>@student.Id</td>
+                        <td>@student.Name</td>
+                        <td>@student.Email</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

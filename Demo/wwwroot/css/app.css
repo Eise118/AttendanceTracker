@@ -1,103 +1,162 @@
 ﻿/* Font ----------------------------------------------------------------------- */
-
 body, input, select, textarea, button {
     font: 16px Roboto, sans-serif;
 }
 
-/* Layout --------------------------------------------------------------------- */
+/* Colors --------------------------------------------------------------------- */
+:root {
+    --white: #ffffff;
+    --light-gray: #f0f0f0;
+    --gray: #cccccc;
+    --dark-gray: #666666;
+    --text-color: #333333;
+}
 
+/* Layout --------------------------------------------------------------------- */
 body {
     margin: 0;
+    padding: 0;
     height: 100vh;
-    display: grid;
-    grid: auto auto 1fr auto / auto;
-}
+    color: var(--text-color);
+    background-color: var(--light-gray);
+    display: flex;
+    flex-direction: column;
 
-header, 
-footer {
-    background: #ccc;
-    padding: 10px 50px;
-}
-
+/* Header --------------------------------------------------------------------- */
 header {
+    background-color: var(--black);
+    padding: 10px 20px;
     display: flex;
-    gap: 10px;
+    justify-content: space-between;
     align-items: center;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.15);
+    width: 100%;
+    box-sizing: border-box;
 }
 
-header h1 {
-    flex: 1;
+.logo h1 {
     margin: 0;
-    padding-left: 40px;
+    font-size: 24px;
     background: url(/images/favicon.png) no-repeat left / 32px;
+    padding-left: 40px;
 }
 
-header a {
-    color: inherit;
-    text-decoration: none;
-}
-
-header img {
-    width: 36px;
-    height: 36px;
-    border: 1px solid #999;
-    border-radius: 5px;
-}
-
-nav {
-    background: #999;
-    padding: 0 50px;
+.profile-area {
     display: flex;
+    align-items: center;
+    gap: 15px;
 }
 
-nav a {
-    background: #666;
-    color: #fff;
+.user-info {
+    text-align: right;
+}
+
+.username {
+    display: block;
+    font-weight: bold;
+}
+
+.role {
+    display: block;
+    font-size: 14px;
+    color: var(--dark-gray);
+}
+
+.profile-pic {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background-color: var(--gray);
+}
+
+.login-link {
     text-decoration: none;
-    padding: 5px 10px;
-    white-space: nowrap;
+    color: var(--dark-gray);
+    font-weight: bold;
 }
 
-nav a:hover {
-    background: #333;
-}
-
-nav b {
-    padding: 5px 10px;
-    white-space: nowrap;
-}
-
-nav div {
+/* Main Content Area ---------------------------------------------------------- */
+.content-wrapper {
+    display: flex;
     flex: 1;
+    overflow: hidden;
+    height: 100vh;
+    gap:20px;
 }
 
+/* Side Navigation ------------------------------------------------------------ */
+.side-nav {
+    background-color: var(--white);
+    width: 200px;
+    padding: 20px 0;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    flex-shrink: 0;
+    z-index: 1;
+}
+
+.nav-item {
+    color: var(--text-color);
+    text-decoration: none;
+    padding: 12px 20px;
+    transition: background-color 0.2s;
+}
+
+.nav-item:hover {
+    background-color: var(--gray);
+}
+
+.logout {
+    margin-top: auto;
+    color: #cc0000;
+}
+
+/* Main Content --------------------------------------------------------------- */
 main {
-    padding: 20px 50px;
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
 }
 
-main h1 {
+.page-title {
     margin-top: 0;
+    color: var(--dark-gray);
+    border-bottom: 1px solid var(--gray);
+    padding-bottom: 10px;
+}
+
+/* Footer -------------------------------------------------------------------- */
+footer {
+    background-color: var(--white);
+    border-top: 1px solid var(--gray);
+    padding: 10px 20px;
+    text-align: center;
+    font-size: 14px;
 }
 
 /* Table ---------------------------------------------------------------------- */
-
 .table {
     border-collapse: collapse;
+    width: auto;
+    width: 100%;
 }
 
 .table th, 
 .table td {
-    border: 1px solid #333;
-    padding: 5px;
+    border: 1px solid var(--gray);
+    padding: 8px;
+    white-space: nowrap; 
 }
 
 .table th {
-    background: #666;
-    color: #fff;
+    background: var(--gray);
+    color: var(--text-color);
+    text-align: left;
 }
 
 .table tr:hover td {
-    background: #ccc;
+    background: var(--light-gray);
 }
 
 .detail th {
@@ -118,7 +177,7 @@ main h1 {
 }
 
 .table tr:has(input:checked) td {
-    background: #999;
+    background: var(--gray);
 }
 
 .table td:last-child {
@@ -126,7 +185,7 @@ main h1 {
 }
 
 .table .popup {
-    background: #fff;
+    background: var(--white);
     border: inherit;
     padding: inherit;
     position: absolute;
@@ -136,6 +195,7 @@ main h1 {
     left: 100%;
     transform: translate(5px, -50%);
     display: none;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 .table img.popup {
@@ -146,75 +206,19 @@ main h1 {
     display: block;
 }
 
-/* Pager ---------------------------------------------------------------------- */
-
-.pagination a,
-.pagination span {
-    background: #666 !important;
-    color: #fff !important;
-    border: 1px solid #000 !important;
-}
-
-.pagination a:hover,
-.pagination span:hover {
-    background: #333 !important;
-}
-
-.pagination .active a,
-.pagination .active span {
-    background: #333 !important;
-}
-
-.pagination .disabled a,
-.pagination .disabled span {
-    background: #ccc !important;
-}
-
-/* Flash Message -------------------------------------------------------------- */
-
-.info {
-    position: fixed;
-    background: #666;
-    color: #fff;
-    border: 1px solid #333;
-    border-radius: 5px;
-    padding: 10px 20px;
-    max-width: 500px;
-    left: 50%;
-    transform: translate(-50%, 0);
-    top: -100px;
-    opacity: 0;
-}
-
-.info:not(:empty) {
-    animation: fade 5s;
-}
-
-@keyframes fade {
-      0% { top: -100px; opacity: 0; }
-     10% { top:  100px; opacity: 1; }
-     90% { top:  100px; opacity: 1; }
-    100% { top: -100px; opacity: 0; }
-}
-
 /* Form ----------------------------------------------------------------------- */
-
-label > * {
-    vertical-align: text-top;
-}
-
 .form {
     display: grid;
     grid: auto / auto auto auto;
-    gap: 5px;
+    gap: 10px;
     place-content: start;
     place-items: center start;
 }
 
 .form > label:not(:has(*)) {
-    background: #ccc;
+    background: var(--light-gray);
     font-weight: bold;
-    padding: 5px;
+    padding: 8px;
     place-self: stretch;
 }
 
@@ -231,28 +235,106 @@ label > * {
 
 .field-validation-error,
 .validation-summary-errors {
-    color: red;
+    color: #cc0000;
 }
 
-/* Photo Upload --------------------------------------------------------------- */
+/* Flash Message -------------------------------------------------------------- */
+.info {
+    position: fixed;
+    background: var(--dark-gray);
+    color: var(--white);
+    border-radius: 5px;
+    padding: 10px 20px;
+    max-width: 500px;
+    left: 50%;
+    transform: translate(-50%, 0);
+    top: -100px;
+    opacity: 0;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    z-index: 100;
+}
 
-.upload img {
-    display: block;
-    border: 1px solid #333;
-    width: 200px;
-    height: 200px;
-    object-fit: cover;
+.info:not(:empty) {
+    animation: fade 5s;
+}
+
+@keyframes fade {
+      0% { top: -100px; opacity: 0; }
+     10% { top:  100px; opacity: 1; }
+     90% { top:  100px; opacity: 1; }
+    100% { top: -100px; opacity: 0; }
+}
+
+/* Button & UI Elements ------------------------------------------------------- */
+button, .btn {
+    background-color: var(--dark-gray);
+    color: var(--white);
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
     cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: background-color 0.2s;
 }
 
-/* Badge ---------------------------------------------------------------------- */
+button:hover, .btn:hover {
+    background-color: #555555;
+}
 
-.badge {
-    display: inline-block;
-    background-color: #666;
-    color: #fff;
-    border: 1px solid #333;
-    border-radius: 3px;
-    min-width: 30px;
-    text-align: center;
+.btn-secondary {
+    background-color: var(--gray);
+    color: var(--text-color);
+}
+
+.btn-secondary:hover {
+    background-color: #bbbbbb;
+}
+
+/* Form Controls -------------------------------------------------------------- */
+input[type="text"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+select,
+textarea {
+    padding: 8px;
+    border: 1px solid var(--gray);
+    border-radius: 4px;
+    width: 100%;
+}
+
+input[type="text"]:focus,
+input[type="email"]:focus,
+input[type="password"]:focus,
+input[type="number"]:focus,
+input[type="date"]:focus,
+select:focus,
+textarea:focus {
+    border-color: var(--dark-gray);
+    outline: none;
+}
+
+.form-group {
+    margin-bottom: 15px;
+}
+
+/* Responsive adjustments ----------------------------------------------------- */
+@media (max-width: 768px) {
+    .content-wrapper {
+        flex-direction: column;
+    }
+    
+    .side-nav {
+        width: 100%;
+        flex-direction: row;
+        overflow-x: auto;
+        padding: 10px 0;
+    }
+    
+    .nav-item {
+        padding: 8px 15px;
+        white-space: nowrap;
+    }
 }
