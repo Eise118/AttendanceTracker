@@ -122,10 +122,6 @@ public class AccountController : Controller
 
                 hp.SignIn(user.Id, user.Name, role, vm.RememberMe);
 
-                //// Set session variable
-                //HttpContext.Session.SetString("UserId", user.Id);
-                //HttpContext.Session.SetString("UserName", user.Name);
-                //HttpContext.Session.SetString("UserRole", role);
 
                 // Redirect based on Role
                 if (role == "Student")
@@ -138,7 +134,7 @@ public class AccountController : Controller
                 }
                 else if (role == "Admin")
                 {
-                    return RedirectToAction("Index", "Admin");
+                    return RedirectToAction("ViewClasses", "Admin");
                 }
                 return RedirectToAction("Index", "Home");  // fei fei de
             }
@@ -168,7 +164,7 @@ public class AccountController : Controller
 
     private string GenerateUserIdForAdmin()
     {
-        // Get current year's last two digits
+        // Get current year last two digits
         string yearPrefix = DateTime.Now.Year.ToString().Substring(2);
         string rolePrefix = "ADM";
         

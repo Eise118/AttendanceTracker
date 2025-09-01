@@ -50,7 +50,7 @@ public abstract class BaseUserVM
 public class StudentSignUpVM : BaseUserVM
 {
     [Required]
-    [Range(7, 12, ErrorMessage = "Grade must be between 1 and 12")]
+    [Range(7, 12, ErrorMessage = "Grade must be between 7 and 12")]
     public int Grade { get; set; }
     
     [Required]
@@ -203,6 +203,7 @@ public class ClassScheduleVM
     public string TeacherName { get; set; } = "";
     public string TermName { get; set; } = "";
     public string Status { get; set; } = "Active";
+    public string ClassroomGradeCode { get; set; } = "";
 }
 
 public class UniqueClassSessionVM
@@ -373,6 +374,94 @@ public class EditClassScheduleVM
     public List<SelectListItem> AvailableTeachers { get; set; } = [];
 }
 
+// View model for managing teacher's class sessions
+public class TeacherClassSessionsVM
+{
+    public List<ClassSessionDetailVM> UpcomingAndCurrentSessions { get; set; } = [];
+    public List<ClassSessionDetailVM> PreviousSessions { get; set; } = [];
+    public DateTime CurrentDateTime { get; set; } = DateTime.Now;
+}
+
+// View model for class session details
+public class ClassSessionDetailVM
+{
+    public int SessionId { get; set; }
+    public int ClassroomId { get; set; }
+    public string GradeCode { get; set; } = "";
+    public DateOnly SessionDate { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+    public string SubjectName { get; set; } = "";
+    public int SubjectId { get; set; }
+    public bool IsCancelled { get; set; }
+    public string? CancellationReason { get; set; }
+    public bool HasAttendanceRecords { get; set; }
+    public string Status => GetSessionStatus();
+    public string TimeDisplay => $"{StartTime.ToString(@"hh\:mm")} - {EndTime.ToString(@"hh\:mm")}";
+
+    // Helper method to determine session status
+    private string GetSessionStatus()
+    {
+        var now = DateTime.Now.TimeOfDay;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        if (SessionDate > today)
+            return "Upcoming";
+
+        if (SessionDate < today)
+            return "Past";
+
+        if (IsCancelled)
+            return "Cancelled";
+
+        if (now < StartTime)
+            return "Today";
+
+        if (now >= StartTime && now <= EndTime)
+            return "In Progress";
+
+        return "Completed";
+    }
+}
+
+// View model for managing attendance for a specific class session
+public class ManageAttendanceVM
+{
+    public int SessionId { get; set; }
+    public int ClassroomId { get; set; }
+    public string GradeCode { get; set; } = "";
+    public DateOnly SessionDate { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+    public string SubjectName { get; set; } = "";
+    public List<StudentAttendanceVM> Students { get; set; } = [];
+    public string AttendanceCode { get; set; } = "";
+    public bool HasActiveCode => !string.IsNullOrEmpty(AttendanceCode);
+    public DateTime CodeExpirationTime { get; set; }
+    public bool IsCodeExpired => DateTime.Now > CodeExpirationTime;
+    public bool IsSessionActive => SessionDate == DateOnly.FromDateTime(DateTime.Now) &&
+                                  DateTime.Now.TimeOfDay >= StartTime &&
+                                  DateTime.Now.TimeOfDay <= EndTime;
+}
+
+// View model for individual student attendance
+public class StudentAttendanceVM
+{
+    public string StudentId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string AttendanceStatus { get; set; } = "Absent"; // "Present", "Late", "Absent", "Excused"
+    public DateTime? TimeRecorded { get; set; }
+    public string? Remarks { get; set; }
+    public bool IsEditable { get; set; } = true;
+}
+
+// View model for attendance code generation
+public class AttendanceCodeVM
+{
+    public int SessionId { get; set; }
+    public string Code { get; set; } = "";
+    public DateTime ExpirationTime { get; set; }
+}
 
 
 

@@ -5,17 +5,16 @@
 }
 
 @section head {
-    <link rel="stylesheet" href="~/css/AdminStyle.css" p-append-version="true">
+    <link rel="stylesheet" href="~/css/AdminStyle.css" asp-append-version="true">
 }
 
 <div class="container mt-4">
     <div class="admin-header d-flex justify-content-between align-items-center">
-        <h2 class="admin-title">@ViewData["Title"]</h2>
         <div class="admin-actions">
-            <a asp-action="AddClasses" class="admin-btn admin-btn-primary">
+            <a asp-controller="Admin" asp-action="AddClasses" class="admin-btn admin-btn-primary">
                 <i class="fa fa-plus"></i> Add Classroom
             </a>
-            <a asp-action="AddUniqueClassSession" class="admin-btn admin-btn-success">
+            <a asp-controller="Admin" asp-action="AddUniqueClassSession" class="admin-btn admin-btn-success">
                 <i class="fa fa-calendar-plus"></i> Add Special Class session
             </a>
         </div>
@@ -55,21 +54,7 @@
                             @if (classroom.Schedules.Any())
                             {
                                 <div class="schedule-preview">
-                                    @* @foreach (var schedule in classroom.Schedules.Take(1))
-                                    {
-                                        <div class="schedule-item">
-                                            <span class="schedule-day">@schedule.DayOfWeek:</span>
-                                            <span class="schedule-time">@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</span>
-                                        </div>
-                                    } *@
-                                    
-                                    @* @if (classroom.Schedules.Count > 1)
-                                    {
-                                        <div class="schedule-count">+@(classroom.Schedules.Count - 1) more sessions</div>
-                                    } *@
-
-                                    
-                                        <div class="schedule-count">@(classroom.Schedules.Count)</div>
+                                    <div class="schedule-count">@(classroom.Schedules.Count)</div>
                                 </div>
                             }
                             else
@@ -92,13 +77,13 @@
                         </td>
                         <td>
                             <div class="admin-btn-group">
-                                <a asp-action="ClassroomDetails" asp-route-id="@classroom.ClassroomId" class="admin-btn admin-btn-info">
+                                <a asp-controller="Admin" asp-action="ClassroomDetails" asp-route-id="@classroom.ClassroomId" class="admin-btn admin-btn-info">
                                     <i class="fa fa-eye"></i> Details
                                 </a>
-                                <a asp-action="AddClassSchedule" asp-route-classroomId="@classroom.ClassroomId" class="admin-btn admin-btn-outline admin-btn-outline-primary">
+                                <a asp-controller="Admin" asp-action="AddClassSchedule" asp-route-classroomId="@classroom.ClassroomId" class="admin-btn admin-btn-outline admin-btn-outline-primary">
                                     <i class="fa fa-calendar-plus"></i> Add Schedule
                                 </a>
-                                <a asp-action="AddStudentsToClass" asp-route-id="@classroom.ClassroomId" class="admin-btn admin-btn-outline admin-btn-outline-success">
+                                <a asp-controller="Admin" asp-action="AddStudentsToClass" asp-route-id="@classroom.ClassroomId" class="admin-btn admin-btn-outline admin-btn-outline-success">
                                     <i class="fa fa-user-plus"></i> Add Students
                                 </a>
                             </div>

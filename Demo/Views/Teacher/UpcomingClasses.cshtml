@@ -1,0 +1,242 @@
+﻿@model TeacherClassSessionsVM
+
+@{
+    ViewBag.Title = "Manage Class Attendance";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Teacherstyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Teacher/ManageAttendanceStyle.css" asp-append-version="true">
+}
+
+<div class="container mt-4">
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row">
+        <div class="col-md-6">
+            <div class="section-title">
+                <i class="fas fa-calendar-day text-primary"></i>
+                <h3>Today's Classes</h3>
+            </div>
+
+            @if (!Model.UpcomingAndCurrentSessions.Any(s => s.Status == "Today" || s.Status == "In Progress"))
+            {
+                <div class="empty-sessions">
+                    <i class="fas fa-calendar-times mb-3" style="font-size: 2rem;"></i>
+                    <p>No classes scheduled for today.</p>
+                </div>
+            }
+            else
+            {
+                @foreach (var session in Model.UpcomingAndCurrentSessions.Where(s => s.Status == "Today" || s.Status == "In Progress"))
+                {
+                    string statusClass = "today";
+                    string statusText = "Today";
+                    string badgeClass = "bg-success";
+
+                    if (session.Status == "In Progress")
+                    {
+                        statusClass = "in-progress";
+                        statusText = "In Progress";
+                        badgeClass = "bg-danger";
+                    }
+
+                    var additionalClass = session.HasAttendanceRecords ? "has-attendance" : "";
+
+                    <div class="card session-card @statusClass @additionalClass">
+                        <div class="card-body">
+                            <span class="badge @badgeClass badge-status">@statusText</span>
+                            <div class="session-date">@session.SessionDate.ToString("dddd, MMM d, yyyy")</div>
+                            <div class="session-time">@session.TimeDisplay</div>
+                            <h5 class="session-subject">@session.SubjectName</h5>
+                            <div class="session-grade">@session.GradeCode</div>
+                            <div class="mt-3 d-flex justify-content-between align-items-center">
+                                <a href="@Url.Action("SessionAttendance", new { id = session.SessionId })" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-clipboard-check me-1"></i>
+                                    @(session.HasAttendanceRecords ? "View/Edit Attendance" : "Take Attendance")
+                                </a>
+
+                                @if (session.HasAttendanceRecords)
+                                {
+                                    <span class="badge bg-success ms-2">
+                                        <i class="fas fa-user-check me-1"></i> Attendance Started
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+
+            <div class="section-title mt-4">
+                <i class="fas fa-calendar-alt text-primary"></i>
+                <h3>Upcoming Classes</h3>
+            </div>
+
+            @if (!Model.UpcomingAndCurrentSessions.Any(s => s.Status == "Upcoming"))
+            {
+                <div class="empty-sessions">
+                    <i class="fas fa-calendar-times mb-3" style="font-size: 2rem;"></i>
+                    <p>No upcoming classes scheduled.</p>
+                </div>
+            }
+            else
+            {
+                @foreach (var session in Model.UpcomingAndCurrentSessions.Where(s => s.Status == "Upcoming"))
+                {
+                    string statusClass = "upcoming";
+                    string statusText = "Upcoming";
+                    string badgeClass = "bg-secondary";
+
+                    if (session.Status == "Cancelled")
+                    {
+                        statusClass = "cancelled";
+                        statusText = "Cancelled";
+                    }
+
+                    var additionalClass = session.HasAttendanceRecords ? "has-attendance" : "";
+
+                    <div class="card session-card @statusClass @additionalClass">
+                        <div class="card-body">
+                            <span class="badge @badgeClass badge-status">@statusText</span>
+                            <div class="session-date">@session.SessionDate.ToString("dddd, MMM d, yyyy")</div>
+                            <div class="session-time">@session.TimeDisplay</div>
+                            <h5 class="session-subject">@session.SubjectName</h5>
+                            <div class="session-grade">@session.GradeCode</div>
+                            <div class="mt-3">
+                                <a href="@Url.Action("SessionAttendance", new { id = session.SessionId })" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-clipboard-check me-1"></i>
+                                    Prepare Attendance
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            }
+        </div>
+
+        @* <div class="col-md-6">
+            <div class="section-title">
+                <i class="fas fa-history text-secondary"></i>
+                <h3>Previous Classes</h3>
+            </div>
+
+            @if (!Model.PreviousSessions.Any())
+            {
+                <div class="empty-sessions">
+                    <i class="fas fa-calendar-times mb-3" style="font-size: 2rem;"></i>
+                    <p>No previous classes found.</p>
+                </div>
+            }
+            else
+            {
+                <div class="attendance-filter mb-3">
+                    <div class="btn-group btn-group-sm" role="group">
+                        <button type="button" class="btn btn-outline-secondary active" id="filterAll">All Classes</button>
+                        <button type="button" class="btn btn-outline-secondary" id="filterWithAttendance">With Attendance</button>
+                        <button type="button" class="btn btn-outline-secondary" id="filterNoAttendance">Missing Attendance</button>
+                    </div>
+                </div>
+
+                <div id="previousSessionsContainer">
+                    @foreach (var session in Model.PreviousSessions)
+                    {
+                        string statusClass = "past";
+                        string statusText = "Past";
+                        string badgeClass = "bg-secondary";
+
+                        if (session.Status == "Cancelled")
+                        {
+                            statusClass = "cancelled";
+                            statusText = "Cancelled";
+                        }
+
+                        var attendanceClass = session.HasAttendanceRecords ? "has-attendance" : "no-attendance";
+
+                        <div class="card session-card @statusClass @attendanceClass" data-attendance="@(session.HasAttendanceRecords ? "true" : "false")">
+                            <div class="card-body">
+                                <span class="badge @badgeClass badge-status">@statusText</span>
+                                <div class="session-date">@session.SessionDate.ToString("dddd, MMM d, yyyy")</div>
+                                <div class="session-time">@session.TimeDisplay</div>
+                                <h5 class="session-subject">@session.SubjectName</h5>
+                                <div class="session-grade">@session.GradeCode</div>
+
+                                <div class="mt-3 d-flex justify-content-between align-items-center">
+                                    <a href="@Url.Action("SessionAttendance", new { id = session.SessionId })" class="btn btn-sm btn-secondary">
+                                        <i class="fas fa-clipboard me-1"></i>
+                                        @(session.HasAttendanceRecords ? "View Attendance" : "Record Attendance")
+                                    </a>
+
+                                    @if (session.HasAttendanceRecords)
+                                    {
+                                        <div class="attendance-summary">
+                                            <span class="badge bg-success attendance-badge" data-bs-toggle="tooltip"
+                                                  data-bs-placement="top" title="View attendance details">
+                                                <i class="fas fa-user-check"></i> Attendance Recorded
+                                            </span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark ms-2">No Attendance Data</span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div> *@
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/teacherScript.js" asp-append-version="true"></script>
+    <script>
+        $(document).ready(function() {
+            // Initialize tooltips
+            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+            var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+                return new bootstrap.Tooltip(tooltipTriggerEl);
+            });
+
+            // Attendance filter functionality
+            $("#filterAll").click(function() {
+                $(this).addClass("active").siblings().removeClass("active");
+                $(".session-card").show();
+            });
+
+            $("#filterWithAttendance").click(function() {
+                $(this).addClass("active").siblings().removeClass("active");
+                $(".session-card").hide();
+                $(".session-card.has-attendance").show();
+            });
+
+            $("#filterNoAttendance").click(function() {
+                $(this).addClass("active").siblings().removeClass("active");
+                $(".session-card").hide();
+                $(".session-card:not(.has-attendance)").show();
+            });
+
+            // Make attendance badges clickable to show details
+            $(".attendance-badge").click(function() {
+                var sessionId = $(this).closest(".session-card").data("session-id");
+                window.location.href = '@Url.Action("SessionAttendance")/' + sessionId;
+            });
+        });
+    </script>
+}

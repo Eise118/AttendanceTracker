@@ -1,0 +1,156 @@
+@model AddStudentsToClassroomVM
+
+@{
+    ViewData["Title"] = $"Add Students to {Model.GradeCode}";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/TimeTableStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/AdminStyle.css" asp-append-version="true">
+
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <a href="javascript:history.back()" class="btn btn-outline-secondary">
+                <i class="fa fa-arrow-left"></i> Back
+            </a>
+        </div>
+    </div>
+    
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    
+    <div class="row">
+        <div class="col-md-3">
+            <div class="card mb-3">
+                <div class="card-header bg-primary text-white">
+                    <h3 class="mb-0">Class Information</h3>
+                </div>
+                <div class="card-body">
+                    <dl class="classroom-info-list">
+                        <div class="info-item">
+                            <dt>Grade Code:</dt>
+                            <dd>@Model.GradeCode</dd>
+                        </div>
+
+                        <div class="info-item">
+                            <dt>Academic Year:</dt>
+                            <dd>@Model.AcademicYear - @(Model.AcademicYear + 1)</dd>
+                        </div>
+
+                        <div class="info-item">
+                            <dt>Current Students:</dt>
+                            <dd>
+                                <span class="badge bg-info">@Model.CurrentStudentsCount</span>
+                            </dd>
+                        </div>
+                    </dl>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between">
+                        <span class="mb-0"><strong>Filter Students</strong></span>
+                            <button id="applyFilters" class="btn w-100 btn-admin-primary">
+                                <i class="fa fa-search me-2"></i>Apply Filters
+                            </button>
+                    </div>
+                </div>
+
+
+                <div class="card-body">
+                    <div class="mb-3">
+                        <label for="studentSearch" class="form-label">Search</label>
+                        <div class="input-group">
+                            <input type="text" id="studentSearch" class="form-control" placeholder="Search by name or ID">
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="gradeFilter" class="form-label">Grade</label>
+                        <select id="gradeFilter" class="form-select">
+                            <option value="">All Grades</option>
+                            @foreach (var grade in Model.AvailableGrades)
+                            {
+                                <option value="@grade">@grade</option>
+                            }
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="streamFilter" class="form-label">Stream</label>
+                        <select id="streamFilter" class="form-select">
+                            <option value="">All Streams</option>
+                            @foreach (var stream in Model.AvailableStreams)
+                            {
+                                <option value="@stream">@stream</option>
+                            }
+                        </select>
+                    </div>
+                    
+
+                </div>
+            </div>
+            
+            <div class="card mt-3 p-2">
+                <div class="d-flex justify-content-between align-items-center gap-3">
+                    <button id="selectAll" class="btn btn-sm btn-admin-secondary">
+                        <i class="fa fa-check-square me-2"></i>Select All
+                    </button>
+                    <button id="deselectAll" class="btn btn-sm btn-admin-dark">
+                        <i class="fa fa-square me-2"></i>Deselect All
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-9">
+            <form id="addStudentsForm" asp-controller="Admin" asp-action="AddStudentsToClass" method="post">
+                <input type="hidden" asp-for="ClassroomId" />
+                <br />
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span class="mb-0"><strong>Available Students</strong></span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div id="studentList" class="p-3">
+                            @if (Model.AvailableStudents.Any())
+                            {
+                                <partial name="_StudentList" model="Model.AvailableStudents" />
+                            }
+                            else
+                            {
+                                <div class="alert alert-info d-flex align-items-center">
+                                    <i class="fa fa-info-circle me-3"></i>
+                                    <span>No students available to add to this classroom.</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-4 text-end">
+                    <br />
+                    <div class="d-flex justify-content-between align-items-center">
+                        <span class="badge bg-secondary p-2" id="selectedCount">0 students selected</span>
+                        <button type="submit" class="btn" id="addStudentsBtn" style="background-color: var(--admin-secondary); color: white;">
+                            <i class="fa fa-plus-circle me-2"></i>Add Selected Students
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js"></script>
+}

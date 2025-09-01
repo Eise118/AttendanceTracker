@@ -28,6 +28,9 @@
     {
         hourSlots.Add(new TimeSpan(hour, 0, 0));
     }
+    
+    // Check if current user is a teacher
+    bool isTeacher = User.IsInRole("Teacher");
 }
 
 <div class="timetable-container">
@@ -74,15 +77,25 @@
                             ? colorMap[schedule.SubjectName] 
                             : "rgba(0, 123, 255, 0.7)";
                         
+                        string tooltipContent = isTeacher
+                            ? $"{schedule.SubjectName} - {schedule.ClassroomGradeCode} ({schedule.StartTime.ToString(@"hh\:mm")} - {schedule.EndTime.ToString(@"hh\:mm")})"
+                            : $"{schedule.SubjectName} ({schedule.StartTime.ToString(@"hh\:mm")} - {schedule.EndTime.ToString(@"hh\:mm")})";
+                        
                         <div class="timetable-class" 
                              style="left: @leftPercent%; width: @widthPercent%; background-color: @backgroundColor"
                              data-bs-toggle="tooltip" 
                              data-bs-placement="top"
-                             title="@schedule.SubjectName (@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm"))">
+                             title="@tooltipContent">
                             <div class="timetable-class-content">
                                 <div class="timetable-class-subject">@schedule.SubjectName</div>
                                 <div class="timetable-class-time">@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</div>
-                                <div class="timetable-class-teacher">@schedule.TeacherName</div>
+                                @if (isTeacher)
+                                {
+                                    <div class="timetable-class-grade">@schedule.ClassroomGradeCode</div>
+                                }
+                                else{
+                                    <div class="timetable-class-teacher">@schedule.TeacherName</div>
+                                }
                             </div>
                         </div>
                     }

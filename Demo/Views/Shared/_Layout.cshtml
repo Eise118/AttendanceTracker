@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@ViewBag.Title</title>
-    <link rel="shortcut icon" href="/images/favicon.png">
+    <link rel="shortcut icon" href="/images/icon/favicon.png">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
     <link rel="stylesheet" href="/css/pager.css">
@@ -30,7 +30,7 @@
                         </span>
                     </div>
                     <a href="/Account/ManageAccount" class="profile-link">
-                        <img src="/images/profile-placeholder.png" alt="Profile" class="profile-pic">
+                        <img src="/images/icon/profile-placeholder.png" alt="Profile" class="profile-pic">
                     </a>
                 }
                 else
@@ -45,7 +45,7 @@
 
             <!-- Side Navigation -->
             <nav class="side-nav">
-                <a class="nav-item">Home</a>
+                <span style="margin:0px 0px 15px 18px ; font-size: 23px ; color:darkslategrey"><strong>Dashboard</strong></span>
 
                 @if (User.Identity!.IsAuthenticated)
                 {
@@ -57,7 +57,8 @@
                     }
                     else if (User.IsInRole("Teacher"))
                     {
-                        <a href="/Teacher/ManageClasses" class="nav-item">Manage Classes</a>
+                        <a href="/Teacher/ViewSchedule" class="nav-item">View Schedule</a>
+                        <a href="/Teacher/UpcomingClasses" class="nav-item">Upcoming Classes</a>
                         <a href="/Teacher/ManageAttendance" class="nav-item">Manage Attendance</a>
                     }
                     else if (User.IsInRole("Admin"))

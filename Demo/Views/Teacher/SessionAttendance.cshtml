@@ -1,0 +1,554 @@
+@model ManageAttendanceVM
+
+@{
+    ViewBag.Title = $"Attendance: {Model.SubjectName} - {Model.GradeCode}";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Teacherstyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Teacher/ViewAttendanceStyle.css" asp-append-version="true">
+    <style>
+        .attendance-header {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            border-left: 5px solid #007bff;
+        }
+        
+        .attendance-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        
+        .info-item {
+            margin-right: 15px;
+        }
+        
+        .info-item strong {
+            margin-right: 5px;
+            color: #495057;
+        }
+        
+        .attendance-table th {
+            position: sticky;
+            top: 0;
+            background-color: white;
+            z-index: 10;
+            border-bottom: 2px solid #dee2e6;
+        }
+        
+        .attendance-table .status-cell {
+            min-width: 140px;
+        }
+        
+        .status-badge {
+            font-size: 0.85rem;
+            padding: 5px 10px;
+        }
+        
+        .code-container {
+            background-color: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 5px;
+            padding: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+        }
+        
+        .code-display {
+            font-size: 2rem;
+            font-weight: bold;
+            letter-spacing: 5px;
+            color: #007bff;
+            margin: 10px 0;
+        }
+        
+        .code-expiry {
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+        
+        .btn-generate-code {
+            margin-top: 10px;
+        }
+        
+        #timer {
+            font-weight: bold;
+            color: #dc3545;
+        }
+        
+        .table-container {
+            max-height: 600px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+        
+        .remarks-cell {
+            max-width: 200px;
+        }
+        
+        .loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .position-relative {
+            position: relative;
+        }
+        
+        .status-present {
+            color: #28a745;
+        }
+        
+        .status-late {
+            color: #ffc107;
+        }
+        
+        .status-absent {
+            color: #dc3545;
+        }
+        
+        .status-excused {
+            color: #6c757d;
+        }
+        
+        .attendance-summary {
+            background-color: #f8f9fa;
+            padding: 10px 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .summary-stat {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 0 15px;
+        }
+        
+        .summary-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        
+        .time-recorded {
+            font-size: 0.8rem;
+            color: #6c757d;
+        }
+    </style>
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <form asp-action="ManageAttendance" method="get" style="display:inline;">
+                <button type="submit" class="btn btn-outline-secondary">
+                    <i class="fa fa-arrow-left"></i> Back to Class List
+                </button>
+            </form>
+            <button type="button" class="btn btn-outline-primary" id="refreshAttendanceBtn">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="attendance-header">
+        <h3>Class Attendance</h3>
+        <div class="attendance-info mt-2">
+            <div class="info-item">
+                <strong>Date:</strong> @Model.SessionDate.ToString("dddd, MMMM d, yyyy")
+            </div>
+            <div class="info-item">
+                <strong>Time:</strong> @Model.StartTime.ToString("h\\:mm") - @Model.EndTime.ToString("h\\:mm")
+            </div>
+            <div class="info-item">
+                <strong>Class:</strong> @Model.GradeCode
+            </div>
+            <div class="info-item">
+                <strong>Subject:</strong> @Model.SubjectName
+            </div>
+            <div class="info-item">
+                <strong>Students:</strong> @Model.Students.Count
+            </div>
+        </div>
+    </div>
+
+    @{
+        var presentCount = Model.Students.Count(s => s.AttendanceStatus == "Present");
+        var lateCount = Model.Students.Count(s => s.AttendanceStatus == "Late");
+        var absentCount = Model.Students.Count(s => s.AttendanceStatus == "Absent");
+        var excusedCount = Model.Students.Count(s => s.AttendanceStatus == "Excused");
+    }
+
+    <div class="attendance-summary">
+        <div class="summary-stat">
+            <span class="summary-number status-present">@presentCount</span>
+            <span>Present</span>
+        </div>
+        <div class="summary-stat">
+            <span class="summary-number status-late">@lateCount</span>
+            <span>Late</span>
+        </div>
+        <div class="summary-stat">
+            <span class="summary-number status-absent">@absentCount</span>
+            <span>Absent</span>
+        </div>
+    </div>
+
+    <!-- Attendance Code Section -->
+    <div class="row mb-4">
+        <div class="col-md-8 offset-md-2">
+            <div class="card">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0"><i class="fas fa-key me-2"></i>Attendance Verification Code</h4>
+                </div>
+                <div class="card-body code-container">
+                    @if (Model.HasActiveCode && !Model.IsCodeExpired)
+                    {
+                        <p>Students can use this code to mark themselves as present:</p>
+                        <div class="code-display" id="codeDisplay">@Model.AttendanceCode</div>
+                        <div class="code-expiry">
+                            Code expires in <span id="timer"></span>
+                        </div>
+                        <div class="mt-3 small">
+                            <i class="fas fa-info-circle me-1"></i>
+                            Share this code with your students to allow them to mark their attendance.
+                        </div>
+                    }
+                    else if (Model.HasActiveCode && Model.IsCodeExpired)
+                    {
+                        <p>The previous code has expired. Generate a new code if needed.</p>
+                        <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
+                            <i class="fas fa-sync-alt me-2"></i>Generate New Code
+                        </button>
+                    }
+                    else
+                    {
+                        <p>Generate a 6-digit code that students can use to mark their attendance:</p>
+                        <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
+                            <i class="fas fa-key me-2"></i>Generate Attendance Code
+                        </button>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attendance Table -->
+    <form id="attendanceForm" method="post" action="@Url.Action("BulkUpdateAttendance", "Teacher")">
+        <input type="hidden" name="sessionId" value="@Model.SessionId" />
+        
+        <div class="position-relative">
+            
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="fas fa-clipboard-list me-2"></i>Student Attendance</h4>
+                    <div>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-success" id="markAllPresentBtn">
+                                <i class="fas fa-check me-1"></i>Mark All Present
+                            </button>
+                            <button type="button" class="btn btn-warning" id="markAllLateBtn">
+                                <i class="fas fa-clock me-1"></i>Mark All Late
+                            </button>
+                            <button type="button" class="btn btn-danger" id="markAllAbsentBtn">
+                                <i class="fas fa-times me-1"></i>Mark All Absent
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container">
+                        <table class="table table-hover attendance-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 50px;">#</th>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th class="status-cell">Status</th>
+                                    <th class="remarks-cell">Remarks</th>
+                                    <th>Time Recorded</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int i = 0; i < Model.Students.Count; i++)
+                                {
+                                    var student = Model.Students[i];
+                                    string statusClass = $"status-{student.AttendanceStatus.ToLower()}";
+                                    
+                                    <tr>
+                                        <td>@(i + 1)</td>
+                                        <td>@student.StudentId</td>
+                                        <td>@student.Name</td>
+                                        <td>
+                                            <input type="hidden" name="students[@i].StudentId" value="@student.StudentId" />
+                                            <select class="form-select form-select-sm attendance-status @statusClass" 
+                                                   name="students[@i].AttendanceStatus"
+                                                   data-student-id="@student.StudentId"
+                                                   data-session-id="@Model.SessionId">
+                                                @if (student.AttendanceStatus == "Present")
+                                                {
+                                                    <option value="Present" selected>Present</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="Present">Present</option>
+                                                }
+                                                
+                                                @if (student.AttendanceStatus == "Late")
+                                                {
+                                                    <option value="Late" selected>Late</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="Late">Late</option>
+                                                }
+                                                
+                                                @if (student.AttendanceStatus == "Absent")
+                                                {
+                                                    <option value="Absent" selected>Absent</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="Absent">Absent</option>
+                                                }
+                                                
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input type="text" class="form-control form-control-sm attendance-remarks" 
+                                                   name="students[@i].Remarks"
+                                                   value="@student.Remarks"
+                                                   placeholder="Add remarks..."
+                                                   data-student-id="@student.StudentId"
+                                                   data-session-id="@Model.SessionId">
+                                        </td>
+                                        <td class="time-recorded">
+                                            @(student.TimeRecorded.HasValue ? student.TimeRecorded.Value.ToString("h:mm tt") : "-")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer d-flex justify-content-between align-items-center">
+
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Save All Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/teacherScript.js" asp-append-version="true"></script>
+    <script>
+        $(document).ready(function() {
+            // Initialize session attendance data
+            var sessionData = {
+                hasActiveCode: @Html.Raw(Model.HasActiveCode.ToString().ToLowerInvariant()),
+                isCodeExpired: @Html.Raw(Model.IsCodeExpired.ToString().ToLowerInvariant()),
+                codeExpirationTime: "@Model.CodeExpirationTime.ToString("yyyy-MM-ddTHH:mm:ss")"
+            };
+            
+            // Set up expiration timer
+            if (sessionData.hasActiveCode && !sessionData.isCodeExpired) {
+                var expiryTime = new Date(sessionData.codeExpirationTime);
+                updateTimer();
+                var timerInterval = setInterval(updateTimer, 1000);
+                
+                function updateTimer() {
+                    var now = new Date();
+                    var timeDiff = expiryTime - now;
+                    
+                    if (timeDiff <= 0) {
+                        clearInterval(timerInterval);
+                        $('#timer').text('Expired');
+                        $('#codeDisplay').text('EXPIRED');
+                        $('#generateCodeBtn').show().text('Generate New Code');
+                        return;
+                    }
+                    
+                    var minutes = Math.floor(timeDiff / (1000 * 60));
+                    var seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
+                    
+                    minutes = minutes < 10 ? '0' + minutes : minutes;
+                    seconds = seconds < 10 ? '0' + seconds : seconds;
+                    
+                    $('#timer').text(minutes + ':' + seconds);
+                }
+            }
+            
+            // Update status color when changed
+            $('.attendance-status').change(function() {
+                var $this = $(this);
+                var status = $this.val().toLowerCase();
+                
+                $this.removeClass('status-present status-late status-absent status-excused');
+                $this.addClass('status-' + status);
+            });
+            
+            // Generate attendance code
+            $('#generateCodeBtn').click(function() {
+                var sessionId = $(this).data('session-id');
+                
+                $.ajax({
+                    url: '@Url.Action("GenerateAttendanceCode", "Teacher")',
+                    type: 'POST',
+                    data: { sessionId: sessionId },
+                    beforeSend: function() {
+                        $('#generateCodeBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Generating...');
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            // Update the UI with the new code
+                            var codeHtml = `
+                                <p>Students can use this code to mark themselves as present:</p>
+                                <div class="code-display" id="codeDisplay">${response.code}</div>
+                                <div class="code-expiry">
+                                    Code expires in <span id="timer"></span>
+                                </div>
+                                <div class="mt-3 small">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Share this code with your students to allow them to mark their attendance.
+                                </div>
+                            `;
+                            $('.code-container').html(codeHtml);
+                            
+                            // Set up new timer
+                            expiryTime = new Date(response.expirationTime);
+                            updateTimer();
+                            timerInterval = setInterval(updateTimer, 1000);
+                        } else {
+                            alert('Error generating code: ' + response.message);
+                            $('#generateCodeBtn').prop('disabled', false).html('<i class="fas fa-key me-2"></i>Generate Attendance Code');
+                        }
+                    },
+                    error: function() {
+                        alert('An error occurred while generating the code.');
+                        $('#generateCodeBtn').prop('disabled', false).html('<i class="fas fa-key me-2"></i>Generate Attendance Code');
+                    }
+                });
+            });
+            
+            // Real-time attendance status update
+            $('.attendance-status, .attendance-remarks').change(function() {
+                var $this = $(this);
+                var studentId = $this.data('student-id');
+                var sessionId = $this.data('session-id');
+                var $row = $this.closest('tr');
+                var $statusSelect = $row.find('.attendance-status');
+                var $remarksInput = $row.find('.attendance-remarks');
+                
+                var status = $statusSelect.val();
+                var remarks = $remarksInput.val();
+                
+                $.ajax({
+                    url: '@Url.Action("UpdateAttendance", "Teacher")',
+                    type: 'POST',
+                    data: {
+                        sessionId: sessionId,
+                        studentId: studentId,
+                        status: status,
+                        remarks: remarks
+                    },
+                    beforeSend: function() {
+                        $('#loadingOverlay').fadeIn(100);
+                    },
+                    success: function(response) {
+                        if (response.success) {
+                            // Update time recorded
+                            $row.find('.time-recorded').text(new Date().toLocaleTimeString([], {hour: 'numeric', minute:'2-digit'}));
+                            
+                            // Visual indicator of success
+                            $row.addClass('table-success');
+                            setTimeout(function() {
+                                $row.removeClass('table-success');
+                            }, 1500);
+                            
+                            // Update the summary counts
+                            updateAttendanceSummary();
+                        } else {
+                            alert('Error updating attendance: ' + response.message);
+                        }
+                    },
+                    error: function() {
+                        alert('An error occurred while updating attendance.');
+                    },
+                    complete: function() {
+                        $('#loadingOverlay').fadeOut(100);
+                        $('#lastUpdated').text(new Date().toLocaleTimeString([], {hour: 'numeric', minute:'2-digit', second:'2-digit'}));
+                    }
+                });
+            });
+            
+            // Mass attendance marking
+            $('#markAllPresentBtn').click(function() {
+                $('.attendance-status').val('Present').trigger('change');
+            });
+            
+            $('#markAllLateBtn').click(function() {
+                $('.attendance-status').val('Late').trigger('change');
+            });
+            
+            $('#markAllAbsentBtn').click(function() {
+                $('.attendance-status').val('Absent').trigger('change');
+            });
+            
+            // Refresh attendance data
+            $('#refreshAttendanceBtn').click(function() {
+                $(this).prop('disabled', true);
+                $(this).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Refreshing...');
+                
+                location.reload();
+            });
+            
+            function updateAttendanceSummary() {
+                var presentCount = $('.attendance-status option[value="Present"]:selected').length;
+                var lateCount = $('.attendance-status option[value="Late"]:selected').length;
+                var absentCount = $('.attendance-status option[value="Absent"]:selected').length;
+                var excusedCount = $('.attendance-status option[value="Excused"]:selected').length;
+                
+                $('.summary-stat:eq(0) .summary-number').text(presentCount);
+                $('.summary-stat:eq(1) .summary-number').text(lateCount);
+                $('.summary-stat:eq(2) .summary-number').text(absentCount);
+                $('.summary-stat:eq(3) .summary-number').text(excusedCount);
+            }
+        });
+    </script>
+}

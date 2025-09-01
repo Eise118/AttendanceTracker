@@ -291,6 +291,10 @@ button:hover, .btn:hover {
     background-color: #bbbbbb;
 }
 
+.btn i {
+    margin-right: 0.5rem;
+}
+
 /* Form Controls -------------------------------------------------------------- */
 input[type="text"],
 input[type="email"],
@@ -301,8 +305,8 @@ select,
 textarea {
     padding: 8px;
     border: 1px solid var(--gray);
-    border-radius: 4px;
-    width: 100%;
+    border-radius: 6px;
+/*    width:550px;*/
 }
 
 input[type="text"]:focus,
@@ -320,21 +324,33 @@ textarea:focus {
     margin-bottom: 15px;
 }
 
-/* Responsive adjustments ----------------------------------------------------- */
-@media (max-width: 768px) {
-    .content-wrapper {
-        flex-direction: column;
-    }
-    
-    .side-nav {
-        width: 100%;
-        flex-direction: row;
-        overflow-x: auto;
-        padding: 10px 0;
-    }
-    
-    .nav-item {
-        padding: 8px 15px;
-        white-space: nowrap;
-    }
+.form-control {
+/*    width: 100%;
+    box-sizing: border-box;*/
 }
+
+.mb-3 {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 1rem;
+    margin-top: 3px;
+    gap: 7px;
+}
+    /* Responsive adjustments ----------------------------------------------------- */
+    @media (max-width: 768px) {
+        .content-wrapper {
+            flex-direction: column;
+        }
+
+        .side-nav {
+            width: 100%;
+            flex-direction: row;
+            overflow-x: auto;
+            padding: 10px 0;
+        }
+
+        .nav-item {
+            padding: 8px 15px;
+            white-space: nowrap;
+        }
+    }

@@ -5,11 +5,10 @@
 }
 
 <div class="container">
-    <h2>@ViewData["Title"]</h2>
     
     <div class="alert alert-info">
-        <i class="fa fa-info-circle"></i> Use this form to create a one-time special class session that doesn't follow the regular weekly schedule.
-    </div>
+        <i class="fa fa-info-circle"></i>This form is to create a one-time special class session
+    </div><br>
     
     <form asp-action="AddUniqueClassSession" method="post">
         <div class="row">
@@ -50,14 +49,14 @@
                     <div class="col-md-6">
                         <div class="form-group mb-3">
                             <label asp-for="StartTime">Start Time</label>
-                            <input asp-for="StartTime" type="time" class="form-control" />
+                            <input asp-for="StartTime" type="time" class="form-control" style="width: fit-content"/>
                             <span asp-validation-for="StartTime" class="text-danger"></span>
                         </div>
                     </div>
                     <div class="col-md-6">
                         <div class="form-group mb-3">
                             <label asp-for="EndTime">End Time</label>
-                            <input asp-for="EndTime" type="time" class="form-control" />
+                            <input asp-for="EndTime" type="time" class="form-control" style="width: fit-content" />
                             <span asp-validation-for="EndTime" class="text-danger"></span>
                         </div>
                     </div>

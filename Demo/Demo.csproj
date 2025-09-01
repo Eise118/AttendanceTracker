@@ -15,4 +15,11 @@
     <PackageReference Include="X.PagedList.Mvc.Core" Version="10.5.7" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="wwwroot\css\Admin\" />
+    <Folder Include="wwwroot\images\profiles\adminPfp\" />
+    <Folder Include="wwwroot\images\profiles\studentPfp\" />
+    <Folder Include="wwwroot\images\profiles\teacherPfp\" />
+  </ItemGroup>
+
 </Project>

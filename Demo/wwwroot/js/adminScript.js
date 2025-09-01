@@ -271,22 +271,6 @@
 //                });
 //            }
 
-//            function showNotification(message, type = 'info') {
-//                const notificationId = 'notification-' + Date.now();
-//                const notification = `
-//                    <div id="${notificationId}" class="alert alert-${type} alert-dismissible fade show position-fixed top-0 end-0 m-3" style="z-index:1051">
-//                        ${message}
-//                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-//                    </div>`;
-
-//                $('body').append(notification);
-
-//                // Auto-dismiss after 5 seconds
-//                setTimeout(function() {
-//                    $(`#${notificationId}`).alert('close');
-//                }, 5000);
-//            }
-
 //            // Teacher search
 //            $('#searchTeacherBtn').on('click', function() {
 //                searchTeachers();
@@ -422,15 +406,15 @@
 //                    const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 //                    const dayName = daysOfWeek[date.getDay()];
 
-//                    if ($dayOfWeekDisplay.length) {
-//                        $dayOfWeekDisplay.text(dayName);
-//                    }
+            //        if ($dayOfWeekDisplay.length) {
+            //            $dayOfWeekDisplay.text(dayName);
+            //        }
 
-//                    if ($dayOfWeekInput.length) {
-//                        $dayOfWeekInput.val(dayName);
-//                    }
-//                }
-//            }
+            //        if ($dayOfWeekInput.length) {
+            //            $dayOfWeekInput.val(dayName);
+            //        }
+            //    }
+            //}
 
 //            // Preview Schedule button
 //            $('#previewSchedule').click(function() {
@@ -594,49 +578,6 @@
 //            // Check if we're on the AddStudentsToClass page
 //            if ($('#addStudentsForm').length) {
 //                initializeAddStudentsPage();
-//            }
-
-//            function initializeAddStudentsPage() {
-//                console.log('Initializing Add Classes page');
-
-//                // Handle grade code change to load students
-//                $('#GradeCode').on('change', function() {
-//                    const gradeCode = $(this).val().trim();
-//                    if (gradeCode && gradeCode.length >= 2) {
-//                        // Use the helper function from adminScript.js to load students
-//                        window.loadStudentsByGradeAndStream(null, null, gradeCode, true);
-//                        $('#selectedCount').text('0 students selected');
-//                    } else {
-//                        $('#studentList').html('').hide();
-//                        $('#gradePrompt').show();
-//                    }
-//                });
-
-//                // Handle select/deselect all buttons
-//                $('#selectAll').on('click', function() {
-//                    $('.student-checkbox').prop('checked', true);
-//                    updateSelectedCount();
-//                });
-
-//                $('#deselectAll').on('click', function() {
-//                    $('.student-checkbox').prop('checked', false);
-//                    updateSelectedCount();
-//                });
-
-//                // Update count when checkboxes are clicked
-//                $(document).on('change', '.student-checkbox', function() {
-//                    updateSelectedCount();
-//                });
-
-//                function updateSelectedCount() {
-//                    const selectedCount = $('.student-checkbox:checked').length;
-//                    $('#selectedCount').text(selectedCount + ' students selected');
-//                }
-
-//                // If grade code is already filled on page load, trigger change event
-//                if ($('#GradeCode').val().trim().length >= 2) {
-//                    $('#GradeCode').trigger('change');
-//                }
 //            }
 
 //    // Add this to your existing code that checks for specific pages
@@ -971,6 +912,60 @@ function initTeacherSearch() {
         });
     }
 }
+    // Initialize classroom details page functionality
+function initClassroomDetailsPage() {
+    console.log('Initializing classroom details page');
+
+    // Toggle students list
+    $('#toggleStudentsList').on('click', function () {
+        $('#studentsList').slideToggle();
+        $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up');
+    });
+
+    // Delete schedule functionality
+    $('.delete-schedule').on('click', function () {
+        const scheduleId = $(this).data('id');
+        const classroomId = $(this).data('classroom-id');
+
+        // Store for form submission
+        $('#deleteScheduleModal').data('schedule-id', scheduleId);
+        $('#deleteScheduleModal').data('classroom-id', classroomId);
+    });
+
+    // Confirm delete button
+    $('#confirmDeleteScheduleBtn').on('click', function () {
+        const scheduleId = $('#deleteScheduleModal').data('schedule-id');
+        const classroomId = $('#deleteScheduleModal').data('classroom-id');
+        const reason = $('#cancellationReason').val();
+
+        // Create form
+        const form = $('<form>')
+            .attr('method', 'post')
+            .attr('action', '/Admin/DeleteClassSchedule')
+            .append($('<input>').attr({ type: 'hidden', name: 'id', value: scheduleId }))
+            .append($('<input>').attr({ type: 'hidden', name: 'classroomId', value: classroomId }))
+            .append($('<input>').attr({ type: 'hidden', name: 'cancellationReason', value: reason }));
+
+        // Append to body and submit
+        $('body').append(form);
+        form[0].submit();
+    });
+}
+
+// Initialize classroom details edit functionality
+function initClassroomDetailsEdit() {
+    // Toggle between view and edit modes for classroom info
+    $("#toggleEditClassroom").click(function() {
+        $("#classroomViewMode").toggle();
+        $("#classroomEditMode").toggle();
+    });
+    
+    // Cancel edit and return to view mode
+    $("#cancelEditClassroom").click(function() {
+        $("#classroomEditMode").hide();
+        $("#classroomViewMode").show();
+    });
+}
 
 // ==================== Main Entry ====================
 $(function () {
@@ -985,4 +980,15 @@ $(function () {
     initAddStudentsPage();
     initClassroomPage();
     initTeacherSearch();
+
+    // Initialize classroom details page if we're on that page
+    if ($('#deleteScheduleModal').length) {
+        console.log('Found delete modal, initializing classroom details page');
+        initClassroomDetailsPage();
+    }
+
+    // Initialize classroom details edit functionality if we're on that page
+    if ($("#toggleEditClassroom").length) {
+        initClassroomDetailsEdit();
+    }
 });
