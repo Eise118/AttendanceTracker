@@ -1,0 +1,337 @@
+.session-card {
+    transition: all 0.3s;
+    border-left: 4px solid #007bff;
+    margin-bottom: 15px;
+}
+
+.session-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+}
+
+.session-card.past {
+    border-left-color: #6c757d;
+}
+
+.session-card.today {
+    border-left-color: #28a745;
+}
+
+.session-card.in-progress {
+    border-left-color: #dc3545;
+    background-color: rgba(220, 53, 69, 0.05);
+}
+
+.session-card.cancelled {
+    border-left-color: #6c757d;
+    background-color: #f8f9fa;
+    opacity: 0.8;
+}
+
+.session-card.has-attendance {
+    background-color: rgba(40, 167, 69, 0.05);
+}    
+
+.session-date {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 5px;
+}
+
+.session-time {
+    font-size: 0.9rem;
+    margin-bottom: 3px;
+}
+
+.session-subject {
+    font-weight: 500;
+    margin-bottom: 0;
+}
+
+.session-grade {
+    font-size: 0.9rem;
+    color: #6c757d;
+}
+
+.badge-status {
+    float: right;
+}
+
+.section-title {
+    display: flex;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #dee2e6;
+}
+
+    .section-title i {
+        margin-right: 10px;
+        font-size: 1.5rem;
+    }
+
+.empty-sessions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+    color: #6c757d;
+    text-align: center;
+}
+
+.empty-sessions i {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.6;
+}
+
+.attendance-filter {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.attendance-summary {
+    display: flex;
+    align-items: center;
+}
+
+.attendance-badge {
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+    .attendance-badge:hover {
+        transform: scale(1.05);
+    }
+
+.student-list {
+    max-height: 150px;
+    overflow-y: auto;
+    font-size: 0.9rem;
+    margin-top: 10px;
+    padding: 8px;
+    background-color: #f8f9fa;
+    border-radius: 4px;
+    border: 1px solid #dee2e6;
+}
+
+.student-attendance-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 4px 0;
+    border-bottom: 1px dotted #dee2e6;
+}
+
+    .student-attendance-item:last-child {
+        border-bottom: none;
+    }
+
+.attendance-status-present {
+    color: #198754;
+    font-weight: bold;
+    background-color: rgba(25, 135, 84, 0.1);
+    border-radius: 4px;
+    padding: 4px 8px;
+}
+
+.attendance-status-late {
+    color: #fd7e14;
+    font-weight: bold;
+    background-color: rgba(253, 126, 20, 0.1);
+    border-radius: 4px;
+    padding: 4px 8px;
+}
+
+.attendance-status-absent {
+    color: #dc3545;
+    font-weight: bold;
+    background-color: rgba(220, 53, 69, 0.1);
+    border-radius: 4px;
+    padding: 4px 8px;
+}
+
+.attendance-stats {
+    margin-top: 8px;
+    font-size: 0.85rem;
+    text-align: right;
+}
+
+.no-attendance {
+    opacity: 0.8;
+}
+
+/* New styles for CheckAttendance and CheckAttendanceDetails */
+.table-container {
+    max-height: 600px;
+    overflow-y: auto;
+    margin-bottom: 20px;
+}
+
+.attendance-header {
+    background-color: #f8f9fa;
+    padding: 15px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+    border-left: 5px solid #007bff;
+}
+
+.attendance-info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+}
+
+.info-item {
+    margin-right: 15px;
+}
+
+.info-item strong {
+    margin-right: 5px;
+    color: #495057;
+}
+
+.attendance-summary-block {
+    padding: 15px;
+    border-radius: 5px;
+    text-align: center;
+    height: 100%;
+}
+
+.attendance-summary-block.present {
+    background-color: rgba(40, 167, 69, 0.1);
+    border-left: 4px solid #28a745;
+}
+
+.attendance-summary-block.late {
+    background-color: rgba(255, 193, 7, 0.1);
+    border-left: 4px solid #ffc107;
+}
+
+.attendance-summary-block.absent {
+    background-color: rgba(220, 53, 69, 0.1);
+    border-left: 4px solid #dc3545;
+}
+
+.attendance-summary-block.excused {
+    background-color: rgba(108, 117, 125, 0.1);
+    border-left: 4px solid #6c757d;
+}
+
+.summary-number {
+    font-size: 2rem;
+    font-weight: bold;
+}
+
+.summary-label {
+    font-size: 1rem;
+    color: #495057;
+}
+
+.summary-percentage {
+    font-size: 0.9rem;
+    color: #6c757d;
+    margin-top: 5px;
+}
+
+.accordion-button:not(.collapsed) {
+    background-color: rgba(0, 123, 255, 0.05);
+    color: #007bff;
+}
+
+.attendance-stats div {
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+
+@media (max-width: 767px) {
+    .attendance-info {
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .attendance-summary-block {
+        margin-bottom: 15px;
+    }
+}
+
+.badge {
+    font-size: 0.85em;
+    padding: 0.4em 0.6em;
+}
+
+/* Table styling */
+.table-responsive {
+    overflow-x: auto;
+}
+
+#attendanceTable {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+#attendanceTable thead th {
+    background-color: #f5f5f5;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    border-bottom: 2px solid #dee2e6;
+}
+
+#attendanceTable tbody tr:hover {
+    background-color: rgba(0, 123, 255, 0.1);
+}
+
+/* Date filter styling */
+#dateFilter {
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    padding: 0.375rem 0.75rem;
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+#dateFilter:focus {
+    border-color: #80bdff;
+    outline: 0;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+#selectedDateDisplay {
+    font-weight: normal;
+    font-size: 0.9rem;
+/*    color: rgba(255, 255, 255, 0.8);*/
+}
+
+/* Status badges */
+.badge.bg-success, .badge.bg-warning {
+    font-size: 0.75rem;
+    padding: 0.35em 0.65em;
+}
+
+/* Attendance filter button styling */
+.attendance-filter .btn-group {
+    width: 100%;
+}
+
+.attendance-filter .btn-group .btn {
+    flex: 1;
+}
+
+.attendance-filter .btn.active {
+    background-color: #0d6efd;
+    color: white;
+    border-color: #0d6efd;
+}
+
+
+/* Responsive adjustments */
+@media (max-width: 767.98px) {
+    #attendanceTable {
+        font-size: 0.875rem;
+    }
+    
+    .btn-sm {
+        padding: 0.25rem 0.4rem;
+        font-size: 0.75rem;
+    }
+}

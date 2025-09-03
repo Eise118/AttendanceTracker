@@ -15,6 +15,17 @@ $(document).on('click', '[data-post]', e => {
     f.submit();
 });
 
+// Go back to previous page
+$(document).on('click', '[data-back]', e => {
+    e.preventDefault();
+    const defaultUrl = e.target.dataset.back || '/';
+    if (window.history.length > 1) {
+        window.history.back();
+    } else {
+        window.location.href = defaultUrl;
+    }
+});
+
 // Trim input
 $('[data-trim]').on('change', e => {
     e.target.value = e.target.value.trim();

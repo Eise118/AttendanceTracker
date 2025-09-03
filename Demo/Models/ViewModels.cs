@@ -383,7 +383,7 @@ public class TeacherClassSessionsVM
 }
 
 // View model for class session details
-public class ClassSessionDetailVM
+public partial class ClassSessionDetailVM
 {
     public int SessionId { get; set; }
     public int ClassroomId { get; set; }
@@ -399,7 +399,6 @@ public class ClassSessionDetailVM
     public string Status => GetSessionStatus();
     public string TimeDisplay => $"{StartTime.ToString(@"hh\:mm")} - {EndTime.ToString(@"hh\:mm")}";
 
-    // Helper method to determine session status
     private string GetSessionStatus()
     {
         var now = DateTime.Now.TimeOfDay;
@@ -422,6 +421,11 @@ public class ClassSessionDetailVM
 
         return "Completed";
     }
+}
+
+public partial class ClassSessionDetailVM
+{
+    public Dictionary<string, int> AttendanceStats { get; set; } = [];
 }
 
 // View model for managing attendance for a specific class session
@@ -463,7 +467,26 @@ public class AttendanceCodeVM
     public DateTime ExpirationTime { get; set; }
 }
 
+// View model for checking attendance records
+public class CheckAttendanceVM
+{
+    public Dictionary<DateTime, List<ClassSessionDetailVM>> GroupedSessions { get; set; } = [];
+    public DateOnly CurrentDate { get; set; }
+}
 
+// View model for attendance details
+public class AttendanceDetailsVM
+{
+    public int SessionId { get; set; }
+    public int ClassroomId { get; set; }
+    public string GradeCode { get; set; } = "";
+    public DateOnly SessionDate { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+    public string SubjectName { get; set; } = "";
+    public List<StudentAttendanceVM> Students { get; set; } = [];
+    public Dictionary<string, int> Stats { get; set; } = [];
+}
 
 
 

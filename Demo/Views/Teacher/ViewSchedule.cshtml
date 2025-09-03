@@ -4,10 +4,12 @@
     ViewBag.Title = "My Teaching Schedule";
 }
 
-@section head{
-	<link rel="stylesheet" href="~/css/TimeTableStyle.css" asp-append-version="true">
+@section head {
+    <link rel="stylesheet" href="~/css/TimeTableStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Teacher/SessionAttendanceStyle.css" asp-append-version="true">
 }
-<div class="container mt-4">
+
+<div class="slim-container">
     <div class="row">
         <div class="col-12">
             <div class="card">
@@ -26,32 +28,9 @@
                     }
                     else
                     {
-
-
                         <div class="timetable-wrapper">
                             <partial name="_TimeTablePartial" model="Model" />
                         </div>
-
-                        @* <div class="mt-4">
-                            <h4>Subject Legend</h4>
-                            <div class="subject-legend">
-                                @{
-                                    var subjects = Model.Select(s => s.SubjectName).Distinct().ToList();
-                                    string[] colorPalette = { "rgba(0, 123, 255, 0.7)", "rgba(40, 167, 69, 0.7)", "rgba(255, 193, 7, 0.7)",
-                                                        "rgba(220, 53, 69, 0.7)", "rgba(111, 66, 193, 0.7)", "rgba(23, 162, 184, 0.7)",
-                                                        "rgba(255, 102, 0, 0.7)", "rgba(0, 204, 153, 0.7)" };
-
-                                    for (int i = 0; i < subjects.Count; i++)
-                                    {
-                                        var color = colorPalette[i % colorPalette.Length];
-                                        <div class="subject-legend-item">
-                                            <span class="color-box" style="background-color: @color"></span>
-                                            <span class="subject-name">@subjects[i]</span>
-                                        </div>
-                                    }
-                                }
-                            </div>
-                        </div> *@
                     }
                 </div>
             </div>
