@@ -49,27 +49,29 @@
 
                 @if (User.Identity!.IsAuthenticated)
                 {
-                    if (User.IsInRole("Student"))
-                    {
-                        <a href="/Student/ViewAttendance" class="nav-item">View Attendance</a>
-                        <a href="/Student/ViewClasses" class="nav-item">View Classes</a>
-                        <a href="/Student/MarkAttendance" class="nav-item">Mark Attendance</a>
-                    }
-                    else if (User.IsInRole("Teacher"))
-                    {
-                        <a href="/Teacher/ViewSchedule" class="nav-item">View Schedule</a>
-                        <a href="/Teacher/UpcomingClasses" class="nav-item">Upcoming Classes</a>
-                        <a href="/Teacher/CheckAttendance" class="nav-item">Manage Attendance</a>
-                    }
-                    else if (User.IsInRole("Admin"))
-                    {
-                        <a href="/Admin/ViewClasses" class="nav-item">Classroom Management</a>
-                        <a href="/Admin/SignUpMenu" class="nav-item">Manage Users</a>
-						<a href="/Admin/ViewTerms" class="nav-item">Academic Terms</a>
-                    }
-                    
-                    <div class="spacer"></div>
-                    <a href="/Account/Logout" class="nav-item logout">Logout</a>
+                    <div class="nav-content">
+                        @if (User.IsInRole("Student"))
+                        {
+                            <a href="/Student/ViewAttendance" class="nav-item">View Attendance</a>
+                            <a href="/Student/ViewClasses" class="nav-item">View Classes</a>
+                            <a href="/Student/MarkAttendance" class="nav-item">Mark Attendance</a>
+                        }
+                        else if (User.IsInRole("Teacher"))
+                        {
+                            <a href="/Teacher/ViewSchedule" class="nav-item">View Schedule</a>
+                            <a href="/Teacher/UpcomingClasses" class="nav-item">Upcoming Classes</a>
+                            <a href="/Teacher/CheckAttendance" class="nav-item">Manage Attendance</a>
+                        }
+                        else if (User.IsInRole("Admin"))
+                        {
+                            <a href="/Admin/ViewClasses" class="nav-item">Classroom Management</a>
+                            <a href="/Admin/ManageUsers" class="nav-item">Manage Users</a>
+                            <a href="/Admin/ViewTerms" class="nav-item">Academic Terms</a>
+                        }
+
+                        <div class="spacer"></div>
+                        <a href="/Account/Logout" class="nav-item logout">Logout</a>
+                    </div>
                 }
             </nav>
             

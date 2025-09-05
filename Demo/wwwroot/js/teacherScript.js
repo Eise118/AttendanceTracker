@@ -1,4 +1,38 @@
-﻿$(function () {
+﻿// Initialize tooltips on elements with data-bs-toggle="tooltip"
+$(document).ready(function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+
+// Filter handling for elements with data-filter attribute
+$(document).on('click', '[data-filter]', function() {
+    const filterValue = $(this).data('filter');
+    const targetSelector = $(this).data('filter-target');
+    
+    // Update active state
+    $(this).addClass('active').siblings().removeClass('active');
+    
+    if (filterValue === 'all') {
+        // Show all elements
+        $(targetSelector).show();
+    } else {
+        // Hide all then show matching
+        $(targetSelector).hide();
+        $(targetSelector + filterValue).show();
+    }
+});
+
+// Make attendance badges clickable
+$(document).on('click', '.attendance-badge', function() {
+    const sessionId = $(this).data('session-id');
+    if (sessionId) {
+        window.location.href = '/Teacher/SessionAttendance/' + sessionId;
+    }
+});
+
+$(function () {
     console.log('Teacher features loaded');
 
     // Attendance management
@@ -67,6 +101,43 @@
     // CheckAttendanceDetails functionality
     if ($('.student-row').length) {
         initCheckAttendanceDetails();
+    }
+
+    // UpcomingClasses functionality
+    if ($('.session-card').length) {
+        initUpcomingClasses();
+    }
+
+    function initUpcomingClasses() {
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+
+        // Attendance filter functionality
+        $("#filterAll").click(function() {
+            $(this).addClass("active").siblings().removeClass("active");
+            $(".session-card").show();
+        });
+
+        $("#filterWithAttendance").click(function() {
+            $(this).addClass("active").siblings().removeClass("active");
+            $(".session-card").hide();
+            $(".session-card.has-attendance").show();
+        });
+
+        $("#filterNoAttendance").click(function() {
+            $(this).addClass("active").siblings().removeClass("active");
+            $(".session-card").hide();
+            $(".session-card:not(.has-attendance)").show();
+        });
+
+        // Make attendance badges clickable to show details
+        $(".attendance-badge").click(function() {
+            var sessionId = $(this).closest(".session-card").data("session-id");
+            window.location.href = '/Teacher/SessionAttendance/' + sessionId;
+        });
     }
 
     function initSessionAttendance() {
@@ -271,6 +342,8 @@
     }
 
     function filterTableRows(filterType, value) {
+        console.log(`Filtering by ${filterType}: ${value}`);
+        
         // Do nothing if value is "all"
         if (value === 'all') {
             $('#attendanceTableBody tr').show();
@@ -279,6 +352,12 @@
 
         $('#attendanceTableBody tr').each(function () {
             const $row = $(this);
+            
+            console.log(`Row data:`, {
+                class: $row.data('class'),
+                subject: $row.data('subject'),
+                attendance: $row.data('attendance')
+            });
 
             switch (filterType) {
                 case 'class':
@@ -342,6 +421,25 @@
                 if (response.success) {
                     if (response.sessions && response.sessions.length > 0) {
                         displayAttendanceTable(response.sessions);
+                        
+                        // Apply any saved filters after loading data
+                        setTimeout(() => {
+                            const savedClass = sessionStorage.getItem('attendanceSelectedClass');
+                            const savedSubject = sessionStorage.getItem('attendanceSelectedSubject');
+                            const savedFilter = sessionStorage.getItem('attendanceSelectedFilter');
+                            
+                            if (savedClass && savedClass !== 'all') {
+                                filterTableRows('class', savedClass);
+                            }
+                            
+                            if (savedSubject && savedSubject !== 'all') {
+                                filterTableRows('subject', savedSubject);
+                            }
+                            
+                            if (savedFilter && savedFilter !== 'all') {
+                                filterTableRows('attendance', savedFilter);
+                            }
+                        }, 100);
                     } else {
                         $('#attendanceTableBody').html(
                             `<tr>
@@ -423,7 +521,7 @@
                 html += `
                 <tr data-class="${session.gradeCode || ''}" 
                     data-subject="${session.subjectName || ''}" 
-                    data-attendance="${session.hasAttendanceRecords || false}"
+                    data-attendance="${session.hasAttendanceRecords}"
                     class="${statusClass}">
                     <td>${session.dayOfWeek || ''}</td>
                     <td>${session.timeDisplay || ''}</td>
@@ -434,12 +532,9 @@
                     <td>${session.stats ? session.stats.late : 0}</td>
                     <td>${session.stats ? session.stats.absent : 0}</td>
                     <td>
-                        <a href="/Teacher/CheckAttendanceDetails/${session.sessionId}" class="btn btn-sm btn-primary">
-                            <i class="fas fa-eye me-1"></i> Details
-                        </a>
                         ${!session.hasAttendanceRecords ?
                     `<a href="/Teacher/SessionAttendance/${session.sessionId}" class="btn btn-sm btn-outline-success ms-2">
-                            <i class="fas fa-clipboard-check me-1"></i> Take
+                            <i class="fas fa-clipboard-check me-1"></i> Edit
                         </a>` : ''}
                     </td>
                 </tr>
@@ -545,25 +640,26 @@
     }
 });
 
-// When the page finishes loading, apply any saved filters
-$(document).ready(function() {
+// Apply saved filters after document is loaded
+$(document).ready(function () {
     if ($('#attendanceTable').length) {
-        const savedClass = sessionStorage.getItem('attendanceSelectedClass');
-        const savedSubject = sessionStorage.getItem('attendanceSelectedSubject');
-        const savedFilter = sessionStorage.getItem('attendanceSelectedFilter');
-        
-        // Apply saved filters after a short delay to ensure the data is loaded
         setTimeout(() => {
-            if (savedClass && savedClass !== 'all') {
-                filterTableRows('class', savedClass);
-            }
-            
-            if (savedSubject && savedSubject !== 'all') {
-                filterTableRows('subject', savedSubject);
-            }
-            
-            if (savedFilter && savedFilter !== 'all') {
-                filterTableRows('attendance', savedFilter);
+            const savedClass = sessionStorage.getItem('attendanceSelectedClass');
+            const savedSubject = sessionStorage.getItem('attendanceSelectedSubject');
+            const savedFilter = sessionStorage.getItem('attendanceSelectedFilter');
+
+            if (window.filterTableRows) {
+                if (savedClass && savedClass !== 'all') {
+                    window.filterTableRows('class', savedClass);
+                }
+
+                if (savedSubject && savedSubject !== 'all') {
+                    window.filterTableRows('subject', savedSubject);
+                }
+
+                if (savedFilter && savedFilter !== 'all') {
+                    window.filterTableRows('attendance', savedFilter);
+                }
             }
         }, 500);
     }

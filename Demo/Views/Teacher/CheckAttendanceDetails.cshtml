@@ -1,4 +1,4 @@
-@model AttendanceDetailsVM
+@* @model AttendanceDetailsVM
 
 @{
     ViewBag.Title = $"Attendance Details: {Model.SubjectName} - {Model.GradeCode}";
@@ -52,8 +52,7 @@
         <div class="card-body">
             <div class="row">
                 <div class="col-md-3 col-6 mb-3 mb-md-0">
-                    <div class="attendance-summary-block present">
-                        <div class="summary-number">@Model.Stats["Present"]</div>
+					<div class="attendance-summary-block present">
                         <div class="summary-label">Present</div>
                         <div class="summary-percentage">@(Model.Stats["Total"] > 0 ? Math.Round((double)Model.Stats["Present"] / Model.Stats["Total"] * 100) : 0)%</div>
                     </div>
@@ -87,11 +86,26 @@
         <div class="card-header d-flex justify-content-between align-items-center">
             <h4 class="mb-0"><i class="fas fa-users me-2"></i>Student Attendance</h4>
             <div class="btn-group">
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnFilterAll">All</button>
-                <button type="button" class="btn btn-sm btn-outline-success" id="btnFilterPresent">Present</button>
-                <button type="button" class="btn btn-sm btn-outline-warning" id="btnFilterLate">Late</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" id="btnFilterAbsent">Absent</button>
-                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnFilterExcused">Excused</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnFilterAll"
+                        data-filter-toggle data-filter-target=".student-row" data-filter-value="all">
+                    All
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-success" id="btnFilterPresent"
+                        data-filter-toggle data-filter-target=".student-row" data-filter-value="[data-status='present']">
+                    Present
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-warning" id="btnFilterLate"
+                        data-filter-toggle data-filter-target=".student-row" data-filter-value="[data-status='late']">
+                    Late
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="btnFilterAbsent"
+                        data-filter-toggle data-filter-target=".student-row" data-filter-value="[data-status='absent']">
+                    Absent
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnFilterExcused"
+                        data-filter-toggle data-filter-target=".student-row" data-filter-value="[data-status='excused']">
+                    Excused
+                </button>
             </div>
         </div>
         <div class="card-body p-0">
@@ -144,4 +158,4 @@
 
 @section Scripts {
     <script src="~/js/teacherScript.js" asp-append-version="true"></script>
-}
+} *@

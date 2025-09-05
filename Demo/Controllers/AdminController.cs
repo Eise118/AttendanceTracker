@@ -1729,13 +1729,13 @@ public class AdminController : Controller
         return newId;
     }
 
-    // USER REGISTRATION - GET METHODS
+    //// USER REGISTRATION - GET METHODS
 
-    [Authorize(Roles = "Admin")]
-    public IActionResult SignUpMenu()
-    {
-        return View();
-    }
+    //[Authorize(Roles = "Admin")]
+    //public IActionResult ManageUserMenu()
+    //{
+    //    return View("~/Views/Admin/User/ManageUserMenu.cshtml");
+    //}
 
     [Authorize(Roles = "Admin")]
     public IActionResult SignUpStudent()
@@ -1746,7 +1746,7 @@ public class AdminController : Controller
             Role = "Student",
             EnrollmentDate = DateOnly.FromDateTime(DateTime.Today)
         };
-        return View(model);
+        return View("~/Views/Admin/User/SignUpStudent.cshtml", model);
     }
 
     [Authorize(Roles = "Admin")]
@@ -1757,7 +1757,7 @@ public class AdminController : Controller
             Id = GenerateUserId("Teacher"),
             Role = "Teacher"
         };
-        return View(model);
+        return View("~/Views/Admin/User/SignUpTeacher.cshtml", model);
     }
 
     [Authorize(Roles = "Admin")]
@@ -1768,27 +1768,508 @@ public class AdminController : Controller
             Id = GenerateUserId("Admin"),
             Role = "Admin"
         };
-        return View(model);
+        return View("~/Views/Admin/User/SignUpAdmin.cshtml", model);
     }
 
-    // USER REGISTRATION - POST METHODS
 
-    [HttpPost]
-    [Authorize(Roles = "Admin")]
-    public IActionResult SignUpMenu(string role)
+// GET: Admin/ManageUsers
+[Authorize(Roles = "Admin")]
+public IActionResult ManageUsers()
+{
+    // Get available terms and classrooms for filtering
+    ViewBag.Terms = db.Terms
+        .OrderByDescending(t => t.StartDate)
+        .ToList();
+    
+    ViewBag.Classrooms = db.Classrooms
+        .Where(c => c.Status == "Active")
+        .ToList();
+
+    var model = new UserManagementVM
     {
-        switch (role)
+        AdminCount = db.Admins.Count(),
+        TeacherCount = db.Teachers.Count(),
+        StudentCount = db.Students.Count()
+    };
+
+    return View("~/Views/Admin/User/ManageUsers.cshtml", model);
+}
+
+    // Enhanced GetUsersList method with filtering capabilities
+    [HttpGet]
+    public IActionResult GetUsersList(string role, string termId = null, string classroomId = null, string department = null)
+    {
+        try
         {
-            case "Student":
-                return RedirectToAction("SignUpStudent");
-            case "Teacher":
-                return RedirectToAction("SignUpTeacher");
-            case "Admin":
-                return RedirectToAction("SignUpAdmin");
-            default:
-                TempData["Error"] = "Invalid role selection.";
-                return RedirectToAction("SignUp");
+            List<UserSummaryVM> users = new();
+
+            switch (role.ToLower())
+            {
+                case "admin":
+                    users = db.Admins.Select(a => new UserSummaryVM
+                    {
+                        Id = a.Id,
+                        Name = a.Name,
+                        Email = a.Email,
+                        Role = a.Role,
+                        Status = a.Status,
+                        Age = a.Age
+                    }).ToList();
+                    break;
+
+                case "teacher":
+                    var teacherQuery = db.Teachers.AsQueryable();
+
+                    // Apply department filter if specified
+                    if (!string.IsNullOrEmpty(department))
+                    {
+                        teacherQuery = teacherQuery.Where(t => t.Department == department);
+                    }
+
+                    users = teacherQuery.Select(t => new UserSummaryVM
+                    {
+                        Id = t.Id,
+                        Name = t.Name,
+                        Email = t.Email,
+                        Role = t.Role,
+                        Status = t.Status,
+                        Age = t.Age,
+                        Department = t.Department,
+                        Qualifications = t.Qualification
+                    }).ToList();
+                    break;
+
+                case "student":
+                    var studentQuery = db.Students.AsQueryable();
+
+                    // Apply classroom filter if specified
+                    if (!string.IsNullOrEmpty(classroomId) && int.TryParse(classroomId, out int classId))
+                    {
+                        // Get students in the specified classroom
+                        var studentIds = db.ClassroomStudents
+                            .Where(cs => cs.ClassroomId == classId)
+                            .Select(cs => cs.StudentId)
+                            .ToList();
+
+                        studentQuery = studentQuery.Where(s => studentIds.Contains(s.Id));
+                    }
+
+                    // Apply term filter if specified
+                    if (!string.IsNullOrEmpty(termId) && int.TryParse(termId, out int tId))
+                    {
+                        // Get the term
+                        var term = db.Terms.Find(tId);
+                        if (term != null)
+                        {
+                            // Find classes in this term
+                            var classIdsInTerm = db.ClassSchedules
+                                .Where(cs => cs.TermId == tId)
+                                .Select(cs => cs.ClassroomId)
+                                .Distinct()
+                                .ToList();
+
+                            // Get all students in these classrooms
+                            var studentIdsInTerm = db.ClassroomStudents
+                                .Where(cs => classIdsInTerm.Contains(cs.ClassroomId))
+                                .Select(cs => cs.StudentId)
+                                .ToList();
+
+                            studentQuery = studentQuery.Where(s => studentIdsInTerm.Contains(s.Id));
+                        }
+                    }
+
+                    users = studentQuery.Select(s => new UserSummaryVM
+                    {
+                        Id = s.Id,
+                        Name = s.Name,
+                        Email = s.Email,
+                        Role = s.Role,
+                        Status = s.Status,
+                        Age = s.Age,
+                        Grade = s.Grade,
+                        Stream = s.Stream
+                    }).ToList();
+                    break;
+
+                default:
+                    return BadRequest("Invalid role specified");
+            }
+
+            return Json(users);
         }
+        catch (Exception ex)
+        {
+            return Json(new { error = ex.Message });
+        }
+    }
+
+    // Get user counts for dashboard
+    [HttpGet]
+    public IActionResult GetUserCounts()
+    {
+        try
+        {
+            return Json(new
+            {
+                adminCount = db.Admins.Count(),
+                teacherCount = db.Teachers.Count(),
+                studentCount = db.Students.Count()
+            });
+        }
+        catch (Exception)
+        {
+            return Json(new
+            {
+                adminCount = 0,
+                teacherCount = 0,
+                studentCount = 0,
+                error = "Error retrieving user counts"
+            });
+        }
+    }
+
+    [Authorize(Roles = "Admin")]
+    public IActionResult UserList(string role)
+    {
+        var viewModel = new UserListViewModel
+        {
+            Role = role,
+            RoleTitle = role switch
+            {
+                "student" => "Student Management",
+                "teacher" => "Teacher Management",
+                "admin" => "Administrator Management",
+                _ => "User Management"
+            }
+        };
+
+        // Load filter options based on role
+        switch (role.ToLower())
+        {
+            case "student":
+                // Get terms for filtering
+                viewModel.Terms = db.Terms
+                    .OrderByDescending(t => t.StartDate)
+                    .ToList();
+
+                // Get classrooms for filtering
+                viewModel.Classrooms = db.Classrooms
+                    .Where(c => c.Status == "Active")
+                    .OrderBy(c => c.GradeCode)
+                    .ToList();
+                break;
+
+            case "teacher":
+                // Get departments for filtering
+                viewModel.Departments = db.Teachers
+                    .Where(t => !string.IsNullOrEmpty(t.Department))
+                    .Select(t => t.Department)
+                    .Distinct()
+                    .OrderBy(d => d)
+                    .ToList();
+                break;
+        }
+
+        return View("~/Views/Admin/User/UserList.cshtml", viewModel);
+    }
+
+    // Get details for a specific user
+    [HttpGet]
+    public IActionResult UserDetails(string id, string role)
+    {
+        try
+        {
+            UserDetailsVM userDetails;
+
+            switch (role.ToLower())
+            {
+                case "admin":
+                    var admin = db.Admins.FirstOrDefault(a => a.Id == id);
+                    if (admin == null)
+                        return NotFound();
+
+                    userDetails = new UserDetailsVM
+                    {
+                        Id = admin.Id,
+                        Name = admin.Name,
+                        Email = admin.Email,
+                        Role = admin.Role,
+                        Status = admin.Status,
+                        Age = admin.Age,
+                        Phone = admin.Phone,
+                        Gender = admin.Gender,
+                        PhotoPath = admin.PhotoPath
+                    };
+                    return View("~/Views/Admin/User/UserDetails.cshtml", userDetails);
+
+                case "teacher":
+                    var teacher = db.Teachers.FirstOrDefault(t => t.Id == id);
+                    if (teacher == null)
+                        return NotFound();
+
+                    userDetails = new UserDetailsVM
+                    {
+                        Id = teacher.Id,
+                        Name = teacher.Name,
+                        Email = teacher.Email,
+                        Role = teacher.Role,
+                        Status = teacher.Status,
+                        Age = teacher.Age,
+                        Phone = teacher.Phone,
+                        Gender = teacher.Gender,
+                        PhotoPath = teacher.PhotoPath,
+                        Department = teacher.Department,
+                        Qualifications = teacher.Qualification
+                    };
+                    return View("~/Views/Admin/User/UserDetails.cshtml", userDetails);
+
+                case "student":
+                    var student = db.Students.FirstOrDefault(s => s.Id == id);
+                    if (student == null)
+                        return NotFound();
+
+                    // Get the student's classroom if any
+                    var classroom = db.ClassroomStudents
+                        .Where(cs => cs.StudentId == id)
+                        .Select(cs => cs.Classroom.GradeCode)
+                        .FirstOrDefault();
+
+                    userDetails = new UserDetailsVM
+                    {
+                        Id = student.Id,
+                        Name = student.Name,
+                        Email = student.Email,
+                        Role = student.Role,
+                        Status = student.Status,
+                        Age = student.Age,
+                        Phone = student.Phone,
+                        Gender = student.Gender,
+                        PhotoPath = student.PhotoPath,
+                        Grade = student.Grade,
+                        Stream = student.Stream,
+                        EnrollmentDate = student.EnrollmentDate,
+                        ParentPhone = student.ParentPhone,
+                        ParentEmail = student.ParentEmail,
+                        ClassroomCode = classroom
+                    };
+                    return View("~/Views/Admin/User/UserDetails.cshtml", userDetails);
+
+                default:
+                    return BadRequest("Invalid role specified");
+            }
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error retrieving user details: {ex.Message}";
+            return RedirectToAction("ManageUsers");
+        }
+    }
+
+    // Get user for editing
+    [HttpGet]
+    public IActionResult EditUser(string id, string role)
+    {
+        try
+        {
+            EditUserVM model;
+
+            switch (role.ToLower())
+            {
+                case "admin":
+                    var admin = db.Admins.FirstOrDefault(a => a.Id == id);
+                    if (admin == null)
+                        return NotFound();
+
+                    model = new EditUserVM
+                    {
+                        Id = admin.Id,
+                        Name = admin.Name,
+                        Email = admin.Email,
+                        Role = admin.Role,
+                        Status = admin.Status,
+                        Age = admin.Age,
+                        Phone = admin.Phone,
+                        Gender = admin.Gender
+                    };
+                    break;
+
+                case "teacher":
+                    var teacher = db.Teachers.FirstOrDefault(t => t.Id == id);
+                    if (teacher == null)
+                        return NotFound();
+
+                    model = new EditUserVM
+                    {
+                        Id = teacher.Id,
+                        Name = teacher.Name,
+                        Email = teacher.Email,
+                        Role = teacher.Role,
+                        Status = teacher.Status,
+                        Age = teacher.Age,
+                        Phone = teacher.Phone,
+                        Gender = teacher.Gender,
+                        Department = teacher.Department,
+                        Qualifications = teacher.Qualification
+                    };
+                    break;
+
+                case "student":
+                    var student = db.Students.FirstOrDefault(s => s.Id == id);
+                    if (student == null)
+                        return NotFound();
+
+                    model = new EditUserVM
+                    {
+                        Id = student.Id,
+                        Name = student.Name,
+                        Email = student.Email,
+                        Role = student.Role,
+                        Status = student.Status,
+                        Age = student.Age,
+                        Phone = student.Phone,
+                        Gender = student.Gender,
+                        Grade = student.Grade,
+                        Stream = student.Stream,
+                        EnrollmentDate = student.EnrollmentDate,
+                        ParentPhone = student.ParentPhone,
+                        ParentEmail = student.ParentEmail
+                    };
+                    break;
+
+                default:
+                    return BadRequest("Invalid role specified");
+            }
+
+            return View("~/Views/Admin/User/EditUser.cshtml", model);
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error retrieving user for editing: {ex.Message}";
+            return RedirectToAction("ManageUsers");
+        }
+    }
+
+    // Save edited user
+    [HttpPost]
+    public IActionResult EditUser(EditUserVM model)
+    {
+        if (!ModelState.IsValid)
+        {
+            return View("~/Views/Admin/User/EditUser.cshtml", model);
+        }
+
+        try
+        {
+            switch (model.Role.ToLower())
+            {
+                case "admin":
+                    var admin = db.Admins.FirstOrDefault(a => a.Id == model.Id);
+                    if (admin == null)
+                        return NotFound();
+
+                    admin.Name = model.Name;
+                    admin.Email = model.Email;
+                    admin.Age = model.Age;
+                    admin.Phone = model.Phone;
+                    admin.Gender = model.Gender;
+                    admin.Status = model.Status;
+
+                    // Process photo if uploaded
+                    if (model.Photo != null)
+                    {
+                        string uniqueFileName = ProcessUploadedPhoto(model.Photo, "admins");
+                        admin.PhotoPath = uniqueFileName;
+                    }
+
+                    db.SaveChanges();
+                    break;
+
+                case "teacher":
+                    var teacher = db.Teachers.FirstOrDefault(t => t.Id == model.Id);
+                    if (teacher == null)
+                        return NotFound();
+
+                    teacher.Name = model.Name;
+                    teacher.Email = model.Email;
+                    teacher.Age = model.Age;
+                    teacher.Phone = model.Phone;
+                    teacher.Gender = model.Gender;
+                    teacher.Status = model.Status;
+                    teacher.Department = model.Department;
+                    teacher.Qualification = model.Qualifications;
+
+                    // Process photo if uploaded
+                    if (model.Photo != null)
+                    {
+                        string uniqueFileName = ProcessUploadedPhoto(model.Photo, "teachers");
+                        teacher.PhotoPath = uniqueFileName;
+                    }
+
+                    db.SaveChanges();
+                    break;
+
+                case "student":
+                    var student = db.Students.FirstOrDefault(s => s.Id == model.Id);
+                    if (student == null)
+                        return NotFound();
+
+                    student.Name = model.Name;
+                    student.Email = model.Email;
+                    student.Age = model.Age;
+                    student.Phone = model.Phone;
+                    student.Gender = model.Gender;
+                    student.Status = model.Status;
+                    student.Grade = model.Grade ?? 7;
+                    student.Stream = model.Stream ?? "A";
+                    student.EnrollmentDate = model.EnrollmentDate ?? DateOnly.FromDateTime(DateTime.Today);
+                    student.ParentPhone = model.ParentPhone ?? "";
+                    student.ParentEmail = model.ParentEmail ?? "";
+
+                    // Process photo if uploaded
+                    if (model.Photo != null)
+                    {
+                        string uniqueFileName = ProcessUploadedPhoto(model.Photo, "students");
+                        student.PhotoPath = uniqueFileName;
+                    }
+
+                    db.SaveChanges();
+                    break;
+
+                default:
+                    return BadRequest("Invalid role specified");
+            }
+
+            TempData["Success"] = "User updated successfully";
+            return RedirectToAction("UserDetails", new { id = model.Id, role = model.Role });
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error updating user: {ex.Message}";
+            return View("~/Views/Admin/User/EditUser.cshtml", model);
+        }
+    }
+
+    // Helper method to process uploaded photos
+    private string ProcessUploadedPhoto(IFormFile photo, string folder)
+    {
+        string uploadsFolder = Path.Combine(env.WebRootPath, "uploads", folder);
+
+        // Create directory if it doesn't exist
+        if (!Directory.Exists(uploadsFolder))
+        {
+            Directory.CreateDirectory(uploadsFolder);
+        }
+
+        // Generate a unique file name
+        string uniqueFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(photo.FileName);
+        string filePath = Path.Combine(uploadsFolder, uniqueFileName);
+
+        using (var fileStream = new FileStream(filePath, FileMode.Create))
+        {
+            photo.CopyTo(fileStream);
+        }
+
+        return $"/uploads/{folder}/{uniqueFileName}";
     }
 
     [HttpPost]
@@ -2097,7 +2578,7 @@ public class AdminController : Controller
         return View("~/Views/Admin/Classes/ViewClasses.cshtml", classrooms);
     }
 
-    // GET: Admin/ClassroomDetails/5
+    // GET: Admin/ClassroomDetails/
     public IActionResult ClassroomDetails(int id)
     {
         var classroom = db.Classrooms
@@ -2662,11 +3143,10 @@ public class AdminController : Controller
                     return View(model);
                 }
 
-                // Validate schedule duration (must be more than 30 minutes)
-                TimeSpan duration = model.EndTime - model.StartTime;
-                if (duration.TotalMinutes <= 30)
+                // Validate start time (must start at or after 8:00)
+                if (model.StartTime < new TimeSpan(8, 0, 0))
                 {
-                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
+                    ModelState.AddModelError("", "Schedule must start at or after 8:00 AM.");
                     PrepareAddClassScheduleViewModel(model);
                     return View(model);
                 }
@@ -2675,6 +3155,15 @@ public class AdminController : Controller
                 if (model.EndTime > new TimeSpan(18, 0, 0))
                 {
                     ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
+                    PrepareAddClassScheduleViewModel(model);
+                    return View(model);
+                }
+
+                // Validate schedule duration (must be more than 30 minutes)
+                TimeSpan duration = model.EndTime - model.StartTime;
+                if (duration.TotalMinutes <= 30)
+                {
+                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
                     PrepareAddClassScheduleViewModel(model);
                     return View(model);
                 }
@@ -2796,6 +3285,31 @@ public class AdminController : Controller
         {
             try
             {
+                // Validate start time (must start at or after 8:00)
+                if (model.StartTime < new TimeSpan(8, 0, 0))
+                {
+                    ModelState.AddModelError("", "Schedule must start at or after 8:00 AM.");
+                    PrepareUniqueClassSessionViewModel(model);
+                    return View(model);
+                }
+
+                // Validate end time (must end by 18:00)
+                if (model.EndTime > new TimeSpan(18, 0, 0))
+                {
+                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
+                    PrepareUniqueClassSessionViewModel(model);
+                    return View(model);
+                }
+
+                // Validate schedule duration (must be more than 30 minutes)
+                TimeSpan duration = model.EndTime - model.StartTime;
+                if (duration.TotalMinutes <= 30)
+                {
+                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
+                    PrepareUniqueClassSessionViewModel(model);
+                    return View(model);
+                }
+
                 // Get the day of week from the session date
                 DayOfWeek sessionDayOfWeek = model.SessionDate.DayOfWeek;
 

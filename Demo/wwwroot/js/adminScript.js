@@ -1,635 +1,3 @@
-//document.addEventListener('DOMContentLoaded', function () {
-//    console.log('Admin features loaded - waiting for jQuery');
-
-//    // Make sure jQuery is fully loaded
-//    function checkJQuery() {
-//        if (window.jQuery) {
-//            console.log('jQuery loaded, initializing application');
-//            initializeApp();
-//        } else {
-//            console.log('jQuery not loaded yet, waiting...');
-//            setTimeout(checkJQuery, 100);
-//        }
-//    }
-
-//    checkJQuery();
-
-//    function initializeApp() {
-//        console.log('Initializing admin application');
-//        $(document).ready(function() {
-//            console.log('jQuery document ready triggered');
-
-//            // *** Schedule form toggle in AddClasses.cshtml ***
-//            $('#addScheduleNow').change(function() {
-//                if($(this).is(':checked')) {
-//                    $('#scheduleForm').slideDown();
-//                } else {
-//                    $('#scheduleForm').slideUp();
-//                }
-//            });
-
-//            // Grade and stream selection handler
-//            $('#gradeSelect, #streamSelect').on('change', function() {
-//                const grade = $('#gradeSelect').val();
-//                const stream = $('#streamSelect').val();
-
-//                if (grade && stream) {
-//                    const gradeCode = grade + stream;
-//                    $('#gradeCodeInput').val(gradeCode);
-
-//                    // Load students based on grade and stream
-//                    loadStudentsByGradeAndStream(grade, stream);
-//                }
-//            });
-
-//            // Add this to your existing initializeApp function in adminScript.js
-//            function initializeSignUpStudentPage() {
-//                console.log('Initializing SignUp Student page');
-
-//                // Handle age input changes to automatically calculate grade
-//                $('#ageInput').on('input change', function () {
-//                    const age = parseInt($(this).val()) || 0;
-//                    let grade = 0;
-
-//                    // Calculation logic: map age to grade
-//                    if (age >= 13 && age <= 18) {
-//                        // Age 13 = Grade 7, Age 14 = Grade 8, etc.
-//                        grade = age - 6;
-//                    } else if (age > 18) {
-//                        grade = 12; // Maximum grade
-//                    } else {
-//                        grade = 7; // Minimum grade
-//                    }
-
-//                    // Set the calculated grade in the grade input field
-//                    $('#gradeInput').val(grade);
-//                });
-
-//                // Trigger the calculation on page load if age is already filled
-//                if ($('#ageInput').length && $('#ageInput').val()) {
-//                    $('#ageInput').trigger('change');
-//                }
-//            }
-
-//            // Add this to the document ready function to detect if we're on the SignUpStudent page
-//            if ($('#ageInput').length && $('#gradeInput').length) {
-//                initializeSignUpStudentPage();
-//            }
-
-//            // *** ViewClasses.cshtml functionality ***
-//            if ($('.classroom-table').length) {
-//                initializeClassroomTable();
-//                initializeStudentModalHandlers();
-//            }
-
-//            function initializeClassroomTable() {
-//                // Classroom schedule filtering
-//                $('.schedule-filter').on('change', function() {
-//                    const dayFilter = $('#dayFilter').val();
-//                    const subjectFilter = $('#subjectFilter').val();
-
-//                    $('.classroom-row').each(function() {
-//                        const $row = $(this);
-//                        let show = true;
-
-//                        if (dayFilter && dayFilter !== 'all') {
-//                            const hasDayMatch = $row.find('.schedule-day').toArray().some(el =>
-//                                $(el).text().toLowerCase() === dayFilter.toLowerCase()
-//                            );
-//                            show = show && hasDayMatch;
-//                        }
-
-//                        if (subjectFilter && subjectFilter !== 'all') {
-//                            const hasSubjectMatch = $row.find('.schedule-subject').toArray().some(el =>
-//                                $(el).text().toLowerCase().includes(subjectFilter.toLowerCase())
-//                            );
-//                            show = show && hasSubjectMatch;
-//                        }
-
-//                        $row.toggle(show);
-//                    });
-
-//                    updateFilteredCount();
-//                });
-
-//                // Search functionality for classrooms
-//                $('#classroomSearch').on('input', function() {
-//                    const searchTerm = $(this).val().toLowerCase();
-
-//                    $('.classroom-row').each(function() {
-//                        const $row = $(this);
-//                        const text = $row.text().toLowerCase();
-//                        const matches = text.includes(searchTerm);
-//                        $row.toggle(matches);
-//                    });
-
-//                    updateFilteredCount();
-//                });
-
-//                function updateFilteredCount() {
-//                    const total = $('.classroom-row').length;
-//                    const visible = $('.classroom-row:visible').length;
-//                    $('#filteredCount').text(`Showing ${visible} of ${total} classrooms`);
-//                }
-
-//                // Initialize tooltips and popovers if using Bootstrap
-//                if (typeof $().tooltip === 'function') {
-//                    $('[data-bs-toggle="tooltip"]').tooltip();
-//                    $('[data-bs-toggle="popover"]').popover();
-//                }
-
-//                // Schedule details toggle
-//                $('.toggle-schedules').on('click', function(e) {
-//                    e.preventDefault();
-//                    const targetId = $(this).data('target');
-//                    $(targetId).slideToggle();
-
-//                    // Toggle icon
-//                    const $icon = $(this).find('i');
-//                    if ($icon.hasClass('fa-chevron-down')) {
-//                        $icon.removeClass('fa-chevron-down').addClass('fa-chevron-up');
-//                    } else {
-//                        $icon.removeClass('fa-chevron-up').addClass('fa-chevron-down');
-//                    }
-//                });
-
-//                // Export to CSV functionality if needed
-//                $('#exportClassrooms').on('click', function() {
-//                    exportTableToCSV('classrooms.csv');
-//                });
-
-//                function exportTableToCSV(filename) {
-//                    const csv = [];
-//                    const rows = document.querySelectorAll('.classroom-table tr:visible');
-
-//                    for (let i = 0; i < rows.length; i++) {
-//                        const row = [], cols = rows[i].querySelectorAll('td, th');
-
-//                        for (let j = 0; j < cols.length; j++) {
-//                            // Replace any commas in the cell text with a space to avoid CSV issues
-//                            let text = cols[j].innerText.replace(/,/g, ' ');
-//                            // Remove any new lines
-//                            text = text.replace(/\n/g, ' ');
-//                            // Add the cell text in quotes
-//                            row.push('"' + text + '"');
-//                        }
-
-//                        csv.push(row.join(','));
-//                    }
-
-//                    // Download CSV file
-//                    downloadCSV(csv.join('\n'), filename);
-//                }
-
-//                function downloadCSV(csv, filename) {
-//                    const csvFile = new Blob([csv], {type: 'text/csv'});
-//                    const downloadLink = document.createElement('a');
-
-//                    downloadLink.download = filename;
-//                    downloadLink.href = window.URL.createObjectURL(csvFile);
-//                    downloadLink.style.display = 'none';
-
-//                    document.body.appendChild(downloadLink);
-//                    downloadLink.click();
-//                    document.body.removeChild(downloadLink);
-//                }
-//            }
-
-//            // *** Add Students to Classroom Modal functionality ***
-//            function initializeStudentModalHandlers() {
-//                // When Add Students button is clicked
-//                $('.add-students-btn').on('click', function() {
-//                    const classroomId = $(this).data('classroom-id');
-//                    const gradeCode = $(this).data('grade-code');
-
-//                    // Update modal with classroom info
-//                    $('#selectedClassroomId').val(classroomId);
-//                    $('#modalGradeCode').text('Adding students to ' + gradeCode);
-
-//                    // Load students matching the grade code
-//                    loadStudentsByGradeAndStream(null, null, gradeCode, true);
-//                });
-
-//                // Update selected count when checkboxes change
-//                $(document).on('change', '.student-checkbox', function() {
-//                    updateSelectedStudentsCount();
-//                });
-
-//                // Save button click handler
-//                $('#saveStudentsBtn').on('click', function() {
-//                    saveSelectedStudentsToClassroom();
-//                });
-//            }
-
-//            function updateSelectedStudentsCount() {
-//                const selectedCount = $('.student-checkbox:checked').length;
-//                $('#selectedCount').text(selectedCount + ' students selected');
-//            }
-
-//            function saveSelectedStudentsToClassroom() {
-//                const classroomId = $('#selectedClassroomId').val();
-//                const selectedStudentIds = [];
-
-//                // Collect all selected student IDs
-//                $('.student-checkbox:checked').each(function() {
-//                    selectedStudentIds.push($(this).val());
-//                });
-
-//                if (selectedStudentIds.length === 0) {
-//                    alert('Please select at least one student');
-//                    return;
-//                }
-
-//                // Submit data via AJAX
-//                $.ajax({
-//                    url: '/Admin/AddStudentsToClassroom',
-//                    type: 'POST',
-//                    data: {
-//                        classroomId: classroomId,
-//                        studentIds: selectedStudentIds
-//                    },
-//                    traditional: true, // Important for arrays
-//                    success: function(response) {
-//                        if (response.success) {
-//                            // Close modal
-//                            $('#addStudentsModal').modal('hide');
-
-//                            // Show success message
-//                            showNotification(response.message, 'success');
-
-//                            // Update the student count in the table
-//                            setTimeout(function() {
-//                                window.location.reload();
-//                            }, 1500);
-//                        } else {
-//                            alert('Error: ' + response.message);
-//                        }
-//                    },
-//                    error: function() {
-//                        alert('Error adding students to classroom');
-//                    }
-//                });
-//            }
-
-//            // Teacher search
-//            $('#searchTeacherBtn').on('click', function() {
-//                searchTeachers();
-//            });
-
-//            $('#teacherSearch').on('keypress', function(e) {
-//                if (e.which === 13) { // Enter key
-//                    e.preventDefault();
-//                    searchTeachers();
-//                }
-//            });
-
-//            // Select/deselect all students
-//            $('#selectAll').on('click', function() {
-//                $('.student-checkbox').prop('checked', true);
-//                updateSelectedStudentsCount();
-//            });
-
-//            $('#deselectAll').on('click', function() {
-//                $('.student-checkbox').prop('checked', false);
-//                updateSelectedStudentsCount();
-//            });
-
-//            // Student search filter
-//            $(document).on('keyup', '#studentSearch', function() {
-//                const searchTerm = $(this).val().toLowerCase();
-//                $('.student-item').each(function() {
-//                    const studentText = $(this).text().toLowerCase();
-//                    $(this).toggle(studentText.indexOf(searchTerm) > -1);
-//                });
-//            });
-
-//            // Grade code parsing to load students
-//            $('#GradeCode').on('change', function() {
-//                console.log('GradeCode changed:', $(this).val());
-//                const gradeCode = $(this).val().trim();
-//                if (gradeCode && gradeCode.length >= 2) {
-//                    console.log('Loading students for grade code:', gradeCode);
-//                    // Use the partial view approach
-//                    loadStudentsByGradeAndStream(null, null, gradeCode, true);
-//                } else {
-//                    console.log('Clearing student list - invalid grade code');
-//                    $('#studentList').html('');
-//                }
-//            });
-
-//            // Also trigger search on Enter key
-//            $('#GradeCode').on('keyup', function(e) {
-//                if (e.key === 'Enter' || e.keyCode === 13) {
-//                    console.log('Enter key pressed in GradeCode field');
-//                    $(this).trigger('change');
-//                }
-//            });
-
-//            // Functions
-//            function loadStudentsByGradeAndStream(grade, stream, gradeCode, usePartialView = true) {
-//                console.log(`Loading students with grade=${grade}, stream=${stream}, gradeCode=${gradeCode}, usePartialView=${usePartialView}`);
-
-//                $('#studentList').html('<div class="loading">Loading students...</div>');
-//                $('#studentList').show();
-//                $('#gradePrompt').hide();
-
-//                let url = '';
-//                if (gradeCode) {
-//                    url = `/Admin/GetStudentsByGrade?gradeCode=${encodeURIComponent(gradeCode)}`;
-//                } else if (grade && stream) {
-//                    url = `/Admin/GetStudentsByGrade?grade=${encodeURIComponent(grade)}&stream=${encodeURIComponent(stream)}`;
-//                } else {
-//                    console.error('Missing required parameters for loading students');
-//                    $('#studentList').html('<div class="alert alert-warning">Invalid grade information</div>');
-//                    return;
-//                }
-
-//                console.log('Making AJAX request to:', url);
-
-//                // Add the partial view parameter
-//                if (usePartialView) {
-//                    url += '&usePartialView=true';
-
-//                    $.ajax({
-//                        url: url,
-//                        type: 'GET',
-//                        success: function(data) {
-//                            console.log('AJAX successful, updating student list with received HTML');
-//                            $('#studentList').html(data);
-
-//                            // Initialize any event handlers needed for the loaded content
-//                            initializeStudentListHandlers();
-
-//                            // Update the selected count if in modal context
-//                            updateSelectedCount();
-//                        },
-//                        error: function(jqXHR, textStatus, errorThrown) {
-//                            console.error('Error loading students:', textStatus, errorThrown);
-//                            console.error('Response:', jqXHR.responseText);
-//                            $('#studentList').html(`
-//                                <div class="alert alert-danger">
-//                                    <strong>Error loading students:</strong> ${textStatus}<br>
-//                                    ${errorThrown || ''}
-//                                </div>
-//                            `);
-//                        }
-//                    });
-//                }
-//            }
-
-//            // Helper function to initialize event handlers after loading student list
-//            function initializeStudentListHandlers() {
-//                // Reattach any event handlers needed for the student list content
-//                $('#studentSearch').on('keyup', function() {
-//                    const searchTerm = $(this).val().toLowerCase();
-//                    $('.student-item').each(function() {
-//                        const studentText = $(this).text().toLowerCase();
-//                        $(this).toggle(studentText.indexOf(searchTerm) > -1);
-//                    });
-//                });
-//            }
-
-//            // Auto detect day of week from start date
-//            $('#StartDate').change(updateDayOfWeek);
-
-//            // Initialize day of week on page load
-//            updateDayOfWeek();
-
-//            // Function to update day of week display when start date changes
-//            function updateDayOfWeek() {
-//                const $startDateInput = $('#StartDate');
-//                const $dayOfWeekDisplay = $('#dayOfWeekDisplay');
-//                const $dayOfWeekInput = $('#detectedDayOfWeek');
-
-//                if ($startDateInput.length && $startDateInput.val()) {
-//                    const date = new Date($startDateInput.val());
-//                    const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-//                    const dayName = daysOfWeek[date.getDay()];
-
-            //        if ($dayOfWeekDisplay.length) {
-            //            $dayOfWeekDisplay.text(dayName);
-            //        }
-
-            //        if ($dayOfWeekInput.length) {
-            //            $dayOfWeekInput.val(dayName);
-            //        }
-            //    }
-            //}
-
-//            // Preview Schedule button
-//            $('#previewSchedule').click(function() {
-//                console.log('Preview schedule clicked');
-
-//                const startDate = $('#StartDate').val();
-//                const endDate = $('#EndDate').val();
-//                const classTime = $('#ClassTime').val();
-
-//                console.log('Schedule values:', startDate, endDate, classTime);
-
-//                if (!startDate || !endDate || !classTime) {
-//                    alert('Please select start date, end date and class time');
-//                    return;
-//                }
-
-//                // Create date calculation
-//                const start = new Date(startDate);
-//                const end = new Date(endDate);
-
-//                // Check if end date is after start date
-//                if (end < start) {
-//                    alert('End date must be after start date');
-//                    return;
-//                }
-
-//                // Calculate number of weeks
-//                const diffTime = Math.abs(end - start);
-//                const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-//                const weeks = Math.ceil(diffDays / 7);
-
-//                const timeParts = classTime.split(':');
-//                const hours = parseInt(timeParts[0]);
-//                const minutes = parseInt(timeParts[1]);
-
-//                // Set the time
-//                start.setHours(hours, minutes, 0, 0);
-//                const dayOfWeek = start.getDay(); // 0-6 (Sunday-Saturday)
-
-//                console.log('First class will be on:', start);
-//                console.log('Day of week:', dayOfWeek);
-//                console.log('Total weeks:', weeks);
-
-//                // Generate weekly classes
-//                let html = '';
-//                for (let i = 0; i < weeks; i++) {
-//                    const weekDate = new Date(start);
-//                    weekDate.setDate(start.getDate() + (i * 7)); // Add 7 days for each week
-
-//                    html += `
-//                    <tr>
-//                        <td>Week ${i + 1}</td>
-//                        <td>${weekDate.toDateString()}</td>
-//                        <td>${weekDate.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</td>
-//                    </tr>`;
-//                }
-
-//                $('#previewTable tbody').html(html);
-//                $('#schedulePreview').show();
-
-//                console.log('Preview table updated with ' + weeks + ' weeks');
-
-//                // Store the day of week in a hidden field
-//                $('#DayOfWeek').val(dayOfWeek);
-//            });
-
-//            // Teacher search function
-//            function searchTeachers() {
-//                const $searchInput = $('#teacherSearch');
-//                const $resultsContainer = $('#teacherSearchResults');
-
-//                if (!$searchInput.length || !$searchInput.val() || $searchInput.val().length < 2) {
-//                    $resultsContainer.html('<p>Please enter at least 2 characters</p>');
-//                    return;
-//                }
-
-//                $resultsContainer.html('<div class="loading">Searching...</div>');
-
-//                // Use jQuery's AJAX instead of fetch
-//                $.ajax({
-//                    url: `/Admin/SearchTeachers?term=${encodeURIComponent($searchInput.val())}`,
-//                    type: 'GET',
-//                    dataType: 'json',
-//                    success: function(data) {
-//                        if (!data.length) {
-//                            $resultsContainer.html('<p>No teachers found</p>');
-//                        } else {
-//                            let html = '<ul style="list-style: none; padding: 0;">';
-//                            $.each(data, function(index, teacher) {
-//                                html += `<li style="padding: 8px; margin: 4px 0; border: 1px solid #ddd; cursor: pointer;"
-//                                       class="teacher-result" data-id="${teacher.id}" data-name="${teacher.name}">
-//                                       ${teacher.name} (${teacher.id})</li>`;
-//                            });
-//                            html += '</ul>';
-//                            $resultsContainer.html(html);
-
-//                            // Attach click handler to results
-//                            $('.teacher-result').on('click', function() {
-//                                const id = $(this).data('id');
-//                                const name = $(this).data('name');
-//                                selectTeacher(id, name);
-//                            });
-//                        }
-//                    },
-//                    error: function(xhr, status, error) {
-//                        console.error('Error searching teachers:', error);
-//                        $resultsContainer.html('<p>Error searching teachers</p>');
-//                    }
-//                });
-//            }
-
-//            // Function to select a teacher from search results
-//            function selectTeacher(id, name) {
-//                const $teacherIdInput = $('#selectedTeacherId');
-//                const $selectedTeacherInfo = $('#selectedTeacherInfo');
-//                const $selectedTeacherName = $('#selectedTeacherName');
-//                const $selectedTeacherIdDisplay = $('#selectedTeacherId_display');
-
-//                if ($teacherIdInput.length) {
-//                    $teacherIdInput.val(id);
-//                }
-
-//                if ($selectedTeacherInfo.length && $selectedTeacherName.length && $selectedTeacherIdDisplay.length) {
-//                    $selectedTeacherName.text(name);
-//                    $selectedTeacherIdDisplay.text(` (${id})`);
-//                    $selectedTeacherInfo.show();
-//                }
-
-//                // Clear search results after selection
-//                $('#teacherSearchResults').empty();
-//                $('#teacherSearch').val('');
-//            }
-
-//            // Initialize all event handlers on document ready
-//            function initializeEventHandlers() {
-//                console.log('Initializing event handlers');
-
-//                // Re-bind the GradeCode change handler
-//                $('#GradeCode').off('change').on('change', function() {
-//                    console.log('GradeCode changed:', $(this).val());
-//                    const gradeCode = $(this).val().trim();
-//                    if (gradeCode && gradeCode.length >= 2) {
-//                        console.log('Loading students for grade code:', gradeCode);
-//                        loadStudentsByGradeAndStream(null, null, gradeCode, true);
-//                    } else {
-//                        console.log('Clearing student list - invalid grade code');
-//                        $('#studentList').html('');
-//                    }
-//                });
-
-//                // For initial page load, if grade code already has a value, trigger the change event
-//                if ($('#GradeCode').length && $('#GradeCode').val().trim().length >= 2) {
-//                    console.log('Grade code found on page load, triggering change event');
-//                    $('#GradeCode').trigger('change');
-//                }
-//            }
-
-//            // Call initialization
-//            initializeEventHandlers();
-
-//            // Check if we're on the AddStudentsToClass page
-//            if ($('#addStudentsForm').length) {
-//                initializeAddStudentsPage();
-//            }
-
-//    // Add this to your existing code that checks for specific pages
-//    if ($('#addClassroomForm').length) {
-//        initializeAddClassesPage();
-//    }
-//});
-//});
-
-//// Initialize the student registration form functionality
-//function initializeStudentRegistrationForm() {
-//    console.log('Initializing student registration form');
-
-//    // Function to calculate grade based on age
-//    function calculateGrade(age) {
-//        // Convert to number to ensure proper calculation
-//        age = parseInt(age);
-
-//        // Simple formula: Grade = Age - 6 (maps age 13 to grade 7, etc.)
-//        let grade = age - 6;
-
-//        // Ensure grade is within valid range (7-12)
-//        if (grade < 7) grade = 7;
-//        if (grade > 12) grade = 12;
-
-//        return grade;
-//    }
-
-//    // Update grade when age changes
-//    $('#ageInput').on('change input', function() {
-//        const age = $(this).val();
-//        if (age) {
-//            const grade = calculateGrade(age);
-//            $('#gradeInput').val(grade);
-//            console.log(`Age changed to ${age}, calculated grade: ${grade}`);
-//        }
-//    });
-
-//    // Trigger the calculation on page load
-//    if ($('#ageInput').length && $('#ageInput').val()) {
-//        $('#ageInput').trigger('change');
-//    } else {
-//        // Set a default grade if no age is set
-//        $('#gradeInput').val(7);
-//    }
-//}
-
-//// Check if we're on the student registration page
-//if ($('#ageInput').length && $('#gradeInput').length) {
-//    initializeStudentRegistrationForm();
-//}
-
 // ==================== Shared Helpers ====================
 
 // Calculate grade based on age
@@ -732,9 +100,9 @@ function initStudentRegistration() {
 // SignUp Student Page
 function initSignUpStudentPage() {
     if (!$('#ageInput').length || !$('#gradeInput').length) return;
-    
+
     // Handle age changes to calculate grade automatically
-    $('#ageInput').on('input change', function() {
+    $('#ageInput').on('input change', function () {
         const age = parseInt($(this).val()) || 0;
         if (age > 0) {
             const grade = calculateGrade(age);
@@ -742,7 +110,7 @@ function initSignUpStudentPage() {
             console.log(`Age changed to ${age}, calculated grade: ${grade}`);
         }
     });
-    
+
     // Initialize on page load
     if ($('#ageInput').val()) {
         $('#ageInput').trigger('change');
@@ -912,7 +280,8 @@ function initTeacherSearch() {
         });
     }
 }
-    // Initialize classroom details page functionality
+
+// Initialize classroom details page functionality
 function initClassroomDetailsPage() {
     console.log('Initializing classroom details page');
 
@@ -920,6 +289,19 @@ function initClassroomDetailsPage() {
     $('#toggleStudentsList').on('click', function () {
         $('#studentsList').slideToggle();
         $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up');
+    });
+
+    // Edit classroom toggle
+    $('#toggleEditClassroom').on('click', function () {
+        console.log('Toggle edit classroom clicked');
+        $('#classroomViewMode').toggle();
+        $('#classroomEditMode').toggle();
+    });
+
+    // Cancel edit and return to view mode
+    $('#cancelEditClassroom').on('click', function () {
+        $('#classroomEditMode').hide();
+        $('#classroomViewMode').show();
     });
 
     // Delete schedule functionality
@@ -952,29 +334,499 @@ function initClassroomDetailsPage() {
     });
 }
 
-// Initialize classroom details edit functionality
-function initClassroomDetailsEdit() {
-    // Toggle between view and edit modes for classroom info
-    $("#toggleEditClassroom").click(function() {
-        $("#classroomViewMode").toggle();
-        $("#classroomEditMode").toggle();
-    });
-    
-    // Cancel edit and return to view mode
-    $("#cancelEditClassroom").click(function() {
-        $("#classroomEditMode").hide();
-        $("#classroomViewMode").show();
+// User Management Functions
+function loadUserData(role) {
+    $.ajax({
+        url: '/Admin/GetUsersList',
+        type: 'GET',
+        data: { role: role },
+        success: function (data) {
+            populateUserTable(data, role);
+        },
+        error: function (xhr, status, error) {
+            showErrorMessage('Error loading ' + role + ' data: ' + error);
+        }
     });
 }
 
-// ==================== Main Entry ====================
+function populateUserTable(users, role) {
+    if (!users || users.length === 0) {
+        $(`#${role}sTableBody`).html(`<tr><td colspan="6" class="text-center">No ${role}s found</td></tr>`);
+        return;
+    }
+
+    let html = '';
+
+    users.forEach(function (user) {
+        const statusClass = user.status === 'Active' ? 'status-active' : 'status-inactive';
+
+        html += `<tr>
+            <td>${user.id}</td>
+            <td>${user.name}</td>
+            <td>${user.email}</td>`;
+
+        // Add role-specific columns
+        if (role === 'student') {
+            html += `<td>${user.grade}${user.stream}</td>`;
+        } else if (role === 'teacher') {
+            html += `<td>${user.department || 'Not assigned'}</td>`;
+        }
+
+        html += `<td><span class="status-badge ${statusClass}">${user.status}</span></td>
+            <td class="admin-btn-group">
+                <a href="/Admin/UserDetails?id=${user.id}&role=${role}" class="admin-btn admin-btn-info">
+                    <i class="fas fa-eye"></i>
+                </a>
+                <a href="/Admin/EditUser?id=${user.id}&role=${role}" class="admin-btn admin-btn-primary">
+                    <i class="fas fa-edit"></i>
+                </a>
+            </td>
+        </tr>`;
+    });
+
+    $(`#${role}sTableBody`).html(html);
+}
+
+function filterTable(tableId, searchTerm) {
+    const searchTermLower = searchTerm.toLowerCase();
+
+    $(`#${tableId} tbody tr`).each(function () {
+        const rowText = $(this).text().toLowerCase();
+        $(this).toggle(rowText.indexOf(searchTermLower) > -1);
+    });
+}
+
+// Initialize users tab functionality
+function initUserTabs() {
+    // Load data when tab is shown
+    $('#userTabs button').on('click', function (e) {
+        const role = $(this).attr('id').split('-')[0]; // Extract 'students', 'teachers', 'admins'
+        if (role) {
+            loadUserData(role.substring(0, role.length - 1)); // Remove 's' to get 'student', 'teacher', 'admin'
+        }
+    });
+
+    // Search functionality for each tab
+    $('#studentSearch, #teacherSearch, #adminSearch').on('input', function () {
+        const role = $(this).attr('id').replace('Search', ''); // Extract 'student', 'teacher', 'admin'
+        filterTable(`${role}sTable`, $(this).val());
+    });
+
+    // Load initial data for the active tab
+    const activeTabId = $('#userTabs button.active').attr('id');
+    if (activeTabId) {
+        const role = activeTabId.split('-')[0];
+        loadUserData(role.substring(0, role.length - 1));
+    }
+}
+
+// Show error message
+function showErrorMessage(message) {
+    const alertHtml = `
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    `;
+
+    $('#alertContainer').html(alertHtml);
+}
+
+// User Management Module
+const userManagement = {
+    init: function () {
+        // Only initialize if we're on the ManageUsers page
+        if (!$('#userTabs').length) return;
+
+        console.log('Initializing user management module');
+
+        // Load initial data for active tab
+        const activeTabId = $('.nav-link.active').attr('id');
+        if (activeTabId) {
+            const role = activeTabId.split('-')[0]; // 'students', 'teachers', 'admins'
+            this.loadUserData(role.substring(0, role.length - 1)); // 'student', 'teacher', 'admin'
+        }
+
+        // Set up event handlers
+        this.bindEvents();
+
+        // Load user counts
+        this.loadUserCounts();
+    },
+
+    bindEvents: function () {
+        // Tab change event - load data for the selected tab
+        $('#userTabs button').on('click', (e) => {
+            const role = $(e.target).attr('id').split('-')[0];
+            this.loadUserData(role.substring(0, role.length - 1));
+        });
+
+        // Search functionality for each tab
+        $('#studentSearch').on('input', () => this.filterUsers('student'));
+        $('#teacherSearch').on('input', () => this.filterUsers('teacher'));
+        $('#adminSearch').on('input', () => this.filterUsers('admin'));
+
+        // Filter changes for student tab
+        $('#termFilter, #classroomFilter').on('change', () => this.loadUserData('student'));
+
+        // Filter changes for teacher tab
+        $('#departmentFilter').on('change', () => this.loadUserData('teacher'));
+
+        // Reset filters
+        $('#resetStudentFilters').on('click', () => {
+            $('#termFilter').val('');
+            $('#classroomFilter').val('');
+            $('#studentSearch').val('');
+            this.loadUserData('student');
+        });
+
+        $('#resetTeacherFilters').on('click', () => {
+            $('#departmentFilter').val('');
+            $('#teacherSearch').val('');
+            this.loadUserData('teacher');
+        });
+
+        $('#resetAdminFilters').on('click', () => {
+            $('#adminSearch').val('');
+            this.loadUserData('admin');
+        });
+    },
+
+    loadUserCounts: function () {
+        if (!$('#studentCount').length) return;
+
+        $.ajax({
+            url: '/Admin/GetUserCounts',
+            type: 'GET',
+            success: function (data) {
+                $('#studentCount').text(data.studentCount);
+                $('#teacherCount').text(data.teacherCount);
+                $('#adminCount').text(data.adminCount);
+            },
+            error: function (xhr, status, error) {
+                console.error('Error loading user counts:', error);
+            }
+        });
+    },
+
+    // Function to load user data based on role and filters
+    loadUserData: function (role) {
+        // Show loading spinner
+        $(`#${role}sTableBody`).html(`
+            <tr>
+                <td colspan="6" class="text-center py-3">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading ${role} data...</p>
+                </td>
+            </tr>
+        `);
+
+        // Get filter values
+        let filters = { role: role };
+
+        if (role === 'student') {
+            filters.termId = $('#termFilter').val();
+            filters.classroomId = $('#classroomFilter').val();
+        } else if (role === 'teacher') {
+            filters.department = $('#departmentFilter').val();
+        }
+
+        // Make the AJAX request
+        $.ajax({
+            url: '/Admin/GetUsersList',
+            type: 'GET',
+            data: filters,
+            success: (data) => {
+                this.displayUserData(data, role);
+                // Apply search filter if there's any search text
+                if ($(`#${role}Search`).val().trim()) {
+                    this.filterUsers(role);
+                }
+            },
+            error: (xhr, status, error) => {
+                $(`#${role}sTableBody`).html(`
+                    <tr>
+                        <td colspan="6" class="text-center py-3">
+                            <div class="alert alert-danger mb-0">
+                                Error loading data: ${error}
+                            </div>
+                        </td>
+                    </tr>
+                `);
+            }
+        });
+    },
+
+    // Function to display user data
+    displayUserData: function (users, role) {
+        if (!users || users.length === 0) {
+            $(`#${role}sTableBody`).html(`
+                <tr>
+                    <td colspan="6" class="text-center py-3">
+                        No ${role}s found
+                    </td>
+                </tr>
+            `);
+            return;
+        }
+
+        let html = '';
+        users.forEach(function (user) {
+            const statusClass = user.status === 'Active' ? 'status-active' : 'status-inactive';
+
+            html += `
+            <tr>
+                <td>${user.id}</td>
+                <td>${user.name}</td>
+                <td>${user.email}</td>`;
+
+            // Add role-specific column
+            if (role === 'student') {
+                html += `<td>${user.grade || ''}${user.stream || ''}</td>`;
+            } else if (role === 'teacher') {
+                html += `<td>${user.department || 'Not assigned'}</td>`;
+            }
+
+            html += `
+                <td><span class="status-badge ${statusClass}">${user.status}</span></td>
+                <td>
+                    <div class="admin-btn-group">
+                        <a href="/Admin/UserDetails?id=${user.id}&role=${role}" class="admin-btn admin-btn-info">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        <a href="/Admin/EditUser?id=${user.id}&role=${role}" class="admin-btn admin-btn-primary">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                    </div>
+                </td>
+            </tr>`;
+        });
+
+        $(`#${role}sTableBody`).html(html);
+    },
+
+    // Function to filter users based on search text
+    filterUsers: function (role) {
+        const searchTerm = $(`#${role}Search`).val().toLowerCase();
+
+        // If no search term, show all rows
+        if (!searchTerm) {
+            $(`#${role}sTable tbody tr:not(.no-results-row)`).show();
+            $(`#${role}sTable tbody tr.no-results-row`).remove();
+            return;
+        }
+
+        // Hide all rows first
+        $(`#${role}sTable tbody tr:not(.no-results-row)`).hide();
+
+        // Show rows that contain the search term
+        let visibleCount = 0;
+        $(`#${role}sTable tbody tr:not(.no-results-row)`).each(function () {
+            const text = $(this).text().toLowerCase();
+            if (text.indexOf(searchTerm) > -1) {
+                $(this).show();
+                visibleCount++;
+            }
+        });
+
+        // Remove any existing no-results message
+        $(`#${role}sTable tbody tr.no-results-row`).remove();
+
+        // Show no results message if needed
+        if (visibleCount === 0) {
+            $(`#${role}sTableBody`).append(`
+                <tr class="no-results-row">
+                    <td colspan="6" class="text-center py-3">
+                        No matching ${role}s found
+                    </td>
+                </tr>
+            `);
+        }
+    }
+};
+
+// UserList module - handles functionality for the UserList.cshtml page
+const userListModule = {
+    init: function () {
+        // Only initialize if we're on the UserList page
+        if (!$('#usersTable').length) return;
+
+        console.log('Initializing user list module');
+
+        // Get the role from URL parameter or data attribute
+        this.role = this.getRoleFromUrl() || 'student';
+
+        // Initial load of user data
+        this.loadUserData();
+
+        // Bind events
+        this.bindEvents();
+    },
+
+    getRoleFromUrl: function () {
+        // Extract role from URL query parameter
+        const urlParams = new URLSearchParams(window.location.search);
+        return urlParams.get('role');
+    },
+
+    bindEvents: function () {
+        // Search functionality
+        $('#userSearch').on('input', () => {
+            this.filterUsers();
+        });
+
+        // Filter event handlers for students
+        $('#termFilter, #classroomFilter').on('change', () => {
+            this.loadUserData();
+        });
+
+        // Filter event handlers for teachers
+        $('#departmentFilter').on('change', () => {
+            this.loadUserData();
+        });
+
+        // Reset filters
+        $('#resetFilters').on('click', () => {
+            // Reset all filter inputs
+            $('#termFilter, #classroomFilter, #departmentFilter').val('');
+            $('#userSearch').val('');
+            this.loadUserData();
+        });
+    },
+
+    loadUserData: function () {
+        $('#usersTableBody').html(`
+            <tr>
+                <td colspan="6" class="text-center py-3">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Loading ${this.role} data...</p>
+                </td>
+            </tr>
+        `);
+
+        // Build filter parameters
+        let params = { role: this.role };
+
+        // Add role-specific filters
+        if (this.role === 'student') {
+            params.termId = $('#termFilter').val();
+            params.classroomId = $('#classroomFilter').val();
+        } else if (this.role === 'teacher') {
+            params.department = $('#departmentFilter').val();
+        }
+
+        // Make AJAX request
+        $.ajax({
+            url: '/Admin/GetUsersList',
+            type: 'GET',
+            data: params,
+            success: (data) => {
+                this.displayUserData(data);
+                if ($('#userSearch').val().trim()) {
+                    this.filterUsers();
+                }
+            },
+            error: (xhr, status, error) => {
+                $('#usersTableBody').html(`
+                    <tr>
+                        <td colspan="6" class="text-center py-3">
+                            <div class="alert alert-danger mb-0">
+                                Error loading data: ${error}
+                            </div>
+                        </td>
+                    </tr>
+                `);
+            }
+        });
+    },
+
+    displayUserData: function (users) {
+        if (!users || users.length === 0) {
+            $('#usersTableBody').html(`
+                <tr>
+                    <td colspan="6" class="text-center py-3">No users found</td>
+                </tr>
+            `);
+            return;
+        }
+
+        let html = '';
+        users.forEach((user) => {
+            const statusClass = user.status === 'Active' ? 'status-active' : 'status-inactive';
+
+            html += `<tr>
+                <td>${user.id}</td>
+                <td>${user.name}</td>
+                <td>${user.email}</td>`;
+
+            // Add role-specific column
+            if (this.role === 'student') {
+                html += `<td>${user.grade || ''}${user.stream || ''}</td>`;
+            } else if (this.role === 'teacher') {
+                html += `<td>${user.department || 'Not assigned'}</td>`;
+            }
+
+            html += `
+                <td><span class="status-badge ${statusClass}">${user.status}</span></td>
+                <td>
+                    <div class="admin-btn-group">
+                        <a href="/Admin/UserDetails?id=${user.id}&role=${this.role}" class="admin-btn admin-btn-info">
+                            <i class="fas fa-eye"></i>
+                        </a>
+                        <a href="/Admin/EditUser?id=${user.id}&role=${this.role}" class="admin-btn admin-btn-primary">
+                            <i class="fas fa-edit"></i>
+                        </a>
+                    </div>
+                </td>
+            </tr>`;
+        });
+
+        $('#usersTableBody').html(html);
+    },
+
+    filterUsers: function () {
+        const searchTerm = $('#userSearch').val().toLowerCase();
+
+        if (!searchTerm) {
+            $('#usersTable tbody tr:not(.no-results)').show();
+            $('.no-results').remove();
+            return;
+        }
+
+        let visibleCount = 0;
+        $('#usersTable tbody tr:not(.no-results)').each(function () {
+            const text = $(this).text().toLowerCase();
+            const isVisible = text.includes(searchTerm);
+            $(this).toggle(isVisible);
+            if (isVisible) visibleCount++;
+        });
+
+        $('.no-results').remove();
+
+        if (visibleCount === 0) {
+            $('#usersTableBody').append(`
+                <tr class="no-results">
+                    <td colspan="6" class="text-center py-3">
+                        No matching results found
+                    </td>
+                </tr>
+            `);
+        }
+    }
+};
+
+// ==================== Main Document Ready ====================
 $(function () {
     console.log("Admin features initialising...");
 
     // Shared bindings
     bindStudentSearch('#studentSearch', '.student-item');
 
-    // Page-specific
+    // Page-specific initializations
     initStudentRegistration();
     initSignUpStudentPage();
     initAddStudentsPage();
@@ -982,13 +834,81 @@ $(function () {
     initTeacherSearch();
 
     // Initialize classroom details page if we're on that page
-    if ($('#deleteScheduleModal').length) {
-        console.log('Found delete modal, initializing classroom details page');
+    if ($('#toggleStudentsList').length || $('#toggleEditClassroom').length || $('#deleteScheduleModal').length) {
+        console.log('Found classroom details elements, initializing classroom details page');
         initClassroomDetailsPage();
     }
 
-    // Initialize classroom details edit functionality if we're on that page
-    if ($("#toggleEditClassroom").length) {
-        initClassroomDetailsEdit();
-    }
+    // Initialize user management if we're on the ManageUsers page
+    userManagement.init();
+
+    // Initialize user list module if we're on the UserList page
+    userListModule.init();
+
+    // Initialize time validation for class schedules
+    validateClassTimes();
 });
+
+//console.log('adminScript.js fully loaded');
+
+function validateClassTimes() {
+    const startTimeInput = document.querySelector('input[type="time"][name="StartTime"]');
+    const endTimeInput = document.querySelector('input[type="time"][name="EndTime"]');
+    
+    if (!startTimeInput || !endTimeInput) return;
+    
+    function validateTimes() {
+        const startTime = startTimeInput.value;
+        const endTime = endTimeInput.value;
+        
+        if (!startTime || !endTime) return;
+        
+        // Convert to minutes for easy comparison
+        const startMinutes = convertTimeToMinutes(startTime);
+        const endMinutes = convertTimeToMinutes(endTime);
+        
+        // Check if start time is before 8 AM
+        if (startMinutes < 480) { // 8:00 AM = 8*60 = 480 minutes
+            alert('Classes must start at or after 8:00 AM');
+            startTimeInput.value = '08:00';
+            return false;
+        }
+        
+        // Check if end time is after 6 PM
+        if (endMinutes > 1080) { // 6:00 PM = 18*60 = 1080 minutes
+            alert('Classes must end at or before 6:00 PM');
+            endTimeInput.value = '18:00';
+            return false;
+        }
+        
+        // Check if duration is less than 30 minutes
+        if (endMinutes - startMinutes < 30) {
+            alert('Class duration must be at least 30 minutes');
+            return false;
+        }
+        
+        return true;
+    }
+    
+    function convertTimeToMinutes(timeString) {
+        const [hours, minutes] = timeString.split(':').map(Number);
+        return hours * 60 + minutes;
+    }
+    
+    // Add event listeners
+    startTimeInput.addEventListener('change', validateTimes);
+    endTimeInput.addEventListener('change', validateTimes);
+    
+    // Initial validation
+    validateTimes();
+    
+    // Add form submit validation
+    const form = startTimeInput.closest('form');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            if (!validateTimes()) {
+                e.preventDefault();
+            }
+        });
+    }
+}

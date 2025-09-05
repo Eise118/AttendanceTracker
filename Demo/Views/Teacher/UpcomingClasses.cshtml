@@ -34,6 +34,23 @@
                 <h3>Today's Classes</h3>
             </div>
 
+            <div class="attendance-filter mb-3">
+                <div class="btn-group btn-group-sm" role="group">
+                    <button type="button" class="btn btn-outline-secondary active" id="filterAll"
+                            data-filter="all" data-filter-target=".session-card">
+                        All Classes
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="filterWithAttendance"
+                            data-filter=".has-attendance" data-filter-target=".session-card">
+                        With Attendance
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary" id="filterNoAttendance"
+                            data-filter=":not(.has-attendance)" data-filter-target=".session-card">
+                        Missing Attendance
+                    </button>
+                </div>
+            </div>
+
             @if (!Model.UpcomingAndCurrentSessions.Any(s => s.Status == "Today" || s.Status == "In Progress"))
             {
                 <div class="empty-sessions">
@@ -73,7 +90,7 @@
 
                                 @if (session.HasAttendanceRecords)
                                 {
-                                    <span class="badge bg-success ms-2">
+                                    <span class="badge bg-success ms-2 attendance-badge" data-session-id="@session.SessionId">
                                         <i class="fas fa-user-check me-1"></i> Attendance Started
                                     </span>
                                 }
@@ -134,37 +151,4 @@
 
 @section Scripts {
     <script src="~/js/teacherScript.js" asp-append-version="true"></script>
-    <script>
-        $(document).ready(function() {
-            // Initialize tooltips
-            var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-            var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-                return new bootstrap.Tooltip(tooltipTriggerEl);
-            });
-
-            // Attendance filter functionality
-            $("#filterAll").click(function() {
-                $(this).addClass("active").siblings().removeClass("active");
-                $(".session-card").show();
-            });
-
-            $("#filterWithAttendance").click(function() {
-                $(this).addClass("active").siblings().removeClass("active");
-                $(".session-card").hide();
-                $(".session-card.has-attendance").show();
-            });
-
-            $("#filterNoAttendance").click(function() {
-                $(this).addClass("active").siblings().removeClass("active");
-                $(".session-card").hide();
-                $(".session-card:not(.has-attendance)").show();
-            });
-
-            // Make attendance badges clickable to show details
-            $(".attendance-badge").click(function() {
-                var sessionId = $(this).closest(".session-card").data("session-id");
-                window.location.href = '@Url.Action("SessionAttendance")/' + sessionId;
-            });
-        });
-    </script>
 }

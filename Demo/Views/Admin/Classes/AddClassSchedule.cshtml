@@ -4,6 +4,12 @@
     ViewData["Title"] = "Add Class Schedule";
 }
 
+<div class="mt-4">
+    <button type="submit" class="btn btn-primary">Add Schedule</button>
+    <a asp-action="ViewClasses" class="btn btn-outline-secondary">Back to Class Management</a>
+</div>
+
+
 <div class="container mt-4">
     
     <form asp-action="AddClassSchedule" method="post">
@@ -78,19 +84,21 @@
                             </select>
                             <span asp-validation-for="DayOfWeek" class="text-danger"></span>
                         </div>
-                        
+
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label asp-for="StartTime" class="form-label">Start Time</label>
-                                    <input asp-for="StartTime" class="form-control" type="time" style="width: fit-content" />
+                                    <input asp-for="StartTime" class="form-control" type="time" style="width: fit-content" min="08:00" max="17:30" />
+                                    <small class="form-text text-muted">Must be between 8:00 AM and 5:30 PM</small>
                                     <span asp-validation-for="StartTime" class="text-danger"></span>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label asp-for="EndTime" class="form-label">End Time</label>
-                                    <input asp-for="EndTime" class="form-control" type="time" style="width: fit-content" />
+                                    <input asp-for="EndTime" class="form-control" type="time" style="width: fit-content" min="08:30" max="18:00" />
+                                    <small class="form-text text-muted">Must be between 8:30 AM and 6:00 PM</small>
                                     <span asp-validation-for="EndTime" class="text-danger"></span>
                                 </div>
                             </div>
@@ -108,13 +116,15 @@
             </div>
         </div>
         
-        <div class="mt-4">
+        @* <div class="mt-4">
             <button type="submit" class="btn btn-primary">Add Schedule</button>
             <a asp-action="ViewClasses" class="btn btn-outline-secondary">Back to Class Management</a>
-        </div>
+        </div> *@
     </form>
 </div>
 
 @section Scripts {
     <script src="~/js/adminScript.js"></script>
+    <script src="~/js/app.js"></script>
+
 }

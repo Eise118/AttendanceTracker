@@ -488,8 +488,114 @@ public class AttendanceDetailsVM
     public Dictionary<string, int> Stats { get; set; } = [];
 }
 
+// User Management ViewModels
+public class UserManagementVM
+{
+    public List<UserSummaryVM> Admins { get; set; } = [];
+    public List<UserSummaryVM> Teachers { get; set; } = [];
+    public List<UserSummaryVM> Students { get; set; } = [];
+    public int AdminCount { get; set; }
+    public int TeacherCount { get; set; }
+    public int StudentCount { get; set; }
+}
 
+public class UserSummaryVM
+{
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Email { get; set; }
+    public string Role { get; set; }
+    public string Status { get; set; }
+    public int Age { get; set; }
+    // Additional properties for different user types
+    public string? Department { get; set; }        // For teachers
+    public string? Qualifications { get; set; }    // For teachers
+    public int? Grade { get; set; }                // For students
+    public string? Stream { get; set; }            // For students
+}
 
+public class UserDetailsVM
+{
+    public string Id { get; set; }
+    public string Name { get; set; }
+    public string Email { get; set; }
+    public string Role { get; set; }
+    public string Status { get; set; }
+    public int Age { get; set; }
+    public string Phone { get; set; }
+    public char Gender { get; set; }
+    public string? PhotoPath { get; set; }
+
+    // Admin-specific properties
+    public List<string>? AdminPermissions { get; set; }
+
+    // Teacher-specific properties
+    public string? Department { get; set; }
+    public string? Qualifications { get; set; }
+
+    // Student-specific properties
+    public int? Grade { get; set; }
+    public string? Stream { get; set; }
+    public DateOnly? EnrollmentDate { get; set; }
+    public string? ParentPhone { get; set; }
+    public string? ParentEmail { get; set; }
+    public string? ClassroomCode { get; set; }
+}
+
+// View model for editing user details
+public class EditUserVM
+{
+    public string Id { get; set; }
+
+    [Required]
+    [StringLength(50, MinimumLength = 10, ErrorMessage = "Name must be at least 10 characters")]
+    public string Name { get; set; }
+
+    [Required]
+    [EmailAddress(ErrorMessage = "Invalid Email Address.")]
+    [StringLength(100)]
+    public string Email { get; set; }
+
+    [Required]
+    [Range(1, 99, ErrorMessage = "Age must be between 1 and 99.")]
+    public int Age { get; set; }
+
+    [Required]
+    [RegularExpression(@"^01\d{8}$", ErrorMessage = "Invalid Phone Number. Format: 0123456789")]
+    public string Phone { get; set; }
+
+    [Required]
+    [RegularExpression(@"^[MF]$", ErrorMessage = "Select Male or Female")]
+    public char Gender { get; set; }
+
+    public string Status { get; set; } = "Active";
+    public string Role { get; set; }
+    public IFormFile? Photo { get; set; }
+
+    // Teacher-specific properties
+    public string? Department { get; set; }
+    public string? Qualifications { get; set; }
+
+    // Student-specific properties
+    public int? Grade { get; set; }
+    public string? Stream { get; set; }
+    public DateOnly? EnrollmentDate { get; set; }
+    public string? ParentPhone { get; set; }
+    public string? ParentEmail { get; set; }
+}
+
+public class UserListViewModel
+{
+    public string Role { get; set; } = "";
+    public string RoleTitle { get; set; } = "User Management";
+
+    // For student filtering
+    public List<Term> Terms { get; set; } = [];
+    public List<Classroom> Classrooms { get; set; } = [];
+
+    // For teacher filtering
+    public List<string> Departments { get; set; } = [];
+}
 
 
 

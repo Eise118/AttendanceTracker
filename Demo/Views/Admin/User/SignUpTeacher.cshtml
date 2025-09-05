@@ -3,6 +3,18 @@
     ViewBag.Title = "Teacher Registration";
 }
 
+<div class="admin-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="admin-title">Teacher Registration</h1>
+        <p class="text-muted mb-0">Create a new teacher account</p>
+    </div>
+    <div class="admin-actions">
+        <button class="btn btn-outline-secondary" data-back="@Url.Action("ManageUsers")">
+            <i class="fas fa-arrow-left me-2"></i> Back
+        </button>
+    </div>
+</div>
+
 <form class="form" method="post" enctype="multipart/form-data">
     <div asp-validation-summary="All" class="text-danger"></div>
 

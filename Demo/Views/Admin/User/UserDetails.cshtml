@@ -1,0 +1,192 @@
+@model UserDetailsVM
+@{
+    ViewBag.Title = "User Details - " + Model.Name;
+    
+    var roleIconClass = Model.Role switch {
+        "Student" => "fa-user-graduate",
+        "Teacher" => "fa-chalkboard-teacher",
+        "Admin" => "fa-user-shield",
+        _ => "fa-user"
+    };
+    
+    var roleBadgeClass = Model.Role switch {
+        "Student" => "bg-primary",
+        "Teacher" => "bg-success",
+        "Admin" => "bg-danger",
+        _ => "bg-secondary"
+    };
+    
+    var statusBadgeClass = Model.Status == "Active" ? "bg-success" : "bg-secondary";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
+    <style>
+        .user-profile-img {
+            width: 150px;
+            height: 150px;
+            object-fit: cover;
+            border-radius: 50%;
+            border: 3px solid #fff;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .user-details-card {
+            border-radius: 10px;
+            overflow: hidden;
+        }
+        .user-details-header {
+            background: linear-gradient(to right, #3498db, #2ecc71);
+            color: white;
+            padding: 20px;
+        }
+        .details-section {
+            margin-bottom: 20px;
+        }
+        .detail-label {
+            font-weight: 600;
+            color: #7f8c8d;
+        }
+        .detail-value {
+            font-weight: 500;
+        }
+    </style>
+}
+
+<div class="admin-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="admin-title">User Details</h1>
+        <p class="text-muted mb-0">View detailed information about this user</p>
+    </div>
+    <div class="admin-actions">
+        <a href="@Url.Action("ManageUsers")" class="btn btn-outline-secondary me-2">
+            <i class="fas fa-arrow-left me-2"></i> Back to Users
+        </a>
+        <a href="@Url.Action("EditUser", new { id = Model.Id, role = Model.Role })" class="btn btn-admin-primary">
+            <i class="fas fa-edit me-2"></i> Edit User
+        </a>
+    </div>
+</div>
+
+<div class="card user-details-card">
+    <div class="user-details-header">
+        <div class="row align-items-center">
+            <div class="col-auto text-center">
+                <img src="@(string.IsNullOrEmpty(Model.PhotoPath) ? "/images/default-user.png" : Model.PhotoPath)" 
+                     alt="@Model.Name" class="user-profile-img">
+            </div>
+            <div class="col">
+                <h2>@Model.Name</h2>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge @roleBadgeClass">
+                        <i class="fas @roleIconClass me-1"></i> @Model.Role
+                    </span>
+                    <span class="badge @statusBadgeClass">@Model.Status</span>
+                    <span class="badge bg-info">ID: @Model.Id</span>
+                </div>
+                <p class="mt-2 mb-0">
+                    <i class="fas fa-envelope me-2"></i> @Model.Email
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="details-section">
+                    <h5 class="card-title"><i class="fas fa-info-circle me-2"></i>Basic Information</h5>
+                    <hr>
+                    <div class="row mb-2">
+                        <div class="col-4 detail-label">Age</div>
+                        <div class="col-8 detail-value">@Model.Age</div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-4 detail-label">Gender</div>
+                        <div class="col-8 detail-value">@(Model.Gender == 'M' ? "Male" : "Female")</div>
+                    </div>
+                    <div class="row mb-2">
+                        <div class="col-4 detail-label">Phone</div>
+                        <div class="col-8 detail-value">@Model.Phone</div>
+                    </div>
+                </div>
+                
+                @if (Model.Role == "Teacher")
+                {
+                    <div class="details-section">
+                        <h5 class="card-title"><i class="fas fa-chalkboard me-2"></i>Teacher Information</h5>
+                        <hr>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Department</div>
+                            <div class="col-8 detail-value">@(string.IsNullOrEmpty(Model.Department) ? "Not assigned" : Model.Department)</div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Qualifications</div>
+                            <div class="col-8 detail-value">@(string.IsNullOrEmpty(Model.Qualifications) ? "None listed" : Model.Qualifications)</div>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="col-md-6">
+                @if (Model.Role == "Student")
+                {
+                    <div class="details-section">
+                        <h5 class="card-title"><i class="fas fa-user-graduate me-2"></i>Student Information</h5>
+                        <hr>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Grade</div>
+                            <div class="col-8 detail-value">@Model.Grade</div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Stream</div>
+                            <div class="col-8 detail-value">@Model.Stream</div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Class</div>
+                            <div class="col-8 detail-value">
+                                @if (string.IsNullOrEmpty(Model.ClassroomCode))
+                                {
+                                    <span class="badge bg-warning">Not Assigned</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-info">@Model.ClassroomCode</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Enrolled</div>
+                            <div class="col-8 detail-value">@Model.EnrollmentDate?.ToString("MMM dd, yyyy")</div>
+                        </div>
+                    </div>
+                    <div class="details-section">
+                        <h5 class="card-title"><i class="fas fa-user-friends me-2"></i>Parent/Guardian Information</h5>
+                        <hr>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Phone</div>
+                            <div class="col-8 detail-value">@Model.ParentPhone</div>
+                        </div>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">Email</div>
+                            <div class="col-8 detail-value">@Model.ParentEmail</div>
+                        </div>
+                    </div>
+                }
+                
+                @if (Model.Role == "Admin")
+                {
+                    <div class="details-section">
+                        <h5 class="card-title"><i class="fas fa-shield-alt me-2"></i>Administrator Information</h5>
+                        <hr>
+                        <div class="row mb-2">
+                            <div class="col-4 detail-label">System Access</div>
+                            <div class="col-8 detail-value">Full administrative access</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+}
