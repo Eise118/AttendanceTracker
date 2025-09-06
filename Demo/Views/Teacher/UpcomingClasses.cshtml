@@ -1,13 +1,17 @@
-﻿@model TeacherClassSessionsVM
+﻿@using X.PagedList
+@using X.PagedList.Mvc.Core
+@model IPagedList<TeacherClassSessionsVM>
 
 @{
     ViewBag.Title = "Manage Class Attendance";
+    var viewModel = Model.FirstOrDefault();
 }
 
 @section head {
     <link rel="stylesheet" href="~/css/Teacherstyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Teacher/ManageAttendanceStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Teacher/SessionAttendanceStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/PagedList.css" asp-append-version="true">
 }
 
 <div class="slim-container">
@@ -34,117 +38,125 @@
                 <h3>Today's Classes</h3>
             </div>
 
-            <div class="attendance-filter mb-3">
-                <div class="btn-group btn-group-sm" role="group">
-                    <button type="button" class="btn btn-outline-secondary active" id="filterAll"
-                            data-filter="all" data-filter-target=".session-card">
-                        All Classes
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary" id="filterWithAttendance"
-                            data-filter=".has-attendance" data-filter-target=".session-card">
-                        With Attendance
-                    </button>
-                    <button type="button" class="btn btn-outline-secondary" id="filterNoAttendance"
-                            data-filter=":not(.has-attendance)" data-filter-target=".session-card">
-                        Missing Attendance
-                    </button>
-                </div>
-            </div>
+            @if (viewModel != null && viewModel.UpcomingAndCurrentSessions != null)
+            {
+                // Get sessions for the current page
+                var currentPage = Model.PageNumber;
+                var itemsPerPage = 3;
+                var pagedSessions = viewModel.UpcomingAndCurrentSessions
+                .Skip((currentPage - 1) * itemsPerPage)
+                .Take(itemsPerPage)
+                .ToList();
 
-            @if (!Model.UpcomingAndCurrentSessions.Any(s => s.Status == "Today" || s.Status == "In Progress"))
-            {
-                <div class="empty-sessions">
-                    <i class="fas fa-calendar-times mb-3" style="font-size: 2rem;"></i>
-                    <p>No classes scheduled for today.</p>
-                </div>
-            }
-            else
-            {
-                @foreach (var session in Model.UpcomingAndCurrentSessions.Where(s => s.Status == "Today" || s.Status == "In Progress"))
+                var todaySessions = pagedSessions.Where(s => s.Status == "Today" || s.Status == "In Progress").ToList();
+
+                if (!todaySessions.Any())
                 {
-                    string statusClass = "today";
-                    string statusText = "Today";
-                    string badgeClass = "bg-success";
-
-                    if (session.Status == "In Progress")
-                    {
-                        statusClass = "in-progress";
-                        statusText = "In Progress";
-                        badgeClass = "bg-danger";
-                    }
-
-                    var additionalClass = session.HasAttendanceRecords ? "has-attendance" : "";
-
-                    <div class="card session-card @statusClass @additionalClass">
-                        <div class="card-body">
-                            <span class="badge @badgeClass badge-status">@statusText</span>
-                            <div class="session-date">@session.SessionDate.ToString("dddd, MMM d, yyyy")</div>
-                            <div class="session-time">@session.TimeDisplay</div>
-                            <h5 class="session-subject">@session.SubjectName</h5>
-                            <div class="session-grade">@session.GradeCode</div>
-                            <div class="mt-3 d-flex justify-content-between align-items-center">
-                                <a href="@Url.Action("SessionAttendance", new { id = session.SessionId })" class="btn btn-sm btn-primary">
-                                    <i class="fas fa-clipboard-check me-1"></i>
-                                    @(session.HasAttendanceRecords ? "View/Edit Attendance" : "Take Attendance")
-                                </a>
-
-                                @if (session.HasAttendanceRecords)
-                                {
-                                    <span class="badge bg-success ms-2 attendance-badge" data-session-id="@session.SessionId">
-                                        <i class="fas fa-user-check me-1"></i> Attendance Started
-                                    </span>
-                                }
-                            </div>
-                        </div>
+                    <div class="empty-sessions">
+                        <i class="fas fa-calendar-times mb-3" style="font-size: 2rem;"></i>
+                        <p>No classes scheduled for today on this page.</p>
                     </div>
                 }
-            }
-
-            <div class="section-title mt-4">
-                <i class="fas fa-calendar-alt text-primary"></i>
-                <h3>Upcoming Classes</h3>
-            </div>
-
-            @if (!Model.UpcomingAndCurrentSessions.Any(s => s.Status == "Upcoming"))
-            {
-                <div class="empty-sessions">
-                    <i class="fas fa-calendar-times mb-3" style="font-size: 2rem;"></i>
-                    <p>No upcoming classes scheduled.</p>
-                </div>
-            }
-            else
-            {
-                @foreach (var session in Model.UpcomingAndCurrentSessions.Where(s => s.Status == "Upcoming"))
+                else
                 {
-                    string statusClass = "upcoming";
-                    string statusText = "Upcoming";
-                    string badgeClass = "bg-secondary";
-
-                    if (session.Status == "Cancelled")
+                    @foreach (var session in todaySessions)
                     {
-                        statusClass = "cancelled";
-                        statusText = "Cancelled";
-                    }
+                        string statusClass = "today";
+                        string statusText = "Today";
+                        string badgeClass = "bg-success";
 
-                    var additionalClass = session.HasAttendanceRecords ? "has-attendance" : "";
+                        if (session.Status == "In Progress")
+                        {
+                            statusClass = "in-progress";
+                            statusText = "In Progress";
+                            badgeClass = "bg-danger";
+                        }
 
-                    <div class="card session-card @statusClass @additionalClass">
-                        <div class="card-body">
-                            <span class="badge @badgeClass badge-status">@statusText</span>
-                            <div class="session-date">@session.SessionDate.ToString("dddd, MMM d, yyyy")</div>
-                            <div class="session-time">@session.TimeDisplay</div>
-                            <h5 class="session-subject">@session.SubjectName</h5>
-                            <div class="session-grade">@session.GradeCode</div>
-                            <div class="mt-3">
-                                <a href="@Url.Action("SessionAttendance", new { id = session.SessionId })" class="btn btn-sm btn-primary">
-                                    <i class="fas fa-clipboard-check me-1"></i>
-                                    Prepare Attendance
-                                </a>
+                        <div class="card session-card @statusClass">
+                            <div class="card-body">
+                                <span class="badge @badgeClass badge-status">@statusText</span>
+                                <div class="session-date">@session.SessionDate.ToString("dddd, MMM d, yyyy")</div>
+                                <div class="session-time">@session.TimeDisplay</div>
+                                <h5 class="session-subject">@session.SubjectName</h5>
+                                <div class="session-grade">@session.GradeCode</div>
+                                <div class="mt-3 d-flex justify-content-between align-items-center">
+                                    <a href="@Url.Action("SessionAttendance", new { id = session.SessionId })" class="btn btn-sm btn-primary">
+                                        <i class="fas fa-clipboard-check me-1"></i>
+                                        @(session.HasAttendanceRecords ? "View/Edit Attendance" : "Take Attendance")
+                                    </a>
+
+                                    @if (session.HasAttendanceRecords)
+                                    {
+                                        <span class="badge bg-success ms-2 attendance-badge" data-session-id="@session.SessionId">
+                                            <i class="fas fa-user-check me-1"></i> Attendance Started
+                                        </span>
+                                    }
+                                </div>
                             </div>
                         </div>
+                    }
+                }
+
+                <div class="section-title mt-4">
+                    <i class="fas fa-calendar-alt text-primary"></i>
+                    <h3>Upcoming Classes</h3>
+                </div>
+
+                var upcomingSessions = pagedSessions.Where(s => s.Status == "Upcoming").ToList();
+
+                if (!upcomingSessions.Any())
+                {
+                    <div class="empty-sessions">
+                        <i class="fas fa-calendar-times mb-3" style="font-size: 2rem;"></i>
+                        <p>No upcoming classes scheduled on this page.</p>
                     </div>
                 }
-            }
+                else
+                {
+                    @foreach (var session in upcomingSessions)
+                    {
+                        string statusClass = "upcoming";
+                        string statusText = "Upcoming";
+                        string badgeClass = "bg-secondary";
+
+                        if (session.Status == "Cancelled")
+                        {
+                            statusClass = "cancelled";
+                            statusText = "Cancelled";
+                        }
+
+                        <div class="card session-card @statusClass">
+                            <div class="card-body">
+                                <span class="badge @badgeClass badge-status">@statusText</span>
+                                <div class="session-date">@session.SessionDate.ToString("dddd, MMM d, yyyy")</div>
+                                <div class="session-time">@session.TimeDisplay</div>
+                                <h5 class="session-subject">@session.SubjectName</h5>
+                                <div class="session-grade">@session.GradeCode</div>
+                                <div class="mt-3">
+                                    <a href="@Url.Action("SessionAttendance", new { id = session.SessionId })" class="btn btn-sm btn-primary">
+                                        <i class="fas fa-clipboard-check me-1"></i>
+                                        Prepare Attendance
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                }
+
+                <!-- Pagination Controls -->
+                <div class="pagination-container d-flex justify-content-center mt-4">
+                    @Html.PagedListPager(Model, page => Url.Action("UpcomingClasses", new { page }),
+                    new PagedListRenderOptions
+                    {
+                        LiElementClasses = new string[] { "page-item" },
+                        PageClasses = new string[] { "page-link" },
+                        UlElementClasses = new string[] { "pagination pagination-sm" },
+                        LinkToNextPageFormat = "&raquo;",
+                        LinkToPreviousPageFormat = "&laquo;",
+                        MaximumPageNumbersToDisplay = 5
+                    })
+            </div>
+                        }
         </div>
     </div>
 </div>

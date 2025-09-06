@@ -70,10 +70,12 @@ namespace Demo.Controllers
             // Implement as needed for future functionality
             return View();
         }
-
-        // GET: Teacher/ManageAttendance
-        public IActionResult UpcomingClasses()
+        public IActionResult UpcomingClasses(int? page)
         {
+            // Default to page 1 if no page is specified
+            int pageNumber = page ?? 1;
+            int pageSize = 3; // Show 3 classes per page
+
             // Get the current teacher's ID from claims
             var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -97,8 +99,8 @@ namespace Demo.Controllers
             // Check if each session has attendance records with valid status
             var sessionIds = allSessions.Select(s => s.Id).ToList();
             var sessionsWithAttendance = db.AttendanceRecords
-                .Where(ar => sessionIds.Contains(ar.ClassSessionId) && 
-                       (ar.Status == "Present" || ar.Status == "Late" || 
+                .Where(ar => sessionIds.Contains(ar.ClassSessionId) &&
+                       (ar.Status == "Present" || ar.Status == "Late" ||
                         ar.Status == "Absent"))
                 .GroupBy(ar => ar.ClassSessionId)
                 .Select(g => new { SessionId = g.Key, Count = g.Count() })
@@ -107,32 +109,74 @@ namespace Demo.Controllers
             // Separate current/upcoming from past sessions
             var upcomingAndCurrentSessions = allSessions
                 .Where(s => s.SessionDate >= today && !s.IsCancelled)
-                .Select(s => new ClassSessionDetailVM
-                {
-                    SessionId = s.Id,
-                    ClassroomId = s.ClassroomId,
-                    GradeCode = s.Classroom.GradeCode,
-                    SessionDate = s.SessionDate,
-                    StartTime = s.ClassSchedule.StartTime,
-                    EndTime = s.ClassSchedule.EndTime,
-                    SubjectName = s.Subject.Name,
-                    SubjectId = s.SubjectId,
-                    IsCancelled = s.IsCancelled,
-                    CancellationReason = s.CancellationReason,
-                    HasAttendanceRecords = sessionsWithAttendance.ContainsKey(s.Id) && sessionsWithAttendance[s.Id] > 0
+                .Select(s => {
+                    return new ClassSessionDetailVM
+                    {
+                        SessionId = s.Id,
+                        ClassroomId = s.ClassroomId,
+                        GradeCode = s.Classroom.GradeCode,
+                        SessionDate = s.SessionDate,
+                        StartTime = s.ClassSchedule.StartTime,
+                        EndTime = s.ClassSchedule.EndTime,
+                        SubjectName = s.Subject.Name,
+                        SubjectId = s.SubjectId,
+                        IsCancelled = s.IsCancelled,
+                        CancellationReason = s.CancellationReason,
+                        HasAttendanceRecords = sessionsWithAttendance.ContainsKey(s.Id) && sessionsWithAttendance[s.Id] > 0
+                    };
                 })
                 .OrderBy(s => s.SessionDate)
                 .ThenBy(s => s.StartTime)
-                .Take(3) 
-                .ToList();
+                .ToList(); // Remove the Take(5) here
 
+            // Create the view model
             var viewModel = new TeacherClassSessionsVM
             {
                 UpcomingAndCurrentSessions = upcomingAndCurrentSessions,
                 CurrentDateTime = DateTime.Now
             };
 
-            return View(viewModel);
+            // Create a paged list from the view model
+            var totalPages = (int)Math.Ceiling(upcomingAndCurrentSessions.Count / (double)pageSize);
+            var pagedViewModel = new X.PagedList.StaticPagedList<TeacherClassSessionsVM>(
+                new List<TeacherClassSessionsVM> { viewModel },
+                pageNumber,
+                pageSize,
+                totalPages > 0 ? totalPages : 1
+            );
+
+            return View(pagedViewModel);
+        }
+
+        // Helper method to determine session status
+        private string DetermineSessionStatus(DateOnly sessionDate, TimeSpan startTime, TimeSpan endTime)
+        {
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var now = DateTime.Now.TimeOfDay;
+
+            if (sessionDate > today)
+            {
+                return "Upcoming";
+            }
+            else if (sessionDate == today)
+            {
+                if (now >= startTime && now <= endTime)
+                {
+                    return "In Progress";
+                }
+                else if (now < startTime)
+                {
+                    return "Today";
+                }
+                else // now > endTime
+                {
+                    return "Past";
+                }
+            }
+            else // sessionDate < today
+            {
+                return "Past";
+            }
         }
 
         // GET: Teacher/SessionAttendance/5
@@ -167,9 +211,18 @@ namespace Demo.Controllers
                 .ToList();
 
             // Get any existing attendance records for this session
-            var attendanceRecords = db.AttendanceRecords
+            // Fix: Get all records and group them by student ID to avoid duplicate key errors
+            var attendanceRecordsList = db.AttendanceRecords
                 .Where(ar => ar.ClassSessionId == id)
-                .ToDictionary(ar => ar.StudentId, ar => ar);
+                .ToList();
+                
+            // Create a dictionary with the most recent attendance record for each student
+            var attendanceRecords = attendanceRecordsList
+                .GroupBy(ar => ar.StudentId)
+                .ToDictionary(
+                    g => g.Key, 
+                    g => g.OrderByDescending(ar => ar.Date).First() // Take the most recent record
+                );
 
             // Check if session is active
             var sessionDate = session.SessionDate;

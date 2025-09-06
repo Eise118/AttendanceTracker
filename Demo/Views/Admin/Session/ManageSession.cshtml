@@ -1,0 +1,135 @@
+@model ManageSessionVM
+@{
+    ViewBag.Title = "Manage Class Session";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/ManageSessionStyle.css" asp-append-version="true">
+
+    <style>
+        
+    </style>
+}
+
+<div class="admin-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="admin-title">Manage Class Session</h1>
+        <p class="text-muted mb-0">Update session details, cancel sessions, or reassign teachers</p>
+    </div>
+    <div class="admin-actions">
+        <a href="@Url.Action("ClassroomDetails", new { id = Model.ClassroomId })" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i> Back to Classroom
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-light">
+        <div class="d-flex justify-content-between align-items-center">
+            <h5 class="mb-0">
+                <i class="fas fa-calendar-alt me-2"></i>
+                Session Details: @Model.ClassroomName
+            </h5>
+            <span class="status-badge @(Model.IsCancelled ? "status-cancelled" : "status-active")">
+                @(Model.IsCancelled ? "Cancelled" : "Active")
+            </span>
+        </div>
+    </div>
+    <div class="card-body">
+        <form asp-action="ManageSession" method="post">
+            <input type="hidden" asp-for="SessionId" />
+            <input type="hidden" asp-for="ClassroomId" />
+            <input type="hidden" asp-for="ClassroomName" />
+            
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="session-header">
+                        <h5>Session Information</h5>
+                        <div class="session-info">
+                            <div class="session-info-item">
+                                <span class="session-info-label">Class:</span>
+                                <span>@Model.ClassroomName</span>
+                            </div>
+                            <div class="session-info-item">
+                                <span class="session-info-label">Original Subject:</span>
+                                <span>@Model.SubjectName</span>
+                            </div>
+                            <div class="session-info-item">
+                                <span class="session-info-label">Original Teacher:</span>
+                                <span>@Model.TeacherName</span>
+                            </div>
+                            <div class="session-info-item">
+                                <span class="session-info-label">Time:</span>
+                                <span>@Model.StartTime.ToString(@"hh\:mm") - @Model.EndTime.ToString(@"hh\:mm")</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="SessionDate" class="form-label">Session Date</label>
+                        <input asp-for="SessionDate" class="form-control" type="date" />
+                        <span asp-validation-for="SessionDate" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="SubjectId" class="form-label">Subject</label>
+                        <select asp-for="SubjectId" asp-items="Model.AvailableSubjects" class="form-select"></select>
+                        <span asp-validation-for="SubjectId" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mb-4">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="TeacherId" class="form-label">Teacher</label>
+                        <select asp-for="TeacherId" asp-items="Model.AvailableTeachers" class="form-select"></select>
+                        <span asp-validation-for="TeacherId" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row mb-3">
+                <div class="col-12">
+                    <div class="form-check form-switch">
+                        <input asp-for="IsCancelled" class="form-check-input" id="cancelSessionToggle" />
+                        <label class="form-check-label" for="cancelSessionToggle">
+                            Cancel this session
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <div id="cancellationSection" class="cancellation-section @(!Model.IsCancelled ? "d-none" : "")">
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <div class="form-group">
+                            <label asp-for="CancellationReason" class="form-label">Cancellation Reason</label>
+                            <textarea asp-for="CancellationReason" class="form-control" rows="3" 
+                                     placeholder="Please provide a reason for cancelling this session"></textarea>
+                            <span asp-validation-for="CancellationReason" class="text-danger"></span>
+                            <div class="form-text">This reason will be visible to teachers and administrators.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-group mt-4 text-end">
+                <a href="@Url.Action("ClassroomDetails", new { id = Model.ClassroomId })" class="btn btn-secondary me-2">Cancel</a>
+                <button type="submit" class="btn btn-admin-primary">
+                    <i class="fas fa-save me-2"></i> Save Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+}

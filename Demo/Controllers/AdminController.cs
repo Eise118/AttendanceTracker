@@ -2128,11 +2128,11 @@ public IActionResult ManageUsers()
                         Age = student.Age,
                         Phone = student.Phone,
                         Gender = student.Gender,
-                        Grade = student.Grade,
-                        Stream = student.Stream,
-                        EnrollmentDate = student.EnrollmentDate,
-                        ParentPhone = student.ParentPhone,
-                        ParentEmail = student.ParentEmail
+                        Grade = student.Grade ?? 7,
+                        Stream = student.Stream ?? "A",
+                        EnrollmentDate = student.EnrollmentDate ?? DateOnly.FromDateTime(DateTime.Today),
+                        ParentPhone = student.ParentPhone ?? "",
+                        ParentEmail = student.ParentEmail ?? ""
                     };
                     break;
 
@@ -2537,7 +2537,6 @@ public IActionResult ManageUsers()
 
         return View(model);
     }
-
     // GET: Admin/ViewClasses
     public IActionResult ViewClasses()
     {
@@ -2578,7 +2577,35 @@ public IActionResult ManageUsers()
         return View("~/Views/Admin/Classes/ViewClasses.cshtml", classrooms);
     }
 
-    // GET: Admin/ClassroomDetails/
+    // POST: Admin/UpdateClassroom
+    [HttpPost]
+    public IActionResult UpdateClassroom(int classroomId, int academicYear, string status)
+    {
+        try
+        {
+            var classroom = db.Classrooms.Find(classroomId);
+            if (classroom == null)
+            {
+                return NotFound();
+            }
+
+            // Update properties
+            classroom.Year = new DateOnly(academicYear, 1, 1);
+            classroom.Status = status;
+
+            db.SaveChanges();
+
+            TempData["Success"] = "Classroom information updated successfully.";
+            return RedirectToAction("ClassroomDetails", new { id = classroomId });
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error updating classroom: {ex.Message}";
+            return RedirectToAction("ClassroomDetails", new { id = classroomId });
+        }
+    }
+
+    // GET: Admin/ClassroomDetails/5
     public IActionResult ClassroomDetails(int id)
     {
         var classroom = db.Classrooms
@@ -3743,5 +3770,126 @@ public IActionResult ManageUsers()
         }
 
         return result;
+    }
+
+    // GET: Admin/ManageSession/5
+    public IActionResult ManageSession(int id)
+    {
+        var session = db.ClassSessions
+            .Include(cs => cs.ClassSchedule)
+            .Include(cs => cs.Classroom)
+            .Include(cs => cs.Subject)
+            .Include(cs => cs.Teacher)
+            .FirstOrDefault(cs => cs.Id == id);
+
+        if (session == null)
+        {
+            TempData["Error"] = "Session not found.";
+            return RedirectToAction("ViewClasses");
+        }
+
+        var viewModel = new ManageSessionVM
+        {
+            SessionId = session.Id,
+            ClassroomId = session.ClassroomId,
+            ClassroomName = session.Classroom.GradeCode,
+            SubjectId = session.SubjectId,
+            SubjectName = session.Subject.Name,
+            TeacherId = session.TeacherId,
+            TeacherName = session.Teacher.Name,
+            SessionDate = session.SessionDate,
+            StartTime = session.ClassSchedule.StartTime,
+            EndTime = session.ClassSchedule.EndTime,
+            IsCancelled = session.IsCancelled,
+            CancellationReason = session.CancellationReason,
+
+            // Populate dropdowns
+            AvailableSubjects = db.Subjects
+                .Select(s => new SelectListItem
+                {
+                    Value = s.SubjectId.ToString(),
+                    Text = $"{s.Name} ({s.SubjectCode})",
+                    Selected = s.SubjectId == session.SubjectId
+                })
+                .ToList(),
+
+            AvailableTeachers = db.Teachers
+                .Where(t => t.Status == "Active")
+                .Select(t => new SelectListItem
+                {
+                    Value = t.Id,
+                    Text = t.Name,
+                    Selected = t.Id == session.TeacherId
+                })
+                .ToList()
+        };
+
+        return View("~/Views/Admin/Session/ManageSession.cshtml", viewModel);
+    }
+
+    // POST: Admin/ManageSession/5
+    [HttpPost]
+    public IActionResult ManageSession(ManageSessionVM model)
+    {
+        if (!ModelState.IsValid)
+        {
+            // Re-populate dropdowns on validation error
+            model.AvailableSubjects = db.Subjects
+                .Select(s => new SelectListItem
+                {
+                    Value = s.SubjectId.ToString(),
+                    Text = $"{s.Name} ({s.SubjectCode})",
+                    Selected = s.SubjectId == model.SubjectId
+                })
+                .ToList();
+
+            model.AvailableTeachers = db.Teachers
+                .Where(t => t.Status == "Active")
+                .Select(t => new SelectListItem
+                {
+                    Value = t.Id,
+                    Text = t.Name,
+                    Selected = t.Id == model.TeacherId
+                })
+                .ToList();
+
+            return View("~/Views/Admin/Session/ManageSession.cshtml", model);
+        }
+
+        try
+        {
+            var session = db.ClassSessions
+                .Include(cs => cs.ClassSchedule)
+                .FirstOrDefault(cs => cs.Id == model.SessionId);
+
+            if (session == null)
+            {
+                TempData["Error"] = "Session not found.";
+                return RedirectToAction("ViewClasses");
+            }
+
+            // Update session properties
+            session.SubjectId = model.SubjectId;
+            session.TeacherId = model.TeacherId;
+            session.SessionDate = model.SessionDate;
+            session.IsCancelled = model.IsCancelled;
+            session.CancellationReason = model.IsCancelled ? model.CancellationReason : null;
+
+            db.SaveChanges();
+
+            TempData["Success"] = "Class session updated successfully.";
+
+            // If the session belongs to a classroom, redirect to classroom details
+            if (session.ClassroomId > 0)
+            {
+                return RedirectToAction("ClassroomDetails", new { id = session.ClassroomId });
+            }
+            return RedirectToAction("ViewClasses");
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error updating class session: {ex.Message}";
+            return View("~/Views/Admin/Session/ManageSession.cshtml", model);
+        }
     }
 }

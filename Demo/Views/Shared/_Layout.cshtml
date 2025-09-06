@@ -45,10 +45,11 @@
 
             <!-- Side Navigation -->
             <nav class="side-nav">
-                <span style="margin:0px 0px 15px 18px ; font-size: 23px ; color:darkslategrey"><strong>Dashboard</strong></span>
 
                 @if (User.Identity!.IsAuthenticated)
                 {
+                    <span style="margin:0px 0px 15px 18px ; font-size: 23px ; color:darkslategrey"><strong>Dashboard</strong></span>
+
                     <div class="nav-content">
                         @if (User.IsInRole("Student"))
                         {
@@ -66,6 +67,7 @@
                         {
                             <a href="/Admin/ViewClasses" class="nav-item">Classroom Management</a>
                             <a href="/Admin/ManageUsers" class="nav-item">Manage Users</a>
+                            <a href="/Admin/ManageSession" class="nav-item">Manage Session</a>
                             <a href="/Admin/ViewTerms" class="nav-item">Academic Terms</a>
                         }
 

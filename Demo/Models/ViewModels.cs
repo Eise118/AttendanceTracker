@@ -597,7 +597,35 @@ public class UserListViewModel
     public List<string> Departments { get; set; } = [];
 }
 
+// View model for managing class session details
+public class ManageSessionVM
+{
+    public int SessionId { get; set; }
+    public int ClassroomId { get; set; }
+    public string ClassroomName { get; set; } = "";
+    public int SubjectId { get; set; }
+    public string SubjectName { get; set; } = "";
+    public string TeacherId { get; set; } = "";
+    public string TeacherName { get; set; } = "";
+    public DateOnly SessionDate { get; set; }
+    public TimeSpan StartTime { get; set; }
+    public TimeSpan EndTime { get; set; }
+    public bool IsCancelled { get; set; }
+    public string? CancellationReason { get; set; }
 
+    // For dropdowns
+    public List<SelectListItem> AvailableSubjects { get; set; } = [];
+    public List<SelectListItem> AvailableTeachers { get; set; } = [];
+}
+
+// View model for the ViewSessions page
+public class ViewSessionsVM
+{
+    public List<ClassSession> Sessions { get; set; } = [];
+    public List<Classroom> Classrooms { get; set; } = [];
+    public DateTime? SelectedDate { get; set; }
+    public int? SelectedClassroomId { get; set; }
+}
 
 
 

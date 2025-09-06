@@ -819,6 +819,22 @@ const userListModule = {
     }
 };
 
+// Function to initialize the session management page
+function initSessionManagePage() {
+    console.log('Initializing session management page');
+    
+    // Handle cancellation toggle
+    $('#cancelSessionToggle').on('change', function() {
+        const isCancelled = $(this).prop('checked');
+        
+        if (isCancelled) {
+            $('#cancellationSection').removeClass('d-none');
+        } else {
+            $('#cancellationSection').addClass('d-none');
+        }
+    });
+}
+
 // ==================== Main Document Ready ====================
 $(function () {
     console.log("Admin features initialising...");
@@ -847,6 +863,11 @@ $(function () {
 
     // Initialize time validation for class schedules
     validateClassTimes();
+
+    // Initialize session management page if we're on that page
+    if ($('#cancelSessionToggle').length) {
+        initSessionManagePage();
+    }
 });
 
 //console.log('adminScript.js fully loaded');
