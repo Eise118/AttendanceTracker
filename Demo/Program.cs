@@ -27,7 +27,8 @@ builder.Services.AddAuthentication()
 
 // Add helper
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton<Helper>();
+//builder.Services.AddSingleton<Helper>();
+builder.Services.AddScoped<Helper>();
 
 // Add and configure web optimizer
 //builder.Services.AddWebOptimizer(pipeline =>
@@ -58,6 +59,6 @@ app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}");
+    pattern: "{controller=Account}/{action=Login}/{id?}");
 
 app.Run();

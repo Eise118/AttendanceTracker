@@ -7,6 +7,8 @@
     <link rel="shortcut icon" href="/images/icon/favicon.png">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.4/html5-qrcode.min.js"></script>
     <link rel="stylesheet" href="/css/pager.css">
     <link rel="stylesheet" href="/css/app.css" asp-append-version="true">
 
@@ -61,15 +63,18 @@
                         {
                             <a href="/Teacher/ViewSchedule" class="nav-item">View Schedule</a>
                             <a href="/Teacher/UpcomingClasses" class="nav-item">Upcoming Classes</a>
-                            <a href="/Teacher/CheckAttendance" class="nav-item">Manage Attendance</a>
+                            <a href="/Teacher/ManageAttendance" class="nav-item">Manage Attendance</a>
                         }
                         else if (User.IsInRole("Admin"))
                         {
-                            <a href="/Admin/ViewClasses" class="nav-item">Classroom Management</a>
+                            <a href="/Admin/ViewClasses" class="nav-item">Manage Classroom</a>
                             <a href="/Admin/ManageUsers" class="nav-item">Manage Users</a>      
                             <a href="/Admin/ViewSessions" class="nav-item">Manage Sessions</a>
                             <a href="/Admin/ViewTerms" class="nav-item">Academic Terms</a>
                         }
+
+                        <span style="margin:7px 0px 15px 18px ; font-size: 23px ; color:darkslategrey"><strong>Profile</strong></span>
+
 
                         <div class="spacer"></div>
                         <a href="/Account/Logout" class="nav-item logout">Logout</a>
@@ -93,10 +98,10 @@
 
     <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/app.js" asp-append-version="true"></script>
     <script src="/js/jquery.unobtrusive-ajax.min.js"></script>
     <script src="/js/jquery.validate.min.js"></script>
     <script src="/js/jquery.validate.unobtrusive.min.js"></script>
-    <script src="/js/app.js" asp-append-version="true"></script>
 
     @RenderSection("Scripts", false)
     @RenderSection("foot", false)

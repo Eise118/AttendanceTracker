@@ -4,11 +4,6 @@
     margin-bottom: 15px;
 }
 
-    .session-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 5px 15px rgba(0,0,0,0.1);
-    }
-
     .session-card.past {
         border-left-color: #6c757d;
     }

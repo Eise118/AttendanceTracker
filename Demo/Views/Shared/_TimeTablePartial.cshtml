@@ -1,10 +1,10 @@
-@model List<ClassScheduleVM>
+﻿@model List<ClassScheduleVM>
 @{
     // Define the time slots for the timetable
     var timeSlots = new List<string>();
     for (int hour = 8; hour < 18; hour++)
     {
-        timeSlots.Add($"{hour}:00-{hour + 1}:00");
+        timeSlots.Add($"{hour}:00\n{hour + 1}:00");
     }
 
     // Map days of week for display
@@ -58,7 +58,7 @@
         @foreach (var day in Enum.GetValues<DayOfWeek>())
         {
             var dayDate = weekStart.AddDays((int)day);
-            var daySchedules = Model.Where(s => s.DayOfWeek == day && s.Status == "Active").ToList();
+            var daySchedules = Model.Where(s => s.DayOfWeek == day).ToList();
             var isToday = dayDate.Date == DateTime.Today;
 
             <div class="timetable-row @(isToday ? "today-row" : "")">
@@ -89,22 +89,43 @@
                         var isShortDuration = duration < 45;
                         var durationType = isShortDuration ? "short" : "normal";
 
+                        // Special styling for special sessions
+                        var isSpecial = schedule.Status == "SpecialSession";
+                        var specialClass = isSpecial ? "special-session" : "";
+
                         var backgroundColor = colorMap.ContainsKey(schedule.SubjectName)
                         ? colorMap[schedule.SubjectName]
                         : "rgba(0, 123, 255, 0.7)";
+
+                        // If it's a special session, add a border
+                        var borderStyle = isSpecial
+                        ? "border: 2px dashed white; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5);"
+                        : "";
 
                         string tooltipContent = isTeacher
                         ? $"{schedule.SubjectName} - {schedule.ClassroomGradeCode} ({schedule.StartTime.ToString(@"hh\:mm")} - {schedule.EndTime.ToString(@"hh\:mm")})"
                         : $"{schedule.SubjectName} ({schedule.StartTime.ToString(@"hh\:mm")} - {schedule.EndTime.ToString(@"hh\:mm")}) - {schedule.TeacherName}";
 
-                        <div class="timetable-class @(isShortDuration ? "expand-on-hover" : "")"
-                             style="left: @leftPercent%; width: @widthPercent%; background-color: @backgroundColor"
+                        if (isSpecial)
+                        {
+                            tooltipContent = "SPECIAL SESSION: " + tooltipContent;
+                        }
+
+                        <div class="timetable-class @(isShortDuration ? "expand-on-hover" : "") @specialClass"
+                             style="left: @leftPercent%; width: @widthPercent%; background-color: @backgroundColor; @borderStyle"
                              data-bs-toggle="tooltip"
                              data-bs-placement="top"
                              data-duration="@durationType"
+                             data-special="@isSpecial.ToString().ToLower()"
                              title="@tooltipContent">
                             <div class="timetable-class-content">
-                                <div class="timetable-class-subject">@schedule.SubjectName</div>
+                                <div class="timetable-class-subject">
+                                    @if (isSpecial)
+                                    {
+                                        <span class="special-badge"></span>
+                                    }
+                                    @schedule.SubjectName
+                                </div>
                                 <div class="timetable-class-time">@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</div>
                                 @if (isTeacher)
                                 {

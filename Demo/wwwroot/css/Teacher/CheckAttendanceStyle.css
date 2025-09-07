@@ -161,7 +161,7 @@
     opacity: 0.8;
 }
 
-/* New styles for CheckAttendance and CheckAttendanceDetails */
+/* New styles for ManageAttendance and ManageAttendanceDetails */
 .table-container {
     max-height: 600px;
     overflow-y: auto;

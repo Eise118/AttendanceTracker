@@ -1,27 +1,162 @@
-﻿// Function to initialize session attendance page
+﻿// ==================== Shared Helpers ====================
+
+// Format date with specified options
+function formatDate(date, options = {}) {
+    return new Intl.DateTimeFormat('en-US', options).format(date);
+}
+
+// Get the start date (Sunday) of the week containing the given date
+function getWeekStartDate(date) {
+    const result = new Date(date);
+    const day = result.getDay(); // 0 = Sunday, 1 = Monday, etc.
+    result.setDate(result.getDate() - day); // Move to Sunday
+    return result;
+}
+
+// Check if two dates are in the same week
+function isSameWeek(date1, date2) {
+    const week1Start = getWeekStartDate(date1);
+    const week2Start = getWeekStartDate(date2);
+    return week1Start.getTime() === week2Start.getTime();
+}
+
+// ==================== Page Initializers ====================
+
+// Initialize teacher schedule view with week navigation
+function initTeacherScheduleView() {
+    console.log("Initializing teacher schedule view...");
+
+    // Set up timetable container
+    const timetableContainer = document.getElementById('timetableContainer');
+    if (!timetableContainer) return;
+
+    // Get teacher ID from data attribute
+    const teacherId = timetableContainer.dataset.teacherId;
+    let currentDate = new Date();
+
+    // Initialize tooltips
+    $('[data-bs-toggle="tooltip"]').tooltip();
+
+    // Update the week display text
+    function updateWeekDisplay(date) {
+        const weekStart = getWeekStartDate(date);
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+
+        // Format dates
+        const formattedStart = formatDate(weekStart, { month: 'short', day: 'numeric' });
+        const formattedEnd = formatDate(weekEnd, { month: 'short', day: 'numeric', year: 'numeric' });
+
+        const currentWeekDisplay = document.getElementById('currentWeekDisplay');
+        if (currentWeekDisplay) {
+            const today = new Date();
+            const todayStr = formatDate(today, { weekday: 'long', month: 'short', day: 'numeric' });
+            const currentWeek = isSameWeek(today, date);
+
+            if (currentWeek) {
+                currentWeekDisplay.textContent = `Current Week (${todayStr})`;
+                document.getElementById('resetWeekBtn').classList.add('d-none');
+            } else {
+                currentWeekDisplay.textContent = `Week of ${formattedStart}`;
+                document.getElementById('resetWeekBtn').classList.remove('d-none');
+            }
+        }
+    }
+
+    // Load timetable for specific week
+    function loadTimetableForTeacher(date) {
+        // Show loading state
+        $('#timetableContainer').html('<div class="text-center my-5"><div class="spinner-border text-primary"></div><p class="mt-3">Loading your schedule...</p></div>');
+
+        const weekStart = getWeekStartDate(date);
+
+        // AJAX call to get teacher timetable for the specific week
+        $.ajax({
+            url: '/Teacher/GetTimetableForWeek',
+            type: 'GET',
+            data: {
+                teacherId: teacherId,
+                weekStartDate: weekStart.toISOString().split('T')[0]
+            },
+            success: function (data) {
+                $('#timetableContainer').html(data);
+
+                // Also update the detailed schedule table
+                $.ajax({
+                    url: '/Teacher/GetScheduleDetails',
+                    type: 'GET',
+                    data: {
+                        teacherId: teacherId,
+                        weekStartDate: weekStart.toISOString().split('T')[0]
+                    },
+                    success: function (detailsData) {
+                        $('#scheduleDetailsTable').html(detailsData);
+                    }
+                });
+
+                // Initialize tooltips
+                $('[data-bs-toggle="tooltip"]').tooltip();
+            },
+            error: function (xhr, status, error) {
+                $('#timetableContainer').html(`
+                    <div class="alert alert-danger">
+                        <i class="fa fa-exclamation-circle me-2"></i>
+                        Failed to load your schedule. Please try again or contact support.
+                    </div>
+                `);
+            }
+        });
+    }
+
+    // Initialize week display
+    updateWeekDisplay(currentDate);
+
+    // Previous week button
+    document.getElementById('prevWeekBtn').addEventListener('click', () => {
+        currentDate.setDate(currentDate.getDate() - 7);
+        updateWeekDisplay(currentDate);
+        loadTimetableForTeacher(currentDate);
+    });
+
+    // Next week button
+    document.getElementById('nextWeekBtn').addEventListener('click', () => {
+        currentDate.setDate(currentDate.getDate() + 7);
+        updateWeekDisplay(currentDate);
+        loadTimetableForTeacher(currentDate);
+    });
+
+    // Reset to current week
+    document.getElementById('resetWeekBtn')?.addEventListener('click', () => {
+        currentDate = new Date();
+        updateWeekDisplay(currentDate);
+        loadTimetableForTeacher(currentDate);
+    });
+}
+
+// Function to initialize session attendance page
 function initSessionAttendance() {
     console.log("Initializing session attendance...");
-    
+
     // Get session data from hidden field
     var $sessionData = $('#sessionData');
     if ($sessionData.length === 0) return;
-    
+
     var sessionData = {
         hasActiveCode: $sessionData.data('has-active-code'),
         isCodeExpired: $sessionData.data('is-code-expired'),
         codeExpirationTime: $sessionData.data('code-expiration-time')
     };
-    
+
     // Set up expiration timer
     if (sessionData.hasActiveCode && !sessionData.isCodeExpired) {
         var expiryTime = new Date(sessionData.codeExpirationTime);
         updateTimer();
         var timerInterval = setInterval(updateTimer, 1000);
-        
+
         function updateTimer() {
             var now = new Date();
             var timeDiff = expiryTime - now;
-            
+
             if (timeDiff <= 0) {
                 clearInterval(timerInterval);
                 $('#timer').text('Expired');
@@ -29,27 +164,27 @@ function initSessionAttendance() {
                 $('#generateCodeBtn').show().text('Generate New Code');
                 return;
             }
-            
+
             var minutes = Math.floor(timeDiff / (1000 * 60));
             var seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
-            
+
             minutes = minutes < 10 ? '0' + minutes : minutes;
             seconds = seconds < 10 ? '0' + seconds : seconds;
-            
+
             $('#timer').text(minutes + ':' + seconds);
         }
     }
-    
+
     // Update status color when changed - use on() instead of change()
-    $(document).on('change', '.attendance-status', function() {
+    $(document).on('change', '.attendance-status', function () {
         var $this = $(this);
         var status = $this.val().toLowerCase();
-        
+
         // Remove all status classes
         $this.removeClass('status-present status-late status-absent status-excused');
         // Add the new status class
         $this.addClass('status-' + status);
-        
+
         // Update the text color by adding styles directly
         if (status === 'present') {
             $this.css('color', '#28a745'); // Green
@@ -61,24 +196,24 @@ function initSessionAttendance() {
             $this.css('color', '#6c757d'); // Gray
         }
     });
-    
+
     // Call the change handler once on page load to ensure colors are set initially
-    $('.attendance-status').each(function() {
+    $('.attendance-status').each(function () {
         $(this).trigger('change');
     });
-    
+
     // Generate attendance code - use on() instead of click()
-    $(document).on('click', '#generateCodeBtn', function() {
+    $(document).on('click', '#generateCodeBtn', function () {
         var sessionId = $(this).data('session-id');
-        
+
         $.ajax({
             url: '/Teacher/GenerateAttendanceCode',
             type: 'POST',
             data: { sessionId: sessionId },
-            beforeSend: function() {
+            beforeSend: function () {
                 $('#generateCodeBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Generating...');
             },
-            success: function(response) {
+            success: function (response) {
                 if (response.success) {
                     // Update the UI with the new code
                     var codeHtml = `
@@ -93,7 +228,7 @@ function initSessionAttendance() {
                         </div>
                     `;
                     $('.code-container').html(codeHtml);
-                    
+
                     // Set up new timer
                     expiryTime = new Date(response.expirationTime);
                     updateTimer();
@@ -103,25 +238,25 @@ function initSessionAttendance() {
                     $('#generateCodeBtn').prop('disabled', false).html('<i class="fas fa-key me-2"></i>Generate Attendance Code');
                 }
             },
-            error: function() {
+            error: function () {
                 alert('An error occurred while generating the code.');
                 $('#generateCodeBtn').prop('disabled', false).html('<i class="fas fa-key me-2"></i>Generate Attendance Code');
             }
         });
     });
-    
+
     // Real-time attendance status update - use on() instead of change()
-    $(document).on('change', '.attendance-status, .attendance-reason', function() {
+    $(document).on('change', '.attendance-status, .attendance-reason', function () {
         var $this = $(this);
         var studentId = $this.data('student-id');
         var sessionId = $this.data('session-id');
         var $row = $this.closest('tr');
         var $statusSelect = $row.find('.attendance-status');
         var $reasonInput = $row.find('.attendance-reason');
-        
+
         var status = $statusSelect.val();
         var remarks = $reasonInput.val();
-        
+
         $.ajax({
             url: '/Teacher/UpdateAttendance',
             type: 'POST',
@@ -131,62 +266,62 @@ function initSessionAttendance() {
                 status: status,
                 remarks: remarks
             },
-            beforeSend: function() {
+            beforeSend: function () {
                 $('#loadingOverlay').fadeIn(100);
             },
-            success: function(response) {
+            success: function (response) {
                 if (response.success) {
                     // Update time recorded
-                    $row.find('.time-recorded').text(new Date().toLocaleTimeString([], {hour: 'numeric', minute:'2-digit'}));
-                    
+                    $row.find('.time-recorded').text(new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+
                     // Visual indicator of success
                     $row.addClass('table-success');
-                    setTimeout(function() {
+                    setTimeout(function () {
                         $row.removeClass('table-success');
                     }, 1500);
-                    
+
                     // Update the summary counts
                     updateAttendanceSummary();
                 } else {
                     alert('Error updating attendance: ' + response.message);
                 }
             },
-            error: function() {
+            error: function () {
                 alert('An error occurred while updating attendance.');
             },
-            complete: function() {
+            complete: function () {
                 $('#loadingOverlay').fadeOut(100);
             }
         });
     });
-    
+
     // Mass attendance marking - use on() instead of click()
-    $(document).on('click', '#markAllPresentBtn', function() {
+    $(document).on('click', '#markAllPresentBtn', function () {
         $('.attendance-status').val('Present').trigger('change');
     });
-    
-    $(document).on('click', '#markAllLateBtn', function() {
+
+    $(document).on('click', '#markAllLateBtn', function () {
         $('.attendance-status').val('Late').trigger('change');
     });
-    
-    $(document).on('click', '#markAllAbsentBtn', function() {
+
+    $(document).on('click', '#markAllAbsentBtn', function () {
         $('.attendance-status').val('Absent').trigger('change');
     });
-    
+
     // Refresh attendance data - use on() instead of click()
-    $(document).on('click', '#refreshAttendanceBtn', function() {
+    $(document).on('click', '#refreshAttendanceBtn', function () {
         $(this).prop('disabled', true);
         $(this).html('<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Refreshing...');
-        
+
         location.reload();
     });
-    
+
     function updateAttendanceSummary() {
         var presentCount = $('.attendance-status option[value="Present"]:selected').length;
         var lateCount = $('.attendance-status option[value="Late"]:selected').length;
         var absentCount = $('.attendance-status option[value="Absent"]:selected').length;
         var excusedCount = $('.attendance-status option[value="Excused"]:selected').length;
-        
+
         $('.summary-stat:eq(0) .summary-number').text(presentCount);
         $('.summary-stat:eq(1) .summary-number').text(lateCount);
         $('.summary-stat:eq(2) .summary-number').text(absentCount);
@@ -197,61 +332,94 @@ function initSessionAttendance() {
 }
 
 // Function to initialize attendance checking page
-function initCheckAttendance() {
+function initManageAttendance() {
     console.log("Initializing check attendance...");
-    
+
     if (!$('#attendanceTable').length) return;
-    
+
     // Date filter - Load today's records by default
     const today = new Date();
     const formattedDate = formatDateForAPI(today);
-    
+
     // Set initial date in date picker
     $('#dateFilter').val(formattedDate);
-    
+
     // Load initial data
     loadAttendanceRecordsByDate(today);
     updateSelectedDateDisplay(today);
-    
+
     // Date filter change event
-    $('#dateFilter').on('change', function() {
+    $('#dateFilter').on('change', function () {
         const dateValue = $(this).val(); // Format will be YYYY-MM-DD
-        const [year, month, day] = dateValue.split('-').map(Number);
-        // JavaScript months are 0-indexed, so subtract 1 from month
-        const selectedDate = new Date(year, month - 1, day);
-        
-        loadAttendanceRecordsByDate(selectedDate);
-        updateSelectedDateDisplay(selectedDate);
+
+        // If date value is empty, load today's records
+        if (!dateValue) {
+            const today = new Date();
+            loadAttendanceRecordsByDate(today);
+            updateSelectedDateDisplay(today);
+            return;
+        }
+
+        try {
+            // Parse the date string (YYYY-MM-DD)
+            const [year, month, day] = dateValue.split('-').map(Number);
+
+            // Check if we have valid values before creating a date
+            if (isNaN(year) || isNaN(month) || isNaN(day)) {
+                throw new Error("Invalid date values");
+            }
+
+            // JavaScript months are 0-indexed, so subtract 1 from month
+            const selectedDate = new Date(year, month - 1, day);
+
+            // Validate the date object
+            if (isNaN(selectedDate.getTime())) {
+                throw new Error("Invalid date object");
+            }
+
+            loadAttendanceRecordsByDate(selectedDate);
+            updateSelectedDateDisplay(selectedDate);
+        } catch (error) {
+            console.error("Date parsing error:", error);
+            // Show error message to user
+            alert("Invalid date format. Please select a valid date or leave empty for today's records.");
+
+            // Reset to today
+            const today = new Date();
+            $(this).val(formatDateForAPI(today));
+            loadAttendanceRecordsByDate(today);
+            updateSelectedDateDisplay(today);
+        }
     });
-    
+
     // Class filter
-    $('#classFilter').on('change', function() {
+    $('#classFilter').on('change', function () {
         const selectedClass = $(this).val();
         filterTableRows('class', selectedClass);
     });
-    
+
     // Subject filter
-    $('#subjectFilter').on('change', function() {
+    $('#subjectFilter').on('change', function () {
         const selectedSubject = $(this).val();
         filterTableRows('subject', selectedSubject);
     });
-    
+
     // Attendance filter buttons
-    $('.attendance-filter button').on('click', function() {
+    $('.attendance-filter button').on('click', function () {
         $('.attendance-filter button').removeClass('active');
         $(this).addClass('active');
-        
+
         const filter = $(this).data('filter');
         filterTableRows('attendance', filter);
     });
-    
+
     function formatDateForAPI(date) {
         const year = date.getFullYear();
         const month = String(date.getMonth() + 1).padStart(2, '0');
         const day = String(date.getDate()).padStart(2, '0');
         return `${year}-${month}-${day}`;
     }
-    
+
     function updateSelectedDateDisplay(date) {
         const formattedDate = date.toLocaleDateString('en-US', {
             weekday: 'long',
@@ -261,18 +429,25 @@ function initCheckAttendance() {
         });
         $('#selectedDateDisplay').text(' - ' + formattedDate);
     }
-    
+
     function loadAttendanceRecordsByDate(date) {
+        // If date is null/undefined/invalid, load today's records
+        if (!date || isNaN(date.getTime())) {
+            date = new Date();
+            // Update the date picker with today's date
+            $('#dateFilter').val(formatDateForAPI(date));
+        }
+
         const formattedDate = formatDateForAPI(date);
         console.log("Loading attendance for date:", formattedDate);
-        
+
         $('#attendanceTableBody').html('<tr><td colspan="9" class="text-center"><i class="fas fa-spinner fa-spin me-2"></i>Loading attendance records...</td></tr>');
-        
+
         $.ajax({
             url: '/Teacher/GetAttendanceByDate',
             type: 'GET',
             data: { date: formattedDate },
-            success: function(response) {
+            success: function (response) {
                 console.log("Server response:", response);
                 if (response.success) {
                     if (response.sessions && response.sessions.length > 0) {
@@ -301,7 +476,7 @@ function initCheckAttendance() {
                     );
                 }
             },
-            error: function(xhr, status, error) {
+            error: function (xhr, status, error) {
                 console.error('Error loading attendance:', error);
                 console.error('Status:', status);
                 console.error('Response:', xhr.responseText);
@@ -318,20 +493,20 @@ function initCheckAttendance() {
             }
         });
     }
-    
-    // Function to display attendance table in CheckAttendance view
+
+    // Function to display attendance table in ManageAttendance view
     function displayAttendanceTable(sessions) {
         try {
             let html = '';
-            
-            sessions.forEach(function(session) {
+
+            sessions.forEach(function (session) {
                 // Add error checking for null or undefined values
                 const statusClass = session.isCancelled ? 'text-danger' : '';
-                
+
                 // Determine status badge color based on status value
                 let statusBadgeClass;
                 const sessionStatus = session.status || (session.isCancelled ? 'Cancelled' : 'Unknown');
-                
+
                 switch (sessionStatus) {
                     case 'In Progress':
                         statusBadgeClass = 'bg-danger';
@@ -352,12 +527,12 @@ function initCheckAttendance() {
                     default:
                         statusBadgeClass = 'bg-secondary';
                 }
-                
+
                 // Calculate if all students are accounted for (full attendance)
                 const totalStudents = session.stats ? session.stats.total : 0;
                 const attendedStudents = session.stats ? (session.stats.present + session.stats.late + session.stats.absent) : 0;
                 const hasFullAttendance = totalStudents > 0 && attendedStudents >= totalStudents;
-                
+
                 html += `
                 <tr data-class="${session.gradeCode || ''}" 
                     data-subject="${session.subjectName || ''}" 
@@ -371,20 +546,15 @@ function initCheckAttendance() {
                     <td>${(session.stats ? session.stats.present : 0)}/${(session.stats ? session.stats.total : 0)}</td>
                     <td>${session.stats ? session.stats.late : 0}</td>
                     <td>${session.stats ? session.stats.absent : 0}</td>
-                    <td>
-                        <a href="/Teacher/CheckAttendanceDetails/${session.sessionId}" class="btn btn-sm btn-outline-primary">
-                            <i class="fas fa-eye me-1"></i> View
-                        </a>
-                        
-                        <!-- Always show Edit button regardless of attendance status -->
+                    <td>                    
                         <a href="/Teacher/SessionAttendance/${session.sessionId}" class="btn btn-sm btn-outline-success ms-2">
-                            <i class="fas fa-clipboard-check me-1"></i> Edit
+                            <i class="fas fa-clipboard-check me-1"></i> View and Edit
                         </a>
                     </td>
                 </tr>
                 `;
             });
-            
+
             $('#attendanceTableBody').html(html);
         } catch (error) {
             console.error('Error displaying attendance table:', error);
@@ -400,19 +570,19 @@ function initCheckAttendance() {
             );
         }
     }
-    
+
     function filterTableRows(filterType, value) {
         console.log(`Filtering by ${filterType}: ${value}`);
-        
+
         if (value === 'all') {
             $('#attendanceTableBody tr').show();
             return;
         }
-        
-        $('#attendanceTableBody tr').each(function() {
+
+        $('#attendanceTableBody tr').each(function () {
             const $row = $(this);
             let show = false;
-            
+
             switch (filterType) {
                 case 'class':
                     show = $row.data('class') === value;
@@ -428,14 +598,18 @@ function initCheckAttendance() {
                     }
                     break;
             }
-            
+
             $row.toggle(show);
         });
     }
+
 }
 
-// Use jQuery's newer .on() method for document ready
-$(function() {
+
+
+// ==================== Document Ready ====================
+
+$(function () {
     // Initialize tooltips on elements with data-bs-toggle="tooltip"
     var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
     var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
@@ -443,13 +617,13 @@ $(function() {
     });
 
     // Filter handling for elements with data-filter attribute
-    $(document).on('click', '[data-filter]', function() {
+    $(document).on('click', '[data-filter]', function () {
         const filterValue = $(this).data('filter');
         const targetSelector = $(this).data('filter-target');
-        
+
         // Update active state
         $(this).addClass('active').siblings().removeClass('active');
-        
+
         if (filterValue === 'all') {
             // Show all elements
             $(targetSelector).show();
@@ -461,30 +635,70 @@ $(function() {
     });
 
     // Make attendance badges clickable
-    $(document).on('click', '.attendance-badge', function() {
+    $(document).on('click', '.attendance-badge', function () {
         const sessionId = $(this).data('session-id');
         if (sessionId) {
             window.location.href = '/Teacher/SessionAttendance/' + sessionId;
         }
     });
 
+    // Initialize teacher schedule if we're on that page (check for timetableContainer)
+    if ($('#timetableContainer').length && $('#prevWeekBtn').length) {
+        initTeacherScheduleView();
+    }
+
     // Initialize session attendance if we're on that page
     if ($('.code-container').length || $('#attendanceForm').length) {
         initSessionAttendance();
     }
-    
+
     // Initialize check attendance if we're on that page
     if ($('#attendanceTable').length && $('#dateFilter').length) {
-        initCheckAttendance();
+        initManageAttendance();
     }
 
     // Handle go back button
-    $(document).on('click', 'button[data-back]', function() {
+    $(document).on('click', 'button[data-back]', function () {
         window.location.href = $(this).data('back');
     });
 
-    // Rest of your existing code...
     console.log('Teacher features loaded');
-    
-    // Additional initializers for other pages...
 });
+
+// Function to format and display term dates
+function initTermDatesDisplay() {
+    console.log("Initializing term dates display...");
+
+    // Look for term columns in the schedule table
+    $('.term-column').each(function () {
+        const termText = $(this).text().trim();
+
+        // Check if the term text matches a pattern like "Fall 2025"
+        if (termText && termText.match(/\w+ \d{4}/)) {
+            // Add the formatted date display element
+            $(this).append('<br><small class="text-muted term-date-format"></small>');
+
+            // Use AJAX to get term dates based on term name
+            $.ajax({
+                url: '/Teacher/GetTermDates',
+                type: 'GET',
+                data: { termName: termText },
+                success: function (response) {
+                    if (response && response.success) {
+                        // Format: "Sep 1 - Dec 20, 2025"
+                        const formattedDate = `${response.startDate} - ${response.endDate}`;
+                        $(this).find('.term-date-format').text(formattedDate);
+                    }
+                }.bind(this),
+                error: function () {
+                    console.log("Failed to get term dates for", termText);
+                }
+            });
+        }
+    });
+}
+
+
+
+
+

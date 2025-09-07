@@ -1,0 +1,24 @@
+@model List<ClassScheduleVM>
+@{
+    var daysOfWeek = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+}
+
+@if (!Model.Any())
+{
+    <tr>
+        <td colspan="5" class="text-center">No scheduled classes for this week</td>
+    </tr>
+}
+else
+{
+    foreach (var schedule in Model)
+    {
+        <tr>
+            <td>@daysOfWeek[(int)schedule.DayOfWeek]</td>
+            <td>@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</td>
+            <td>@schedule.SubjectName</td>
+            <td>@schedule.ClassroomGradeCode</td>
+            <td>@schedule.TermName</td>
+        </tr>
+    }
+}

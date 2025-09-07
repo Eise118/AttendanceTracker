@@ -204,29 +204,77 @@ function initSignUpStudentPage() {
     }
 }
 
-// Add Students to Classroom Page
+/// Add Students to Classroom Page
 function initAddStudentsPage() {
     if (!$('#addStudentsForm').length) return;
 
-    bindGradeCodeChange('#GradeCode', gradeCode => {
-        loadStudentsByGradeAndStream(null, null, gradeCode, true);
-        $('#selectedCount').text('0 students selected');
+    console.log('Initializing Add Students page');
+
+    // Variable to hold timeout for search debouncing
+    let searchTimeout;
+
+    // Function to load students with current filters
+    function loadFilteredStudents() {
+        const grade = $('#gradeFilter').val();
+        const classroomId = $('input[name="ClassroomId"]').val();
+        const search = $('#studentSearch').val();
+
+        // Show loading indicator
+        $('#studentList').html('<div class="text-center py-4"><div class="spinner-border text-primary"></div><p class="mt-3">Filtering students...</p></div>');
+
+        // Make AJAX request to filter students
+        $.ajax({
+            url: '/Admin/FilterStudents',
+            type: 'GET',
+            data: {
+                classroomId: classroomId,
+                grade: grade,
+                search: search
+            },
+            success: function (data) {
+                $('#studentList').html(data);
+                updateSelectedCount();
+            },
+            error: function (xhr, status, error) {
+                $('#studentList').html(`
+                    <div class="alert alert-danger">
+                        <i class="fa fa-exclamation-circle me-2"></i>
+                        Error filtering students: ${error || 'Unknown error'}
+                    </div>
+                `);
+            }
+        });
+    }
+
+    // Debounced search input handling
+    $('#studentSearch').on('keyup', function () {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(loadFilteredStudents, 300); // Wait 300ms before searching
     });
 
-    $('#selectAll').on('click', () => {
+    // Grade filter change triggers immediate search
+    $('#gradeFilter').on('change', loadFilteredStudents);
+
+    // Select/deselect all
+    $('#selectAll').on('click', function () {
         $('.student-checkbox').prop('checked', true).trigger('change');
     });
-    $('#deselectAll').on('click', () => {
+
+    $('#deselectAll').on('click', function () {
         $('.student-checkbox').prop('checked', false).trigger('change');
     });
 
-    $(document).on('change', '.student-checkbox', () => {
+    // Function to update the selected count display
+    function updateSelectedCount() {
         $('#selectedCount').text($('.student-checkbox:checked').length + ' students selected');
-    });
-
-    if ($('#GradeCode').val().trim().length >= 2) {
-        $('#GradeCode').trigger('change');
     }
+
+    // Bind change event to checkboxes for dynamic counting
+    $(document).on('change', '.student-checkbox', updateSelectedCount);
+
+    // Initialize with initial data load and counter
+    loadFilteredStudents();
+    updateSelectedCount();
 }
 
 // Classroom Page
@@ -440,7 +488,7 @@ function initTimetablePagination() {
 
     function getWeekStartDate(date) {
         const result = new Date(date);
-        const day = result.getDay(); // 0 = Sunday, 1 = Monday, etc.
+        const day = result.getDay(); // 0 = Sunday, 1 = Monday, 2 = Tuesday, etc.
         result.setDate(result.getDate() - day); // Move to Sunday
         return result;
     }
@@ -455,6 +503,7 @@ function initTimetablePagination() {
         return new Intl.DateTimeFormat('en-US', options).format(date);
     }
 
+    // Function to load timetable for a specific week
     function loadTimetableForWeek(date, classroomId) {
         // Show loading state
         $('#timetableContainer').html('<div class="text-center my-5"><div class="spinner-border text-primary"></div><p class="mt-3">Loading timetable...</p></div>');
@@ -475,10 +524,11 @@ function initTimetablePagination() {
             },
             error: function (xhr, status, error) {
                 console.error('Error loading timetable:', error);
+                console.error('Response:', xhr.responseText);
                 $('#timetableContainer').html(`
                     <div class="alert alert-danger">
                         <i class="fa fa-exclamation-circle me-2"></i>
-                        Failed to load timetable for selected week. Please try again.
+                        Failed to load timetable. Please try again or contact support.
                     </div>
                 `);
             }
@@ -541,10 +591,10 @@ function initClassroomDetailsPage() {
     });
 
     // Grade code validation
-    $('#gradeCode').on('input', function() {
+    $('#gradeCode').on('input', function () {
         const input = $(this).val();
         const pattern = /^\d{1,2}[A-G]$/;
-        
+
         if (!pattern.test(input)) {
             $(this).addClass('is-invalid');
         } else {
@@ -553,22 +603,22 @@ function initClassroomDetailsPage() {
     });
 
     // Form submit validation
-    $('#editClassroomForm').on('submit', function(e) {
+    $('#editClassroomForm').on('submit', function (e) {
         const gradeCode = $('#gradeCode').val();
         const pattern = /^\d{1,2}[A-G]$/;
-        
+
         if (!pattern.test(gradeCode)) {
             e.preventDefault();
             showNotification('Invalid grade code format. Use a number followed by a letter A-G (e.g., 7A)', 'danger');
             return false;
         }
-        
+
         return true;
     });
 
     // Initialize timetable pagination
     initTimetablePagination();
-    
+
     // Modal management for schedule deletion
     initScheduleDeletionModal();
 }
@@ -588,10 +638,10 @@ function initScheduleDeletionModal() {
         // Store data for form submission
         $('#deleteScheduleModal').data('schedule-id', scheduleId);
         $('#deleteScheduleModal').data('classroom-id', classroomId);
-        
+
         // Display schedule info in the modal
         $('#scheduleInfoText').text(`${dayText} at ${timeText} - ${subjectText}`);
-        
+
         // Ensure modal is properly shown
         $('#deleteScheduleModal').modal('show');
     });
@@ -600,7 +650,7 @@ function initScheduleDeletionModal() {
     $('#deleteScheduleModal').on('hidden.bs.modal', function () {
         // Reset the form when modal is closed
         $('#cancellationReason').val('');
-        
+
         // Remove any lingering backdrops
         $('.modal-backdrop').remove();
         $('body').removeClass('modal-open').css('padding-right', '');
@@ -614,7 +664,7 @@ function initScheduleDeletionModal() {
 
         // Hide modal first to prevent UI issues
         $('#deleteScheduleModal').modal('hide');
-        
+
         // Small delay to ensure modal is hidden before form submission
         setTimeout(() => {
             // Create and submit form
@@ -630,9 +680,9 @@ function initScheduleDeletionModal() {
             form[0].submit();
         }, 300);
     });
-    
+
     // Also handle ESC key and backdrop clicks
-    $(document).on('click', '.modal-backdrop', function() {
+    $(document).on('click', '.modal-backdrop', function () {
         $('#deleteScheduleModal').modal('hide');
     });
 }
@@ -651,7 +701,13 @@ function initSessionManagement() {
 function initSessionManagePage() {
     console.log("Initializing session management page...");
 
-    // Time editing functionality
+    // Check if we're on a view-only page
+    if ($('#sessionForm').length) {
+        initSessionCancellationPage();
+        return;
+    }
+
+    // Time editing functionality for edit page
     $('.edit-time-btn').on('click', function () {
         $('.time-display').hide();
         $('.time-edit').show();
@@ -671,6 +727,33 @@ function initSessionManagePage() {
             $('#cancellationSection').addClass('d-none');
         }
     });
+}
+
+/**
+ * Initialize the session cancellation page
+ * This is the function for the view-only ManageSession.cshtml page 
+ * that only allows cancellation
+ */
+function initSessionCancellationPage() {
+    console.log("Initializing session cancellation page...");
+
+    const cancelToggle = $('#cancelSessionToggle');
+    const cancelButton = $('#saveChangesBtn');
+    const reasonSection = $('#cancellationSection');
+
+    // Toggle the cancellation section when the toggle is clicked
+    cancelToggle.on('change', function () {
+        if ($(this).is(':checked')) {
+            reasonSection.removeClass('d-none');
+            cancelButton.prop('disabled', false);
+        } else {
+            reasonSection.addClass('d-none');
+            cancelButton.prop('disabled', true);
+        }
+    });
+
+    // Enable submit button if cancel is checked
+    cancelButton.prop('disabled', !cancelToggle.is(':checked'));
 }
 
 // ==================== User Management ====================
@@ -825,12 +908,12 @@ const userManagement = {
                 <td>${user.name}</td>
                 <td>${user.email}</td>`;
 
-// Add role-specific column
-if (role === 'student') {
-    html += `<td>${user.grade || ''}${user.stream || ''}</td>`;
-} else if (role === 'teacher') {
-    html += `<td>${user.department || 'Not assigned'}</td>`;
-}
+            // Add role-specific column
+            if (role === 'student') {
+                html += `<td>${user.grade || ''}${user.stream || ''}</td>`;
+            } else if (role === 'teacher') {
+                html += `<td>${user.department || 'Not assigned'}</td>`;
+            }
 
             html += `
                 <td><span class="status-badge ${statusClass}">${user.status}</span></td>
@@ -1014,7 +1097,6 @@ const userListModule = {
             }
 
             html += `
-
                 <td><span class="status-badge ${statusClass}">${user.status}</span></td>
                 <td>
                     <div class="admin-btn-group">

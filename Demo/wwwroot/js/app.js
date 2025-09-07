@@ -103,3 +103,175 @@ $('[data-alert]').on('click', e => {
     const text = e.target.dataset.alert;
     alert(text);
 });
+
+
+/**
+ * Print only the timetable section in a popup overlay
+ * @param {string} elementSelector - The CSS selector for the element to print
+ * @param {string} title - The title for the printed document
+ */
+function printElementAsPDF(elementSelector, title) {
+    // Get the element to print
+    const element = document.querySelector(elementSelector);
+    if (!element) {
+        console.error('Element not found:', elementSelector);
+        return;
+    }
+
+    // Clone the element to avoid modifying the original
+    const clonedElement = element.cloneNode(true);
+
+    const scheduleDetails = clonedElement.querySelector('.schedule-list');
+    if (scheduleDetails) {
+        scheduleDetails.remove();
+    }
+
+    // Remove all no-print elements
+    clonedElement.querySelectorAll('.no-print').forEach(el => el.remove());
+
+    // Remove all buttons
+    clonedElement.querySelectorAll('button, .btn').forEach(el => el.remove());
+
+    // Create overlay container
+    const printOverlay = document.createElement('div');
+    printOverlay.id = 'print-overlay';
+    printOverlay.style.position = 'fixed';
+    printOverlay.style.top = '0';
+    printOverlay.style.left = '0';
+    printOverlay.style.width = '100%';
+    printOverlay.style.height = '100%';
+    printOverlay.style.backgroundColor = 'white';
+    printOverlay.style.zIndex = '9999';
+    printOverlay.style.padding = '20px';
+    printOverlay.style.overflow = 'auto';
+    printOverlay.style.boxSizing = 'border-box';
+
+    // Create header
+    const header = document.createElement('div');
+    header.style.textAlign = 'center';
+    header.style.marginBottom = '20px';
+    header.innerHTML = `
+        <h2>${title}</h2>
+        <p>Printed on ${new Date().toLocaleDateString()}</p>
+    `;
+
+    // Create action buttons
+    const btnContainer = document.createElement('div');
+    btnContainer.style.position = 'absolute';
+    btnContainer.style.top = '20px';
+    btnContainer.style.right = '20px';
+
+    const printBtn = document.createElement('button');
+    printBtn.textContent = 'Print';
+    printBtn.className = 'btn btn-primary btn-sm me-2';
+    printBtn.onclick = () => {
+        // Create print-specific styles for the timetable
+        const printStyles = document.createElement('style');
+        printStyles.innerHTML = `
+            @media print {
+                /* Hide buttons during print */
+                #print-overlay-buttons { display: none !important; }
+                
+                /* Ensure proper page layout */
+                body { margin: 0; padding: 0; overflow: visible !important; }
+                #print-overlay { position: static !important; padding: 0 !important; overflow: visible !important; }
+                
+                /* Format timetable to fit on one page */
+                .timetable-container { page-break-inside: avoid; }
+                .timetable { width: 100% !important; }
+                .card { box-shadow: none !important; border: none !important; }
+                .card-header { background-color: #f8f9fa !important; color: #212529 !important; }
+                
+                /* Fix timetable cell heights to be reasonable */
+                .timetable-row { min-height: 50px !important; }
+                
+                /* Ensure colored schedule blocks print with their colors */
+                .timetable-class { 
+                    print-color-adjust: exact !important;
+                    -webkit-print-color-adjust: exact !important;
+                }
+                
+                /* Landscape orientation */
+                @page {
+                    size: landscape;
+                    margin: 0.5cm;
+                }
+            }
+        `;
+        document.head.appendChild(printStyles);
+
+        // Fix the timetable layout specifically for printing
+        const timetable = document.querySelector('#print-overlay .timetable');
+        if (timetable) {
+            // Optimize timetable layout for printing
+            timetable.style.width = '100%';
+            
+            // Make sure each period cell has consistent width
+            const periods = timetable.querySelectorAll('.timetable-period');
+            periods.forEach(period => {
+                period.style.width = `${100/periods.length}%`;
+                period.style.boxSizing = 'border-box';
+            });
+            
+            // Fix the class positioning
+            const classes = timetable.querySelectorAll('.timetable-class');
+            classes.forEach(cls => {
+                // Ensure class visibility
+                cls.style.overflow = 'hidden';
+                cls.style.color = '#fff';
+                cls.style.position = 'absolute';
+                cls.style.height = 'calc(100% - 4px)';
+            });
+        }
+
+        window.print();
+        document.head.removeChild(printStyles);
+    };
+
+    const closeBtn = document.createElement('button');
+    closeBtn.textContent = 'Close';
+    closeBtn.className = 'btn btn-secondary btn-sm';
+    closeBtn.onclick = () => {
+        document.body.removeChild(printOverlay);
+        document.body.style.overflow = '';
+    };
+
+    btnContainer.id = 'print-overlay-buttons';
+    btnContainer.appendChild(printBtn);
+    btnContainer.appendChild(closeBtn);
+
+    // Extract only the timetable container - the crucial part
+    const timetableOnly = clonedElement.querySelector('#timetableContainer');
+    
+    // Create content container
+    const content = document.createElement('div');
+    content.style.backgroundColor = 'white';
+    content.style.padding = '15px';
+    content.style.borderRadius = '5px';
+    
+    // If we found the timetable container, use it; otherwise use the whole element
+    if (timetableOnly) {
+        content.appendChild(timetableOnly);
+    } else {
+        content.appendChild(clonedElement);
+    }
+
+    // Add elements to overlay
+    printOverlay.appendChild(header);
+    printOverlay.appendChild(btnContainer);
+    printOverlay.appendChild(content);
+
+    // Prevent scrolling of main page
+    document.body.style.overflow = 'hidden';
+
+    // Add to page
+    document.body.appendChild(printOverlay);
+}
+
+// Bind click handler for print buttons
+$(document).on('click', '[data-print]', function (e) {
+    e.preventDefault();
+    const targetSelector = $(this).data('print');
+    const title = $(this).data('print-title') || 'Print Document';
+    printElementAsPDF(targetSelector, title);
+});
