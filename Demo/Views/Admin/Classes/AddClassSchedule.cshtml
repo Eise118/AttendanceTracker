@@ -4,20 +4,25 @@
     ViewData["Title"] = "Add Class Schedule";
 }
 
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
+}
+
 <div class="mt-4">
-    <button type="submit" class="btn btn-primary">Add Schedule</button>
     <a asp-action="ViewClasses" class="btn btn-outline-secondary">Back to Class Management</a>
 </div>
 
-
 <div class="container mt-4">
-    
-    <form asp-action="AddClassSchedule" method="post">
+
+    <form asp-action="AddClassSchedule" method="post" class="schedule-form">
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-        
+
         <div class="row">
             <div class="col-md-6">
-                <div class="card">
+                <br>
+                <div class="card schedule-card">
                     <div class="card-header">
                         <h3>Schedule Details</h3>
                     </div>
@@ -27,15 +32,15 @@
                             <select asp-for="TermId" asp-items="Model.AvailableTerms" class="form-select">
                                 <option value="">-- Select Term --</option>
                             </select>
-                            <span asp-validation-for="TermId" class="text-danger"></span>
+                            <span asp-validation-for="TermId" class="text-danger validation-error"></span>
                         </div>
-                        
+
                         <div class="mb-3">
                             <label asp-for="ClassroomId" class="form-label">Classroom</label>
                             <select asp-for="ClassroomId" asp-items="Model.AvailableClassrooms" class="form-select">
                                 <option value="">-- Select Classroom --</option>
                             </select>
-                            <span asp-validation-for="ClassroomId" class="text-danger"></span>
+                            <span asp-validation-for="ClassroomId" class="text-danger validation-error"></span>
                         </div>
 
                         <div class="mb-3">
@@ -43,7 +48,7 @@
                             <select asp-for="SubjectId" asp-items="Model.AvailableSubjects" class="form-select">
                                 <option value="">-- Select Subject --</option>
                             </select>
-                            <span asp-validation-for="SubjectId" class="text-danger"></span>
+                            <span asp-validation-for="SubjectId" class="text-danger validation-error"></span>
                         </div>
 
                         <div class="mb-3">
@@ -53,20 +58,20 @@
                                 <button type="button" id="searchTeacherBtn" class="btn btn-outline-secondary">Search</button>
                             </div>
                             <div id="teacherSearchResults" class="mt-2"></div>
-                            
+
                             <div id="selectedTeacherInfo" style="display: none;" class="alert alert-info mt-2">
                                 Selected Teacher: <span id="selectedTeacherName"></span><span id="selectedTeacherId_display"></span>
                             </div>
-                            
+
                             <input type="hidden" asp-for="TeacherId" id="selectedTeacherId" />
-                            <span asp-validation-for="TeacherId" class="text-danger"></span>
+                            <span asp-validation-for="TeacherId" class="text-danger validation-error"></span>
                         </div>
                     </div>
                 </div>
             </div>
-            
+
             <div class="col-md-6">
-                <div class="card">
+                <div class="card schedule-card">
                     <div class="card-header">
                         <h3>Weekly Schedule</h3>
                     </div>
@@ -82,49 +87,42 @@
                                 <option value="5">Friday</option>
                                 <option value="6">Saturday</option>
                             </select>
-                            <span asp-validation-for="DayOfWeek" class="text-danger"></span>
+                            <span asp-validation-for="DayOfWeek" class="text-danger validation-error"></span>
                         </div>
 
                         <div class="row">
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label asp-for="StartTime" class="form-label">Start Time</label>
-                                    <input asp-for="StartTime" class="form-control" type="time" style="width: fit-content" min="08:00" max="17:30" />
-                                    <small class="form-text text-muted">Must be between 8:00 AM and 5:30 PM</small>
-                                    <span asp-validation-for="StartTime" class="text-danger"></span>
+                                    <input asp-for="StartTime" class="form-control time-input" type="time" min="08:00" max="17:30" />
+                                    <small class="form-text">Must be between 8:00 AM and 5:30 PM</small>
+                                    <span asp-validation-for="StartTime" class="text-danger validation-error"></span>
                                 </div>
                             </div>
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label asp-for="EndTime" class="form-label">End Time</label>
-                                    <input asp-for="EndTime" class="form-control" type="time" style="width: fit-content" min="08:30" max="18:00" />
-                                    <small class="form-text text-muted">Must be between 8:30 AM and 6:00 PM</small>
-                                    <span asp-validation-for="EndTime" class="text-danger"></span>
+                                    <input asp-for="EndTime" class="form-control time-input" type="time" min="08:30" max="18:00" />
+                                    <small class="form-text">Must be between 8:30 AM and 6:00 PM</small>
+                                    <span asp-validation-for="EndTime" class="text-danger validation-error"></span>
                                 </div>
                             </div>
                         </div>
-                        
-                        <div class="form-check mb-3">
-                            <input asp-for="GenerateSessions" class="form-check-input" />
-                            <label asp-for="GenerateSessions" class="form-check-label">Generate individual class sessions</label>
-                            <small class="form-text text-muted d-block">
-                                Creates class sessions for each date that matches this schedule during the term
-                            </small>
-                        </div>
+
+                        <!-- Hidden field to always generate sessions -->
+                        <input type="hidden" asp-for="GenerateSessions" value="true" />
                     </div>
                 </div>
             </div>
         </div>
-        
-        @* <div class="mt-4">
-            <button type="submit" class="btn btn-primary">Add Schedule</button>
-            <a asp-action="ViewClasses" class="btn btn-outline-secondary">Back to Class Management</a>
-        </div> *@
+
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-schedule-primary">Add Schedule</button>
+            <a asp-action="ViewClasses" class="btn btn-schedule-secondary ms-2">Cancel</a>
+        </div>
     </form>
 </div>
 
 @section Scripts {
     <script src="~/js/adminScript.js"></script>
-    <script src="~/js/app.js"></script>
-
 }

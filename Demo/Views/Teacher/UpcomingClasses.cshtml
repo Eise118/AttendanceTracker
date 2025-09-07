@@ -40,15 +40,7 @@
 
             @if (viewModel != null && viewModel.UpcomingAndCurrentSessions != null)
             {
-                // Get sessions for the current page
-                var currentPage = Model.PageNumber;
-                var itemsPerPage = 3;
-                var pagedSessions = viewModel.UpcomingAndCurrentSessions
-                .Skip((currentPage - 1) * itemsPerPage)
-                .Take(itemsPerPage)
-                .ToList();
-
-                var todaySessions = pagedSessions.Where(s => s.Status == "Today" || s.Status == "In Progress").ToList();
+                var todaySessions = viewModel.UpcomingAndCurrentSessions.Where(s => s.Status == "Today" || s.Status == "In Progress").ToList();
 
                 if (!todaySessions.Any())
                 {
@@ -102,7 +94,7 @@
                     <h3>Upcoming Classes</h3>
                 </div>
 
-                var upcomingSessions = pagedSessions.Where(s => s.Status == "Upcoming").ToList();
+                var upcomingSessions = viewModel.UpcomingAndCurrentSessions.Where(s => s.Status == "Upcoming").ToList();
 
                 if (!upcomingSessions.Any())
                 {
@@ -142,21 +134,21 @@
                         </div>
                     }
                 }
+            }
 
-                <!-- Pagination Controls -->
-                <div class="pagination-container d-flex justify-content-center mt-4">
-                    @Html.PagedListPager(Model, page => Url.Action("UpcomingClasses", new { page }),
-                    new PagedListRenderOptions
-                    {
-                        LiElementClasses = new string[] { "page-item" },
-                        PageClasses = new string[] { "page-link" },
-                        UlElementClasses = new string[] { "pagination pagination-sm" },
-                        LinkToNextPageFormat = "&raquo;",
-                        LinkToPreviousPageFormat = "&laquo;",
-                        MaximumPageNumbersToDisplay = 5
-                    })
+            <!-- Pagination Controls -->
+            <div class="pagination-container d-flex justify-content-center mt-4">
+                @Html.PagedListPager(Model, page => Url.Action("UpcomingClasses", new { page }),
+                new PagedListRenderOptions
+                {
+                    LiElementClasses = new string[] { "page-item" },
+                    PageClasses = new string[] { "page-link" },
+                    UlElementClasses = new string[] { "pagination pagination-sm" },
+                    LinkToNextPageFormat = "&raquo;",
+                    LinkToPreviousPageFormat = "&laquo;",
+                    MaximumPageNumbersToDisplay = 5
+                })
             </div>
-                        }
         </div>
     </div>
 </div>

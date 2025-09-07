@@ -1596,6 +1596,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using X.PagedList;
+using X.PagedList.Extensions;
 
 
 namespace Demo.Controllers;
@@ -1772,28 +1774,28 @@ public class AdminController : Controller
     }
 
 
-// GET: Admin/ManageUsers
-[Authorize(Roles = "Admin")]
-public IActionResult ManageUsers()
-{
-    // Get available terms and classrooms for filtering
-    ViewBag.Terms = db.Terms
-        .OrderByDescending(t => t.StartDate)
-        .ToList();
-    
-    ViewBag.Classrooms = db.Classrooms
-        .Where(c => c.Status == "Active")
-        .ToList();
-
-    var model = new UserManagementVM
+    // GET: Admin/ManageUsers
+    [Authorize(Roles = "Admin")]
+    public IActionResult ManageUsers()
     {
-        AdminCount = db.Admins.Count(),
-        TeacherCount = db.Teachers.Count(),
-        StudentCount = db.Students.Count()
-    };
+        // Get available terms and classrooms for filtering
+        ViewBag.Terms = db.Terms
+            .OrderByDescending(t => t.StartDate)
+            .ToList();
 
-    return View("~/Views/Admin/User/ManageUsers.cshtml", model);
-}
+        ViewBag.Classrooms = db.Classrooms
+            .Where(c => c.Status == "Active")
+            .ToList();
+
+        var model = new UserManagementVM
+        {
+            AdminCount = db.Admins.Count(),
+            TeacherCount = db.Teachers.Count(),
+            StudentCount = db.Students.Count()
+        };
+
+        return View("~/Views/Admin/User/ManageUsers.cshtml", model);
+    }
 
     // Enhanced GetUsersList method with filtering capabilities
     [HttpGet]
@@ -2128,9 +2130,9 @@ public IActionResult ManageUsers()
                         Age = student.Age,
                         Phone = student.Phone,
                         Gender = student.Gender,
-                        Grade = student.Grade ?? 7,
+                        Grade = student.Grade != 0 ? student.Grade : 7,
                         Stream = student.Stream ?? "A",
-                        EnrollmentDate = student.EnrollmentDate ?? DateOnly.FromDateTime(DateTime.Today),
+                        EnrollmentDate = student.EnrollmentDate != default ? student.EnrollmentDate : DateOnly.FromDateTime(DateTime.Today),
                         ParentPhone = student.ParentPhone ?? "",
                         ParentEmail = student.ParentEmail ?? ""
                     };
@@ -2577,33 +2579,33 @@ public IActionResult ManageUsers()
         return View("~/Views/Admin/Classes/ViewClasses.cshtml", classrooms);
     }
 
-    // POST: Admin/UpdateClassroom
-    [HttpPost]
-    public IActionResult UpdateClassroom(int classroomId, int academicYear, string status)
-    {
-        try
-        {
-            var classroom = db.Classrooms.Find(classroomId);
-            if (classroom == null)
-            {
-                return NotFound();
-            }
+    //// POST: Admin/UpdateClassroom
+    //[HttpPost]
+    //public IActionResult UpdateClassroom(int classroomId, int academicYear, string status)
+    //{
+    //    try
+    //    {
+    //        var classroom = db.Classrooms.Find(classroomId);
+    //        if (classroom == null)
+    //        {
+    //            return NotFound();
+    //        }
 
-            // Update properties
-            classroom.Year = new DateOnly(academicYear, 1, 1);
-            classroom.Status = status;
+    //        // Update properties
+    //        classroom.Year = new DateOnly(academicYear, 1, 1);
+    //        classroom.Status = status;
 
-            db.SaveChanges();
+    //        db.SaveChanges();
 
-            TempData["Success"] = "Classroom information updated successfully.";
-            return RedirectToAction("ClassroomDetails", new { id = classroomId });
-        }
-        catch (Exception ex)
-        {
-            TempData["Error"] = $"Error updating classroom: {ex.Message}";
-            return RedirectToAction("ClassroomDetails", new { id = classroomId });
-        }
-    }
+    //        TempData["Success"] = "Classroom information updated successfully.";
+    //        return RedirectToAction("ClassroomDetails", new { id = classroomId });
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        TempData["Error"] = $"Error updating classroom: {ex.Message}";
+    //        return RedirectToAction("ClassroomDetails", new { id = classroomId });
+    //    }
+    //}
 
     // GET: Admin/ClassroomDetails/5
     public IActionResult ClassroomDetails(int id)
@@ -3788,6 +3790,9 @@ public IActionResult ManageUsers()
             return RedirectToAction("ViewClasses");
         }
 
+        // Pass the term ID for use in navigation
+        ViewBag.TermId = session.ClassSchedule.TermId;
+
         var viewModel = new ManageSessionVM
         {
             SessionId = session.Id,
@@ -3875,21 +3880,179 @@ public IActionResult ManageUsers()
             session.IsCancelled = model.IsCancelled;
             session.CancellationReason = model.IsCancelled ? model.CancellationReason : null;
 
+            // Update time if provided (from the time edit section)
+            if (Request.Form.ContainsKey("StartTime") && Request.Form.ContainsKey("EndTime"))
+            {
+                if (TimeSpan.TryParse(Request.Form["StartTime"], out TimeSpan startTime) &&
+                    TimeSpan.TryParse(Request.Form["EndTime"], out TimeSpan endTime))
+                {
+                    // Validate times (ensure end time is after start time and both are within reasonable hours)
+                    if (endTime > startTime &&
+                        startTime >= TimeSpan.FromHours(7) &&
+                        endTime <= TimeSpan.FromHours(19))
+                    {
+                        // Only update the class schedule if this session uses a unique one
+                        // or if this is the only session using this schedule
+                        var sessionsWithSameSchedule = db.ClassSessions
+                            .Where(cs => cs.ClassScheduleId == session.ClassScheduleId)
+                            .Count();
+
+                        if (sessionsWithSameSchedule == 1)
+                        {
+                            // Update the existing schedule
+                            session.ClassSchedule.StartTime = startTime;
+                            session.ClassSchedule.EndTime = endTime;
+                        }
+                        else
+                        {
+                            // Create a new schedule just for this session
+                            var newSchedule = new ClassSchedule
+                            {
+                                TermId = session.ClassSchedule.TermId,
+                                ClassroomId = session.ClassroomId,
+                                SubjectId = model.SubjectId,
+                                TeacherId = model.TeacherId,
+                                DayOfWeek = session.SessionDate.DayOfWeek,
+                                StartTime = startTime,
+                                EndTime = endTime,
+                                Status = "Active"
+                            };
+
+                            db.ClassSchedules.Add(newSchedule);
+                            db.SaveChanges();
+
+                            // Update the session to use the new schedule
+                            session.ClassScheduleId = newSchedule.Id;
+                        }
+                    }
+                    else
+                    {
+                        TempData["Warning"] = "Invalid time range. Start time must be before end time, and both must be within school hours (7:00 - 19:00).";
+                    }
+                }
+            }
+
             db.SaveChanges();
 
             TempData["Success"] = "Class session updated successfully.";
 
-            // If the session belongs to a classroom, redirect to classroom details
-            if (session.ClassroomId > 0)
-            {
-                return RedirectToAction("ClassroomDetails", new { id = session.ClassroomId });
-            }
-            return RedirectToAction("ViewClasses");
+            // Redirect back to the classroom details page
+            return RedirectToAction("ViewSessions");
         }
         catch (Exception ex)
         {
             TempData["Error"] = $"Error updating class session: {ex.Message}";
             return View("~/Views/Admin/Session/ManageSession.cshtml", model);
+        }
+    }
+
+    // GET: Admin/ViewSessions
+    [HttpGet]
+    public IActionResult ViewSessions(DateTime? date = null, int? classroomId = null, int? subjectId = null, int? termId = null, bool showCancelled = false, int? page = null, string section = "upcoming")
+    {
+        try
+        {
+            // Default to page 1 if no page is specified
+            int pageNumber = page ?? 1;
+            int pageSize = 10; // Show 10 sessions per page
+
+            // Store section for pagination
+            ViewBag.Section = section;
+
+            // Get subjects and terms for dropdown lists
+            ViewBag.Subjects = db.Subjects.OrderBy(s => s.Name).ToList();
+            ViewBag.Terms = db.Terms.OrderByDescending(t => t.StartDate).ToList();
+            ViewBag.Classrooms = db.Classrooms.Where(c => c.Status == "Active").OrderBy(c => c.GradeCode).ToList();
+
+            // Start with empty query
+            var sessionsQuery = db.ClassSessions
+                .Include(cs => cs.ClassSchedule)
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Teacher)
+                .AsQueryable();
+
+            ViewBag.Date = date;
+            ViewBag.ClassroomId = classroomId;
+            ViewBag.SubjectId = subjectId;
+            ViewBag.TermId = termId;
+            ViewBag.ShowCancelled = showCancelled;
+
+            // Check if term filter is provided (required filter)
+            bool filtersApplied = termId.HasValue && termId.Value > 0;
+
+            if (filtersApplied)
+            {
+                // Apply term filter - we need to join with ClassSchedule to get TermId
+                sessionsQuery = sessionsQuery.Where(cs => cs.ClassSchedule.TermId == termId.Value);
+
+                // Apply classroom filter if provided (optional)
+                if (classroomId.HasValue && classroomId.Value > 0)
+                {
+                    sessionsQuery = sessionsQuery.Where(cs => cs.ClassroomId == classroomId.Value);
+                }
+
+                // Apply subject filter if provided (optional)
+                if (subjectId.HasValue && subjectId.Value > 0)
+                {
+                    sessionsQuery = sessionsQuery.Where(cs => cs.SubjectId == subjectId.Value);
+                }
+
+                // Apply date filter if provided (optional)
+                if (date.HasValue)
+                {
+                    var sessionDate = DateOnly.FromDateTime(date.Value);
+                    sessionsQuery = sessionsQuery.Where(cs => cs.SessionDate == sessionDate);
+                }
+
+                // Apply cancelled filter - only include cancelled sessions if checkbox is checked
+                if (!showCancelled)
+                {
+                    sessionsQuery = sessionsQuery.Where(cs => !cs.IsCancelled);
+                }
+                // Note: If showCancelled is true, we don't add any filter, so ALL sessions are included
+
+                var today = DateOnly.FromDateTime(DateTime.Today);
+
+                // Split the query based on section parameter
+                IPagedList<ClassSession> pagedSessions;
+
+                if (section == "past")
+                {
+                    // Get only past sessions
+                    var pastSessionsQuery = sessionsQuery
+                        .Where(cs => cs.SessionDate < today)
+                        .OrderByDescending(cs => cs.SessionDate) // Most recent past sessions first
+                        .ThenBy(cs => cs.ClassSchedule.StartTime);
+
+                    pagedSessions = pastSessionsQuery.ToPagedList(pageNumber, pageSize);
+                    ViewBag.SectionTitle = "Past Classes";
+                }
+                else // default to upcoming
+                {
+                    // Get only today's and upcoming sessions
+                    var upcomingSessionsQuery = sessionsQuery
+                        .Where(cs => cs.SessionDate >= today)
+                        .OrderBy(cs => cs.SessionDate)
+                        .ThenBy(cs => cs.ClassSchedule.StartTime);
+
+                    pagedSessions = upcomingSessionsQuery.ToPagedList(pageNumber, pageSize);
+                    ViewBag.SectionTitle = "Upcoming Classes";
+                }
+
+                return View("~/Views/Admin/Session/ViewSessions.cshtml", pagedSessions);
+            }
+            else
+            {
+                // If filters are not applied, return empty list
+                var emptySessions = new List<ClassSession>().ToPagedList(1, 1);
+                return View("~/Views/Admin/Session/ViewSessions.cshtml", emptySessions);
+            }
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error loading sessions: {ex.Message}";
+            return RedirectToAction("Index");
         }
     }
 }

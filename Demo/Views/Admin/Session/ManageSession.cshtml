@@ -7,9 +7,6 @@
     <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Admin/ManageSessionStyle.css" asp-append-version="true">
 
-    <style>
-        
-    </style>
 }
 
 <div class="admin-header d-flex justify-content-between align-items-center">
@@ -18,55 +15,83 @@
         <p class="text-muted mb-0">Update session details, cancel sessions, or reassign teachers</p>
     </div>
     <div class="admin-actions">
-        <a href="@Url.Action("ClassroomDetails", new { id = Model.ClassroomId })" class="btn btn-outline-secondary">
-            <i class="fas fa-arrow-left me-2"></i> Back to Classroom
+        <a href="@Url.Action("ViewSessions", "Admin", new { 
+            classroomId = Model.ClassroomId, 
+            subjectId = Model.SubjectId,
+            termId = ViewBag.TermId
+        })" class="btn btn-outline-primary ms-2">
+            Back
         </a>
     </div>
 </div>
 
 <div class="card">
+
     <div class="card-header bg-light">
         <div class="d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">
+            <h3 class="mb-0">
                 <i class="fas fa-calendar-alt me-2"></i>
                 Session Details: @Model.ClassroomName
-            </h5>
+            </h3>
             <span class="status-badge @(Model.IsCancelled ? "status-cancelled" : "status-active")">
                 @(Model.IsCancelled ? "Cancelled" : "Active")
             </span>
         </div>
+        <br>
     </div>
+
     <div class="card-body">
         <form asp-action="ManageSession" method="post">
             <input type="hidden" asp-for="SessionId" />
             <input type="hidden" asp-for="ClassroomId" />
             <input type="hidden" asp-for="ClassroomName" />
             
-            <div class="row mb-4">
-                <div class="col-md-12">
-                    <div class="session-header">
-                        <h5>Session Information</h5>
-                        <div class="session-info">
-                            <div class="session-info-item">
-                                <span class="session-info-label">Class:</span>
-                                <span>@Model.ClassroomName</span>
-                            </div>
-                            <div class="session-info-item">
-                                <span class="session-info-label">Original Subject:</span>
-                                <span>@Model.SubjectName</span>
-                            </div>
-                            <div class="session-info-item">
-                                <span class="session-info-label">Original Teacher:</span>
-                                <span>@Model.TeacherName</span>
-                            </div>
-                            <div class="session-info-item">
-                                <span class="session-info-label">Time:</span>
-                                <span>@Model.StartTime.ToString(@"hh\:mm") - @Model.EndTime.ToString(@"hh\:mm")</span>
+<div class="row mb-4">
+    <div class="col-md-12">
+        <div class="session-header">
+            <h5>Session Information</h5>
+            <div class="session-info-vertical">
+                <div class="session-info-row">
+                    <div class="session-info-label">Class:</div>
+                    <div class="session-info-value">@Model.ClassroomName</div>
+                </div>
+                <div class="session-info-row">
+                    <div class="session-info-label">Original Subject:</div>
+                    <div class="session-info-value">@Model.SubjectName</div>
+                </div>
+                <div class="session-info-row">
+                    <div class="session-info-label">Original Teacher:</div>
+                    <div class="session-info-value">@Model.TeacherName</div>
+                </div>
+                <div class="session-info-row">
+                    <div class="session-info-label">Time:</div>
+                    <div class="session-info-value">
+                        <div class="time-display">
+                            <span>@Model.StartTime.ToString(@"hh\:mm") - @Model.EndTime.ToString(@"hh\:mm")</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary ms-2 edit-time-btn">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                        </div>
+                        <div class="time-edit" style="display: none;">
+                            <div class="d-flex align-items-center">
+                                <div class="me-2">
+                                    <input type="time" name="StartTime" class="form-control form-control-sm" 
+                                           value="@Model.StartTime.ToString(@"hh\:mm")" />
+                                </div>
+                                <span class="mx-2">-</span>
+                                <div class="me-2">
+                                    <input type="time" name="EndTime" class="form-control form-control-sm" 
+                                           value="@Model.EndTime.ToString(@"hh\:mm")" />
+                                </div>
+                                <button type="button" class="btn btn-sm btn-link text-danger cancel-time-edit">Cancel</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+</div>
             
             <div class="row mb-4">
                 <div class="col-md-6">
@@ -121,7 +146,7 @@
             </div>
             
             <div class="form-group mt-4 text-end">
-                <a href="@Url.Action("ClassroomDetails", new { id = Model.ClassroomId })" class="btn btn-secondary me-2">Cancel</a>
+                <a href="@Url.Action("ViewSessions")" class="btn btn-secondary me-2">Cancel</a>
                 <button type="submit" class="btn btn-admin-primary">
                     <i class="fas fa-save me-2"></i> Save Changes
                 </button>

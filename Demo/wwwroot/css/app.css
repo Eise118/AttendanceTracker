@@ -376,9 +376,8 @@ textarea {
 .mb-3 {
     display: flex;
     flex-direction: column;
-    margin-bottom: 1rem;
     margin-top: 3px;
-    gap: 7px;
+    gap: 15px;
 }
 /* Responsive adjustments ----------------------------------------------------- */
 @media (max-width: 768px) {

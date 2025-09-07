@@ -1,0 +1,304 @@
+@using X.PagedList
+@using X.PagedList.Mvc.Core
+@model IPagedList<ClassSession>
+@{
+    ViewBag.Title = "Manage Class Sessions";
+    var today = DateOnly.FromDateTime(DateTime.Today);
+    var filtersApplied = (ViewBag.TermId != null && ViewBag.TermId.ToString() != "");
+    var sectionTab = ViewBag.Section as string ?? "upcoming";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/ViewSessionStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/PagedList.css" asp-append-version="true">
+}
+
+<div class="admin-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="admin-title">Class Sessions</h1>
+    </div>
+</div>
+
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+        </div>
+    }
+
+<!-- Filter section with improved layout -->
+<div class="card mb-4 filter-section">
+    <div class="card-header bg-light">
+        <h5 class="mb-0">Filter Sessions</h5>
+    </div>
+    <div class="card-body">
+        <form method="get" asp-action="ViewSessions" class="row g-3" id="filterForm">
+            <div class="filter-row">
+                <div class="row mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label">Date</label>
+                        <input type="date" class="form-control" name="date" value="@(ViewBag.Date?.ToString("yyyy-MM-dd"))" />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Classroom</label>
+                        <select name="classroomId" class="form-select">
+                            <option value="">Select Classroom</option>
+                            @foreach (var classroom in ViewBag.Classrooms)
+                            {
+                                <option value="@classroom.Id" selected="@(ViewBag.ClassroomId?.ToString() == classroom.Id.ToString() ? "selected" : "")">
+                                    @classroom.GradeCode
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Subject</label>
+                        <select name="subjectId" class="form-select">
+                            <option value="">Select Subject</option>
+                            @foreach (var subject in ViewBag.Subjects)
+                            {
+                                <option value="@subject.SubjectId" selected="@(ViewBag.SubjectId?.ToString() == subject.SubjectId.ToString() ? "selected" : "")">
+                                    @subject.Name
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Term <span class="required-field">*</span></label>
+                        <select name="termId" class="form-select" required>
+                            <option value="">Select Term</option>
+                            @foreach (var term in ViewBag.Terms)
+                            {
+                                <option value="@term.Id" selected="@(ViewBag.TermId?.ToString() == term.Id.ToString() ? "selected" : "")">
+                                    @term.Name
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check form-switch cancelled-switch">
+                            <input class="form-check-input" type="checkbox" id="showCancelled" name="showCancelled" value="true" @(ViewBag.ShowCancelled ? "checked" : "")>
+                            <label class="form-check-label" for="showCancelled">Include Cancelled Sessions</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="filter-row">
+                <div class="row">
+                    <div class="col-md-9 text-end filter-controls">
+                        <button type="submit" class="btn btn-admin-primary me-2">
+                            <i class="fas fa-filter me-2"></i>Apply Filters
+                        </button>
+                        <a href="@Url.Action("ViewSessions")" class="btn btn-outline-secondary clear-filters-btn">
+                            <i class="fas fa-eraser me-2"></i>Clear
+                        </a>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Hidden section parameter -->
+            <input type="hidden" name="section" value="@sectionTab" />
+        </form>
+    </div>
+</div>
+
+<!-- Current Filters Display -->
+@if (filtersApplied)
+{
+    <div class="card mb-4 filters-summary-card">
+        <div class="card-header">
+            <h5 class="mb-0">Active Filters</h5>
+        </div>
+        <div class="card-body py-3">
+            <div class="active-filters">
+                @{
+                    var classroom = (ViewBag.Classrooms as IEnumerable<dynamic>)?.FirstOrDefault(c => c.Id.ToString() == ViewBag.ClassroomId?.ToString());
+                    var subject = (ViewBag.Subjects as IEnumerable<dynamic>)?.FirstOrDefault(s => s.SubjectId.ToString() == ViewBag.SubjectId?.ToString());
+                    var term = (ViewBag.Terms as IEnumerable<dynamic>)?.FirstOrDefault(t => t.Id.ToString() == ViewBag.TermId?.ToString());
+                }
+                
+                <div class="filter-chip">
+                    <span class="filter-label">Term:</span>
+                    <span class="filter-value">@(term?.Name ?? "Not Selected")</span>
+                </div>
+                
+                <div class="filter-chip">
+                    <span class="filter-label">Classroom:</span>
+                    <span class="filter-value">@(ViewBag.ClassroomId?.ToString() == "0" ? "All Classrooms" : classroom?.GradeCode ?? "Not Selected")</span>
+                </div>
+                
+                <div class="filter-chip">
+                    <span class="filter-label">Subject:</span>
+                    <span class="filter-value">@(ViewBag.SubjectId?.ToString() == "0" ? "All Subjects" : subject?.Name ?? "Not Selected")</span>
+                </div>
+                
+                @if (ViewBag.Date != null)
+                {
+                    <div class="filter-chip">
+                        <span class="filter-label">Date:</span>
+                        <span class="filter-value">@(((DateTime)ViewBag.Date).ToString("dd/MM/yyyy"))</span>
+                    </div>
+                }
+                
+                <div class="filter-chip @(ViewBag.ShowCancelled ? "chip-active" : "chip-inactive")">
+                    <span class="filter-label">Show Cancelled:</span>
+                    <span class="filter-value">@(ViewBag.ShowCancelled ? "Yes" : "No")</span>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Section tabs for Upcoming/Past -->
+@if (filtersApplied)
+{
+    <div class="session-view-tabs">
+        <div class="tab-container">
+            <a class="tab-item @(sectionTab == "upcoming" ? "active" : "")" 
+                href="@Url.Action("ViewSessions", new { 
+                    date = ViewBag.Date,
+                    classroomId = ViewBag.ClassroomId,
+                    subjectId = ViewBag.SubjectId,
+                    termId = ViewBag.TermId,
+                    showCancelled = ViewBag.ShowCancelled,
+                    section = "upcoming"
+                })">
+                <i class="fas fa-calendar-day"></i>
+                <span>Upcoming & Today's Classes</span>
+            </a>
+            <a class="tab-item @(sectionTab == "past" ? "active" : "")" 
+                href="@Url.Action("ViewSessions", new { 
+                    date = ViewBag.Date,
+                    classroomId = ViewBag.ClassroomId,
+                    subjectId = ViewBag.SubjectId,
+                    termId = ViewBag.TermId,
+                    showCancelled = ViewBag.ShowCancelled,
+                    section = "past"
+                })">
+                <i class="fas fa-calendar-check"></i>
+                <span>Past Classes</span>
+            </a>
+        </div>
+    </div>
+}
+
+<!-- Show message if required filters are not applied -->
+@if (!filtersApplied)
+{
+    <div class="alert alert-info text-center py-5 my-4 empty-state">
+        <i class="fas fa-filter mb-3"></i>
+        <h4>Please Select Required Filters</h4>
+        <p>Select at least a term to view sessions.</p>
+    </div>
+}
+else if (!Model.Any())
+{
+    <div class="alert alert-light text-center py-5 my-4 empty-state">
+        <i class="fas fa-calendar-times mb-3"></i>
+        <p class="mb-3">No sessions found matching your criteria.</p>
+    </div>
+}
+else
+{
+    <!-- Session section -->
+    <div class="row">
+        <div class="col-12">
+            <div class="section-title mb-3">
+                <h3>@ViewBag.SectionTitle</h3>
+            </div>
+
+            <div class="card session-card">
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover session-table m-0">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th>Classroom</th>
+                                    <th>Subject</th>
+                                    <th>Teacher</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var session in Model)
+                                {
+                                    <tr>
+                                        <td>@session.SessionDate.ToString("dd/MM/yyyy")</td>
+                                        <td>@session.ClassSchedule.StartTime.ToString("hh\\:mm") - @session.ClassSchedule.EndTime.ToString("hh\\:mm")</td>
+                                        <td>@session.Classroom.GradeCode</td>
+                                        <td>@session.Subject.Name</td>
+                                        <td>@session.Teacher.Name</td>
+                                        <td>
+                                            @if (session.IsCancelled)
+                                            {
+                                                <span class="badge status-badge status-cancelled">Cancelled</span>
+                                            }
+                                            else if (session.SessionDate == today && 
+                                                    DateTime.Now.TimeOfDay >= session.ClassSchedule.StartTime &&
+                                                    DateTime.Now.TimeOfDay <= session.ClassSchedule.EndTime)
+                                            {
+                                                <span class="badge status-badge status-progress">In Progress</span>
+                                            }
+                                            else if (session.SessionDate < today)
+                                            {
+                                                <span class="badge status-badge status-past">Completed</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge status-badge status-active">Active</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <a href="@Url.Action("ManageSession", new { id = session.Id })" class="btn btn-sm btn-admin-primary btn-session-action">
+                                                <i class="fas fa-edit"></i> Edit
+                                            </a>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pagination Controls -->
+    <div class="pagination-container d-flex justify-content-center mt-4">
+@Html.PagedListPager(Model, page => Url.Action("ViewSessions", new {
+    date = ViewBag.Date,
+    classroomId = ViewBag.ClassroomId,
+    subjectId = ViewBag.SubjectId,
+    termId = ViewBag.TermId,
+    showCancelled = ViewBag.ShowCancelled,
+    section = sectionTab,
+    page = page
+}),
+        new PagedListRenderOptions
+        {
+            LiElementClasses = new string[] { "page-item" },
+            PageClasses = new string[] { "page-link" },
+            UlElementClasses = new string[] { "pagination pagination-sm" },
+            LinkToNextPageFormat = "&raquo;",
+            LinkToPreviousPageFormat = "&laquo;",
+            MaximumPageNumbersToDisplay = 5
+        })
+    </div>
+}
+
+@section Scripts {
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+}

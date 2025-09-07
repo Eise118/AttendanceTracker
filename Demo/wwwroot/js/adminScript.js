@@ -819,15 +819,35 @@ const userListModule = {
     }
 };
 
-// Function to initialize the session management page
-function initSessionManagePage() {
-    console.log('Initializing session management page');
+// Session management
+function initSessionManagement() {
     
-    // Handle cancellation toggle
+    // Clear saved filters when "Clear" button is clicked
+    $('.clear-filters-btn').on('click', function() {
+        localStorage.removeItem('sessionFilters');
+    });
+    
+}
+
+// Session management page initialization
+function initSessionManagePage() {
+    console.log("Initializing session management page...");
+    
+    // Time editing functionality
+    $('.edit-time-btn').on('click', function() {
+        $('.time-display').hide();
+        $('.time-edit').show();
+    });
+    
+    $('.cancel-time-edit').on('click', function(e) {
+        e.preventDefault();
+        $('.time-edit').hide();
+        $('.time-display').show();
+    });
+    
+    // Toggle cancellation section
     $('#cancelSessionToggle').on('change', function() {
-        const isCancelled = $(this).prop('checked');
-        
-        if (isCancelled) {
+        if ($(this).is(':checked')) {
             $('#cancellationSection').removeClass('d-none');
         } else {
             $('#cancellationSection').addClass('d-none');
@@ -835,8 +855,8 @@ function initSessionManagePage() {
     });
 }
 
-// ==================== Main Document Ready ====================
-$(function () {
+// Execute when document is ready
+$(function() {
     console.log("Admin features initialising...");
 
     // Shared bindings
@@ -868,9 +888,12 @@ $(function () {
     if ($('#cancelSessionToggle').length) {
         initSessionManagePage();
     }
-});
 
-//console.log('adminScript.js fully loaded');
+    // Initialize session management if we're on the sessions page
+    if ($('#filterForm').length) {
+        initSessionManagement();
+    }
+});
 
 function validateClassTimes() {
     const startTimeInput = document.querySelector('input[type="time"][name="StartTime"]');
@@ -933,3 +956,28 @@ function validateClassTimes() {
         });
     }
 }
+
+// Initialize time editing for session management
+function initSessionEdit() {
+    // Time editing functionality for session management
+    $('.edit-time-btn').on('click', function() {
+        $('.time-display').hide();
+        $('.time-edit').show();
+    });
+    
+    $('.cancel-time-edit').on('click', function(e) {
+        e.preventDefault();
+        $('.time-edit').hide();
+        $('.time-display').show();
+    });
+    
+    // Toggle cancellation section
+    $('#cancelSessionToggle').on('change', function() {
+        if ($(this).is(':checked')) {
+            $('#cancellationSection').removeClass('d-none');
+        } else {
+            $('#cancellationSection').addClass('d-none');
+        }
+    });
+}
+

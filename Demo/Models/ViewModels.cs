@@ -625,6 +625,16 @@ public class ViewSessionsVM
     public List<Classroom> Classrooms { get; set; } = [];
     public DateTime? SelectedDate { get; set; }
     public int? SelectedClassroomId { get; set; }
+    public bool ShowCancelled { get; set; } = false;
+
+    // Pagination properties
+    public int PageNumber { get; set; } = 1;
+    public int PageSize { get; set; } = 10;
+    public int TotalItems { get; set; }
+    public int TotalPages { get; set; }
+
+    public bool HasPreviousPage => PageNumber > 1;
+    public bool HasNextPage => PageNumber < TotalPages;
 }
 
 

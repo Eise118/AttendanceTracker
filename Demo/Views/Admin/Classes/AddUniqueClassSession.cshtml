@@ -4,69 +4,102 @@
     ViewData["Title"] = "Add Special Class Session";
 }
 
-<div class="container">
-    
-    <div class="alert alert-info">
-        <i class="fa fa-info-circle"></i>This form is to create a one-time special class session
-    </div><br>
-    
-    <form asp-action="AddUniqueClassSession" method="post">
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
+}
+
+<div class="container mt-4">
+    <div class="mb-4">
+        <a asp-action="ViewClasses" class="btn btn-outline-secondary">Back to Class Management</a>
+    </div>
+
+    <br>
+    <div class="info-alert">
+        <i class="fas fa-info-circle"></i> This form is to create a one-time special class session
+    </div>
+
+    <form asp-action="AddUniqueClassSession" method="post" class="schedule-form">
         <div class="row">
             <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label asp-for="ClassroomId">Classroom</label>
-                    <select asp-for="ClassroomId" class="form-control" asp-items="Model.AvailableClassrooms">
-                        <option value="">-- Select Classroom --</option>
-                    </select>
-                    <span asp-validation-for="ClassroomId" class="text-danger"></span>
-                </div>
-                
-                <div class="form-group mb-3">
-                    <label asp-for="SubjectId">Subject</label>
-                    <select asp-for="SubjectId" class="form-control" asp-items="Model.AvailableSubjects">
-                        <option value="">-- Select Subject --</option>
-                    </select>
-                    <span asp-validation-for="SubjectId" class="text-danger"></span>
-                </div>
-                
-                <div class="form-group mb-3">
-                    <label asp-for="TeacherId">Teacher</label>
-                    <select asp-for="TeacherId" class="form-control" asp-items="Model.AvailableTeachers">
-                        <option value="">-- Select Teacher --</option>
-                    </select>
-                    <span asp-validation-for="TeacherId" class="text-danger"></span>
-                </div>
-            </div>
-            
-            <div class="col-md-6">
-                <div class="form-group mb-3">
-                    <label asp-for="SessionDate">Date</label>
-                    <input asp-for="SessionDate" type="date" class="form-control" />
-                    <span asp-validation-for="SessionDate" class="text-danger"></span>
-                </div>
-                
-                <div class="row">
-                    <div class="col-md-6">
-                        <div class="form-group mb-3">
-                            <label asp-for="StartTime">Start Time</label>
-                            <input asp-for="StartTime" type="time" class="form-control" style="width: fit-content"/>
-                            <span asp-validation-for="StartTime" class="text-danger"></span>
+                <div class="card schedule-card">
+                    <div class="card-header">
+                        <h3>Session Details</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label asp-for="ClassroomId" class="form-label">Classroom</label>
+                            <select asp-for="ClassroomId" class="form-select" asp-items="Model.AvailableClassrooms">
+                                <option value="">-- Select Classroom --</option>
+                            </select>
+                            <span asp-validation-for="ClassroomId" class="text-danger validation-error"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="SubjectId" class="form-label">Subject</label>
+                            <select asp-for="SubjectId" class="form-select" asp-items="Model.AvailableSubjects">
+                                <option value="">-- Select Subject --</option>
+                            </select>
+                            <span asp-validation-for="SubjectId" class="text-danger validation-error"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="teacherSearch" class="form-label">Search Teacher</label>
+                            <div class="input-group">
+                                <input type="text" id="teacherSearch" class="form-control" placeholder="Search by name or ID">
+                                <button type="button" id="searchTeacherBtn" class="btn btn-outline-secondary">Search</button>
+                            </div>
+                            <div id="teacherSearchResults" class="mt-2"></div>
+
+                            <div id="selectedTeacherInfo" style="display: none;" class="alert alert-info mt-2">
+                                Selected Teacher: <span id="selectedTeacherName"></span><span id="selectedTeacherId_display"></span>
+                            </div>
+
+                            <input type="hidden" asp-for="TeacherId" id="selectedTeacherId" />
+                            <span asp-validation-for="TeacherId" class="text-danger validation-error"></span>
                         </div>
                     </div>
-                    <div class="col-md-6">
-                        <div class="form-group mb-3">
-                            <label asp-for="EndTime">End Time</label>
-                            <input asp-for="EndTime" type="time" class="form-control" style="width: fit-content" />
-                            <span asp-validation-for="EndTime" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card schedule-card">
+                    <div class="card-header">
+                        <h3>Session Schedule</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label asp-for="SessionDate" class="form-label">Date</label>
+                            <input asp-for="SessionDate" type="date" class="form-control" />
+                            <span asp-validation-for="SessionDate" class="text-danger validation-error"></span>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label asp-for="StartTime" class="form-label">Start Time</label>
+                                    <input asp-for="StartTime" type="time" class="form-control time-input" min="08:00" max="17:30" />
+                                    <small class="form-text">Must be between 8:00 AM and 5:30 PM</small>
+                                    <span asp-validation-for="StartTime" class="text-danger validation-error"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label asp-for="EndTime" class="form-label">End Time</label>
+                                    <input asp-for="EndTime" type="time" class="form-control time-input" min="08:30" max="18:00" />
+                                    <small class="form-text">Must be between 8:30 AM and 6:00 PM</small>
+                                    <span asp-validation-for="EndTime" class="text-danger validation-error"></span>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        
-        <div class="form-group mt-3">
-            <button type="submit" class="btn btn-primary">Create Special Class Session</button>
-            <a asp-action="ViewClasses" class="btn btn-secondary">Cancel</a>
+
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-schedule-primary">Create Special Class Session</button>
+            <a asp-action="ViewClasses" class="btn btn-schedule-secondary ms-2">Cancel</a>
         </div>
     </form>
 </div>
