@@ -2,7 +2,7 @@
 
 @{
     ViewData["Title"] = $"Classroom {Model.GradeCode} Details";
-    
+
     var daysOfWeek = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 }
 
@@ -10,7 +10,7 @@
 @section head {
     <link rel="stylesheet" href="~/css/TimeTableStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
-
+    <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
 }
 
 <div class="container mt-4">
@@ -30,36 +30,34 @@
 
     @if (TempData["Success"] != null)
     {
-        <br>
-        <div class="alert alert-success alert-dismissible fade show">
-            @TempData["Success"]
+        <div class="info-alert">
+            <i class="fa fa-check-circle"></i> @TempData["Success"]
             <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
         </div>
     }
 
     @if (TempData["Error"] != null)
     {
-        <br>
         <div class="alert alert-danger alert-dismissible fade show">
-            @TempData["Error"]
+            <i class="fa fa-exclamation-circle"></i> @TempData["Error"]
             <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
         </div>
     }
-    
+
     <div class="row">
         <div class="col-md-4">
-
-            <div class="card mb-4">
+            <div class="card schedule-card">
+                <br>
+                <div class="card-header">
+                    <h3>Classroom Information</h3>
+                </div>
 
                 <div class="card-body">
-
-                    <h3 class="mb-0">Classroom Information</h3>
-
                     <div id="classroomViewMode">
                         <dl class="classroom-info-list">
                             <div class="info-item">
                                 <dt>Grade Code:</dt>
-                                <dd>@Model.GradeCode</dd>
+                                <dd id="displayGradeCode">@Model.GradeCode</dd>
                             </div>
 
                             <div class="info-item">
@@ -81,28 +79,28 @@
                                 </dd>
                             </div>
                         </dl>
-                    </div><br><br>
+                    </div>
 
-                    <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="mt-3">
                         <button type="button" class="btn btn-sm btn-outline-primary" id="toggleEditClassroom">
                             <i class="fa fa-edit me-2"></i> Edit Classroom
                         </button>
                         <a asp-controller="Admin" asp-action="AddStudentsToClass" asp-route-id="@Model.ClassroomId"
                            class="btn btn-sm btn-outline-success">
-                            <i class="fa fa-user-plus me-4"></i> Add Students
+                            <i class="fa fa-user-plus me-2"></i> Add Students
                         </a>
                     </div>
 
                     <!-- Edit Mode - Initially hidden -->
-                    <div id="classroomEditMode" style="display:none;">
-                        <form id="editClassroomForm" asp-controller="Admin" asp-action="UpdateClassroom" method="post">
+                    <div id="classroomEditMode" style="display:none;" class="mt-3">
+                        <form id="editClassroomForm" asp-controller="Admin" asp-action="UpdateClassroom" method="post" class="schedule-form">
                             <input type="hidden" name="ClassroomId" value="@Model.ClassroomId" />
-                            <input type="hidden" name="GradeCode" value="@Model.GradeCode" />
 
                             <div class="mb-3">
-                                <label class="form-label">Grade Code:</label>
-                                <input type="text" class="form-control" value="@Model.GradeCode" readonly />
-                                <small class="form-text text-muted">Grade code cannot be changed</small>
+                                <label for="gradeCode" class="form-label">Grade Code:</label>
+                                <input type="text" id="gradeCode" name="GradeCode" class="form-control" value="@Model.GradeCode"
+                                       pattern="\d{1,2}[A-G]" title="Format: Number followed by letter (A-G), e.g. 7A" />
+                                <small class="form-text">Format: Number followed by letter (A-G), e.g. 7A</small>
                             </div>
 
                             <div class="mb-3">
@@ -126,60 +124,74 @@
                                 </select>
                             </div>
 
-                            <div class="d-flex justify-content-end">
-                                <button type="button" class="btn btn-secondary me-2" id="cancelEditClassroom">Cancel</button>
-                                <button type="submit" class="btn btn-primary" id="saveClassroomBtn">Save Changes</button>
+                            <div class="form-buttons">
+                                <button type="button" class="btn btn-schedule-secondary me-2" id="cancelEditClassroom">Cancel</button>
+                                <button type="submit" class="btn btn-schedule-primary" id="saveClassroomBtn">Save Changes</button>
                             </div>
                         </form>
                     </div>
                 </div>
             </div>
-            
+
             <!-- Students Card -->
-            <div class="card mb-4">
+            <div class="card schedule-card">
                 <div class="card-header d-flex justify-content-between align-items-center">
                     <h3 class="mb-0">Students List</h3>
-                    <div class="d-flex">
-                        <br>
-                        <button type="button" class="btn btn-sm btn-outline-primary" id="toggleStudentsList">
-                            <i class="fa fa-chevron-down me-1"></i> Students (@Model.EnrolledStudents.Count)
-                        </button>
-                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="toggleStudentsList">
+                        <i class="fa fa-chevron-down me-1 toggle-icon"></i> Students (@Model.EnrolledStudents.Count)
+                    </button>
                 </div>
                 <div id="studentsList" style="display: none;">
                     <div class="card-body p-0">
                         <partial name="_StudentListReadOnly" model="@Model.EnrolledStudents.Select(s => new StudentSelectVM
-                        {
-                            Id = s.Id,
-                            Name = s.Name,
-                            Email = s.Email,
-                            Grade = s.Grade,
-                            Stream = s.Stream,
-                            EnrollmentDate = s.EnrollmentDate
-                        }).ToList()" />
+                                                             {
+                                                                 Id = s.Id,
+                                                                 Name = s.Name,
+                                                                 Email = s.Email,
+                                                                 Grade = s.Grade,
+                                                                 EnrollmentDate = s.EnrollmentDate
+                                                             }).ToList()" />
                     </div>
                 </div>
             </div>
         </div>
-        
+
         <!-- Class Timetable Column -->
         <div class="col-md-8">
-            <div class="card">
+            <div class="card schedule-card">
                 <div class="card-header">
-                    <h3>Class Timetable</h3><br>
+                    <h3>Class Timetable</h3>                           
+                    <span id="currentWeekDisplay" class="mx-2">Current Week</span>
+                    <div class="mt-2 d-flex justify-content-between align-items-center">
+                        <div class="week-navigation">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-2" id="prevWeekBtn">
+                                <i class="fa fa-chevron-left"></i> Previous Week
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary ms-2" id="nextWeekBtn">
+                                Next Week <i class="fa fa-chevron-right"></i>
+                            </button>
+
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="resetWeekBtn">
+                                Reset to Current Week
+                            </button>
+                        </div>
+
+                    </div>
                 </div>
                 <div class="card-body">
                     @if (!Model.Schedules.Any())
                     {
-                        <div class="alert alert-info">
+                        <div class="info-alert">
                             <i class="fa fa-info-circle"></i> No schedules have been assigned to this classroom yet.
                         </div>
                     }
                     else
                     {
                         <!-- Use the partial view for timetable -->
-                        <partial name="_TimeTablePartial" model="Model.Schedules" />
-                        
+                        <div id="timetableContainer" data-classroom-id="@Model.ClassroomId">
+                            <partial name="_TimeTablePartial" model="Model.Schedules" />
+                        </div>
+
                         <div class="schedule-list mt-4">
                             <h3>Schedule Details</h3>
                             <div class="table-responsive">
@@ -208,10 +220,10 @@
                                                         <a asp-controller="Admin" asp-action="EditClassSchedule" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-primary">
                                                             <i class="fa fa-edit"></i> Edit
                                                         </a>
-                                                        <button type="button" class="btn btn-sm btn-outline-danger delete-schedule" 
-                                                                data-id="@schedule.Id" 
+                                                        <button type="button" class="btn btn-sm btn-outline-danger delete-schedule"
+                                                                data-id="@schedule.Id"
                                                                 data-classroom-id="@Model.ClassroomId"
-                                                                data-bs-toggle="modal" 
+                                                                data-bs-toggle="modal"
                                                                 data-bs-target="#deleteScheduleModal">
                                                             <i class="fa fa-trash"></i>
                                                         </button>
@@ -249,14 +261,13 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-schedule-secondary" data-bs-dismiss="modal">Cancel</button>
                 <button type="button" class="btn btn-danger" id="confirmDeleteScheduleBtn">Delete</button>
             </div>
         </div>
     </div>
 </div>
 
-
 @section Scripts {
-    <script src="~/js/adminScript.js"></script>
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
 }

@@ -110,7 +110,6 @@ public class User
 public class Student : User
 {
     public int Grade { get; set; }
-    public string Stream { get; set; }
     public string ParentPhone { get; set; }
     public string ParentEmail { get; set; }
     public DateOnly EnrollmentDate { get; set; }

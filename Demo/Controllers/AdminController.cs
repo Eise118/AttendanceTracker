@@ -1,1597 +1,4 @@
-﻿//using Demo.Models;
-//using Microsoft.AspNetCore.Authorization;
-//using Microsoft.AspNetCore.Mvc;
-//using Microsoft.AspNetCore.Mvc.Rendering;
-//using Microsoft.EntityFrameworkCore;
-
-
-//namespace Demo.Controllers;
-
-//[Authorize(Roles = "Admin")]
-//public class AdminController : Controller
-//{
-//    private readonly DB db;
-//    private readonly Helper hp;
-//    private readonly IWebHostEnvironment env;
-
-//    public AdminController(DB db, Helper hp, IWebHostEnvironment env)
-//    {
-//        this.db = db;
-//        this.hp = hp;
-//        this.env = env;
-//    }
-
-//    public IActionResult Index()
-//    {
-//        // Dashboard stats
-//        ViewBag.StudentCount = db.Students.Count();
-//        ViewBag.TeacherCount = db.Teachers.Count();
-//        ViewBag.ClassroomCount = db.Classrooms.Count();
-//        ViewBag.SubjectCount = db.Subjects.Count();
-
-//        return View();
-//    }
-//    // Add these methods for remote validation
-//    public IActionResult CheckUserId(string id)
-//    {
-//        bool available = !db.Users.Any(u => u.Id == id);
-//        return Json(available);
-//    }
-
-//    public IActionResult CheckUserEmail(string email) 
-//    { 
-//        // Only check for duplicate emails in Teachers and Admins, not Students
-//        bool available = !db.Users.Any(u => u.Email == email && (u.Role == "Teacher" || u.Role == "Admin")); 
-//        return Json(available); 
-//    }
-
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpMenu()
-//    {
-//        return View();
-//    }
-
-//    public string GenerateUserId(string role)
-//    {
-//        // Get current year last two digits
-//        string yearPrefix = DateTime.Now.Year.ToString().Substring(2);
-
-//        // Define role prefix
-//        string rolePrefix;
-//        switch (role.ToLower())
-//        {
-//            case "student":
-//                rolePrefix = "STU";
-//                break;
-//            case "teacher":
-//                rolePrefix = "TCH";
-//                break;
-//            case "admin":
-//                rolePrefix = "ADM";
-//                break;
-//            default:
-//                throw new ArgumentException("Invalid role. Must be Student, Teacher, or Admin", nameof(role));
-//        }
-
-//        // Get the highest existing sequence number for this year and role
-//        string pattern = $"{yearPrefix}{rolePrefix}";
-//        int lastSequenceNumber = 0;
-
-//        // Find the last sequence number based on role
-//        if (role.ToLower() == "student")
-//        {
-//            var lastStudent = db.Students
-//                .Where(u => u.Id.StartsWith(pattern))
-//                .OrderByDescending(u => u.Id)
-//                .FirstOrDefault();
-
-//            if (lastStudent != null)
-//            {
-//                // Extract the sequence number (last 5 characters)
-//                string sequencePart = lastStudent.Id.Substring(pattern.Length);
-//                int.TryParse(sequencePart, out lastSequenceNumber);
-//            }
-//        }
-//        else if (role.ToLower() == "teacher")
-//        {
-//            var lastTeacher = db.Teachers
-//                .Where(u => u.Id.StartsWith(pattern))
-//                .OrderByDescending(u => u.Id)
-//                .FirstOrDefault();
-
-//            if (lastTeacher != null)
-//            {
-//                string sequencePart = lastTeacher.Id.Substring(pattern.Length);
-//                int.TryParse(sequencePart, out lastSequenceNumber);
-//            }
-//        }
-//        else if (role.ToLower() == "admin")
-//        {
-//            var lastAdmin = db.Admins
-//                .Where(u => u.Id.StartsWith(pattern))
-//                .OrderByDescending(u => u.Id)
-//                .FirstOrDefault();
-
-//            if (lastAdmin != null)
-//            {
-//                string sequencePart = lastAdmin.Id.Substring(pattern.Length);
-//                int.TryParse(sequencePart, out lastSequenceNumber);
-//            }
-//        }
-
-//        int newSequenceNumber = lastSequenceNumber + 1;
-
-//        // Format the sequence number with leading zeros (5 digits)
-//        string sequenceNumberFormatted = newSequenceNumber.ToString("D5");
-
-//        // Combine all parts to create the ID
-//        string newId = $"{yearPrefix}{rolePrefix}{sequenceNumberFormatted}";
-
-//        return newId;
-//    }
-
-//    [HttpPost]
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpMenu(string role)
-//    {
-//        switch (role)
-//        {
-//            case "Student":
-//                return RedirectToAction("SignUpStudent");
-//            case "Teacher":
-//                return RedirectToAction("SignUpTeacher");
-//            case "Admin":
-//                return RedirectToAction("SignUpAdmin");
-//            default:
-//                TempData["Error"] = "Invalid role selection.";
-//                return RedirectToAction("SignUp");
-//        }
-//    }
-
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpStudent()
-//    {
-//        var model = new StudentSignUpVM
-//        {
-//            Id = GenerateUserId("Student"),
-//            Role = "Student",
-//            EnrollmentDate = DateOnly.FromDateTime(DateTime.Today)
-//        };
-//        return View(model);
-//    }
-
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpTeacher()
-//    {
-//        var model = new TeacherSignUpVM
-//        {
-//            Id = GenerateUserId("Teacher"),
-//            Role = "Teacher"
-//        };
-//        return View(model);
-//    }
-
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpAdmin()
-//    {
-//        var model = new AdminSignUpVM
-//        {
-//            Id = GenerateUserId("Admin"),
-//            Role = "Admin"
-//        };
-//        return View(model);
-//    }
-
-//    // Updated SignUp methods that redirects to role-specific signup pages
-//    [HttpPost]
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpStudent(StudentSignUpVM vm)
-//    {
-//        if (ModelState.IsValid)
-//        {
-//            try
-//            {
-//                var student = new Student
-//                {
-//                    Id = vm.Id,
-//                    Name = vm.Name,
-//                    Email = vm.Email,
-//                    Hash = hp.HassPassword(vm.Password),
-//                    Age = vm.Age,
-//                    Phone = vm.Phone ?? "",
-//                    Gender = vm.Gender,
-//                    Role = "Student",
-//                    Status = "Active",
-//                    Grade = vm.Grade,
-//                    Stream = vm.Stream,
-//                    ParentPhone = vm.ParentPhone,
-//                    ParentEmail = vm.ParentEmail,
-//                    EnrollmentDate = vm.EnrollmentDate
-//                };
-//                db.Students.Add(student);
-//                db.SaveChanges();
-//                TempData["Info"] = "Student registered successfully. Please login.";
-//                return RedirectToAction("Index");
-//            }
-//            catch (Exception ex)
-//            {   // debug purpose
-//                Console.WriteLine($"Error saving student: {ex.Message}");
-//                if (ex.InnerException != null)
-//                {
-//                    Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
-//                }
-
-//                ModelState.AddModelError("", $"Error registering student: {ex.Message}");
-//            }
-//        }
-
-//        return View(vm);
-//    }
-
-//    [HttpPost]
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpTeacher(TeacherSignUpVM vm, List<QualificationItem> QualificationItems)
-//    {
-//        try
-//        {
-//            // Debug information
-//            Console.WriteLine($"Received form submission with {QualificationItems?.Count ?? 0} qualifications");
-
-//            // Convert qualification items to a comma-separated string
-//            if (QualificationItems != null && QualificationItems.Any())
-//            {
-//                vm.Qualification = string.Join(", ", QualificationItems
-//                    .Where(q => !string.IsNullOrWhiteSpace(q.Name))
-//                    .Select(q => q.ToString()));
-
-//                Console.WriteLine($"Processed qualifications: {vm.Qualification}");
-//            }
-
-//            if (ModelState.IsValid)
-//            {
-//                var teacher = new Teacher
-//                {
-//                    Id = vm.Id,
-//                    Name = vm.Name,
-//                    Email = vm.Email,
-//                    Hash = hp.HassPassword(vm.Password),
-//                    Phone = vm.Phone ?? "",
-//                    Age = vm.Age,
-//                    Gender = vm.Gender,
-//                    Role = "Teacher",
-//                    Status = "Active",
-//                    Qualification = vm.Qualification,
-//                    Department = vm.Department
-//                };
-
-//                Console.WriteLine($"Creating teacher: {teacher.Id}, {teacher.Name}, {teacher.Email}");
-//                db.Teachers.Add(teacher);
-//                db.SaveChanges();
-//                Console.WriteLine("Teacher saved successfully");
-
-//                TempData["Success"] = "Teacher registered successfully.";
-//                return RedirectToAction("Index");
-//            }
-//            else
-//            {
-//                // Log validation errors
-//                Console.WriteLine("Model validation failed:");
-//                foreach (var key in ModelState.Keys)
-//                {
-//                    var state = ModelState[key];
-//                    if (state.Errors.Any())
-//                    {
-//                        Console.WriteLine($"- {key}: {string.Join(", ", state.Errors.Select(e => e.ErrorMessage))}");
-//                    }
-//                }
-//            }
-//        }
-//        catch (Exception ex)
-//        {
-//            Console.WriteLine($"Error saving teacher: {ex.Message}");
-//            if (ex.InnerException != null)
-//            {
-//                Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
-//            }
-
-//            ModelState.AddModelError("", $"Error registering teacher: {ex.Message}");
-//        }
-
-//        return View(vm);
-//    }
-
-//    [HttpPost]
-//    [Authorize(Roles = "Admin")]
-//    public IActionResult SignUpAdmin(AdminSignUpVM vm)
-//    {
-//        if (ModelState.IsValid)
-//        {
-//            try
-//            {
-//                var admin = new Admin
-//                {
-//                    Id = vm.Id,
-//                    Name = vm.Name,
-//                    Email = vm.Email,
-//                    Hash = hp.HassPassword(vm.Password),
-//                    Age = vm.Age,
-//                    Phone = vm.Phone ?? "",
-//                    Gender = vm.Gender,
-//                    Role = "Admin",
-//                    Status = "Active"
-//                };
-//                db.Admins.Add(admin);
-//                db.SaveChanges();
-//                TempData["Info"] = "Admin registered successfully. Please login.";
-//                return RedirectToAction("Index");
-//            }
-//            catch (Exception ex)
-//            {
-//                Console.WriteLine($"Error saving admin: {ex.Message}");
-//                if (ex.InnerException != null)
-//                {
-//                    Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
-//                }
-
-//                ModelState.AddModelError("", $"Error registering admin: {ex.Message}");
-//            }
-//        }
-
-//        return View(vm);
-//    }
-
-//    // GET: Admin/AddClasses
-//public IActionResult AddClasses()
-//{
-//    var currentYear = DateTime.Now.Year;
-//    var model = new CreateClassroomVM
-//    {
-//        AcademicYear = currentYear,
-//        AvailableYears = Enumerable.Range(currentYear - 1, 5)
-//            .Select(year => new SelectListItem
-//            {
-//                Value = year.ToString(),
-//                Text = $"{year}-{year + 1}",
-//                Selected = year == currentYear
-//            })
-//            .ToList()
-//    };
-
-//    // Specify the correct view path
-//    return View("~/Views/Admin/Classes/AddClasses.cshtml", model);
-//}
-
-//// POST: Admin/AddClasses
-//[HttpPost]
-//public IActionResult AddClasses(CreateClassroomVM model, string[] selectedStudentIds)
-//{
-//    if (ModelState.IsValid)
-//    {
-//        try
-//        {
-//            // Create the classroom record
-//            var classroom = new Classroom
-//            {
-//                GradeCode = model.GradeCode,
-//                Status = "Active",
-//                Year = new DateOnly(model.AcademicYear, 1, 1) // Use the selected academic year
-//            };
-
-//            db.Classrooms.Add(classroom);
-//            db.SaveChanges(); // Save first to get the classroom ID
-
-//            // Add students if selected
-//            if (selectedStudentIds != null && selectedStudentIds.Any())
-//            {
-//                foreach (var studentId in selectedStudentIds)
-//                {
-//                    db.ClassroomStudents.Add(new ClassroomStudent
-//                    {
-//                        ClassroomId = classroom.Id,
-//                        StudentId = studentId
-//                    });
-//                }
-
-//                db.SaveChanges();
-//            }
-
-//            TempData["Success"] = $"Class '{model.GradeCode}' created successfully" + 
-//                (selectedStudentIds?.Length > 0 ? $" with {selectedStudentIds.Length} students." : ".");
-
-//            return RedirectToAction("ViewClasses");
-//        }
-//        catch (Exception ex)
-//        {
-//            ModelState.AddModelError("", $"Error creating class: {ex.Message}");
-//        }
-//    }
-
-//    var currentYear = DateTime.Now.Year;
-//    model.AvailableYears = Enumerable.Range(currentYear - 1, 5)
-//        .Select(year => new SelectListItem
-//        {
-//            Value = year.ToString(),
-//            Text = $"{year}-{year + 1}",
-//            Selected = year == model.AcademicYear
-//        })
-//        .ToList();
-
-//    return View(model);
-//}
-//    // GET: Admin/ViewClasses
-//    public IActionResult ViewClasses()
-//    {
-//        var classrooms = db.Classrooms
-//            .Include(c => c.Students)
-//                .ThenInclude(cs => cs.Student)
-//            .Select(c => new ClassroomVM
-//            {
-//                ClassroomId = c.Id,
-//                GradeCode = c.GradeCode,
-//                AcademicYear = c.Year.Year,
-//                Status = c.Status,
-//                EnrolledStudents = c.Students.Select(s => new StudentVM
-//                {
-//                    Id = s.Student.Id,
-//                    Name = s.Student.Name,
-//                    Email = s.Student.Email,
-//                    Grade = s.Student.Grade,
-//                    Stream = s.Student.Stream,
-//                    EnrollmentDate = s.Student.EnrollmentDate
-//                }).ToList(),
-//                // Get the schedules from ClassSchedule, not ClassSession directly
-//                Schedules = db.ClassSchedules
-//                    .Where(cs => cs.ClassroomId == c.Id && cs.Status == "Active")
-//                    .Select(cs => new ClassScheduleVM
-//                    {
-//                        Id = cs.Id,
-//                        DayOfWeek = cs.DayOfWeek,
-//                        StartTime = cs.StartTime,
-//                        EndTime = cs.EndTime,
-//                        SubjectName = cs.Subject.Name,
-//                        TeacherName = cs.Teacher.Name,
-//                        TermName = cs.Term.Name
-//                    }).ToList()
-//            })
-//            .ToList();
-
-//        return View("~/Views/Admin/Classes/ViewClasses.cshtml", classrooms);
-//    }
-
-//    // POST: Admin/UpdateClassroom
-//    [HttpPost]
-//    public IActionResult UpdateClassroom(int classroomId, int academicYear, string status)
-//    {
-//        try
-//        {
-//            var classroom = db.Classrooms.Find(classroomId);
-//            if (classroom == null)
-//            {
-//                return NotFound();
-//            }
-
-//            // Update properties
-//            classroom.Year = new DateOnly(academicYear, 1, 1);
-//            classroom.Status = status;
-
-//            db.SaveChanges();
-
-//            TempData["Success"] = "Classroom information updated successfully.";
-//            return RedirectToAction("ClassroomDetails", new { id = classroomId });
-//        }
-//        catch (Exception ex)
-//        {
-//            TempData["Error"] = $"Error updating classroom: {ex.Message}";
-//            return RedirectToAction("ClassroomDetails", new { id = classroomId });
-//        }
-//    }
-
-//    // GET: Admin/ClassroomDetails/5
-//    public IActionResult ClassroomDetails(int id)
-//    {
-//        var classroom = db.Classrooms
-//            .Include(c => c.Students)
-//            .ThenInclude(cs => cs.Student)
-//            .FirstOrDefault(c => c.Id == id);
-
-//        if (classroom == null)
-//        {
-//            return NotFound();
-//        }
-
-//        // Get class schedules for this classroom
-//        var schedules = db.ClassSchedules
-//            .Where(cs => cs.ClassroomId == id)
-//            .Where(cs => cs.Status == "Active")
-//            .Include(cs => cs.Subject)
-//            .Include(cs => cs.Teacher)
-//            .Include(cs => cs.Term)
-//            .ToList();
-
-//        var viewModel = new ClassroomVM
-//        {
-//            ClassroomId = classroom.Id,
-//            GradeCode = classroom.GradeCode,
-//            AcademicYear = classroom.Year.Year,
-//            Status = classroom.Status,
-//            // Map from schedules instead of sessions
-//            SubjectId = schedules.FirstOrDefault()?.SubjectId ?? 0,
-//            SubjectName = schedules.FirstOrDefault()?.Subject.Name ?? "Not Assigned",
-//            TeacherId = schedules.FirstOrDefault()?.TeacherId ?? "Not Assigned",
-//            TeacherName = schedules.FirstOrDefault()?.Teacher.Name ?? "Not Assigned",
-//            Schedules = schedules.Select(s => new ClassScheduleVM
-//            {
-//                Id = s.Id,
-//                DayOfWeek = s.DayOfWeek,
-//                StartTime = s.StartTime,
-//                EndTime = s.EndTime,
-//                SubjectName = s.Subject.Name,
-//                TeacherName = s.Teacher.Name,
-//                TermName = s.Term.Name
-//            }).ToList(),
-//            EnrolledStudents = classroom.Students.Select(s => new StudentVM
-//            {
-//                Id = s.Student.Id,
-//                Name = s.Student.Name,
-//                Email = s.Student.Email,
-//                Grade = s.Student.Grade,
-//                Stream = s.Student.Stream,
-//                EnrollmentDate = s.Student.EnrollmentDate
-//            }).ToList()
-//        };
-
-//        return View("~/Views/Admin/Classes/ClassroomDetails.cshtml", viewModel);
-//    }
-
-//    // GET: Admin/AddUniqueClassSession
-//    public IActionResult AddUniqueClassSession(int? classroomId = null)
-//    {
-//        var viewModel = new CreateUniqueClassSessionVM
-//        {
-//            ClassroomId = classroomId ?? 0,
-//            StartTime = new TimeSpan(9, 0, 0), // Default to 9:00 AM
-//            EndTime = new TimeSpan(10, 0, 0),  // Default to 10:00 AM
-
-//            AvailableClassrooms = db.Classrooms
-//                .Where(c => c.Status == "Active")
-//                .Select(c => new SelectListItem
-//                {
-//                    Value = c.Id.ToString(),
-//                    Text = c.GradeCode,
-//                    Selected = classroomId.HasValue && c.Id == classroomId.Value
-//                })
-//                .ToList(),
-
-//            AvailableSubjects = db.Subjects
-//                .Select(s => new SelectListItem
-//                {
-//                    Value = s.SubjectId.ToString(),
-//                    Text = $"{s.Name} ({s.SubjectCode})"
-//                })
-//                .ToList(),
-
-//            AvailableTeachers = db.Teachers
-//                .Where(t => t.Status == "Active")
-//                .Select(t => new SelectListItem
-//                {
-//                    Value = t.Id,
-//                    Text = t.Name
-//                })
-//                .ToList()
-//        };
-
-//        return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", viewModel);
-//    }
-
-//    // POST: Admin/AddUniqueClassSession
-//    [HttpPost]
-//    public IActionResult AddUniqueClassSession(CreateUniqueClassSessionVM model)
-//    {
-//        if (ModelState.IsValid)
-//        {
-//            try
-//            {
-//                // Get the day of week from the session date
-//                DayOfWeek sessionDayOfWeek = model.SessionDate.DayOfWeek;
-
-//                // Find or create a default term to use (required by ClassSchedule)
-//                var defaultTerm = db.Terms.FirstOrDefault() ?? 
-//                                 CreateDefaultTerm();
-
-//                // Create a class schedule for this one-time session
-//                var classSchedule = new ClassSchedule
-//                {
-//                    TermId = defaultTerm.Id,
-//                    ClassroomId = model.ClassroomId,
-//                    SubjectId = model.SubjectId,
-//                    TeacherId = model.TeacherId,
-//                    DayOfWeek = sessionDayOfWeek,  // Use day of week from session date
-//                    StartTime = model.StartTime,
-//                    EndTime = model.EndTime
-//                };
-
-//                // Check for scheduling conflicts on the specific date
-//                bool hasConflict = CheckSessionConflict(model);
-//                if (hasConflict)
-//                {
-//                    ModelState.AddModelError("", "This class time conflicts with an existing class session on this date.");
-//                    PrepareUniqueClassSessionViewModel(model);
-//                    return View(model);
-//                }
-
-//                // Save the schedule first to get ID
-//                db.ClassSchedules.Add(classSchedule);
-//                db.SaveChanges();
-
-//                // Create the one-time session linked to the schedule
-//                var classSession = new ClassSession
-//                {
-//                    ClassScheduleId = classSchedule.Id,
-//                    SessionDate = DateOnly.FromDateTime(model.SessionDate),
-//                    IsCancelled = false,
-//                    ClassroomId = model.ClassroomId,
-//                    SubjectId = model.SubjectId,
-//                    TeacherId = model.TeacherId
-//                };
-
-//                db.ClassSessions.Add(classSession);
-//                db.SaveChanges();
-
-//                TempData["Success"] = "Special class session created successfully.";
-//                return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
-//            }
-//            catch (Exception ex)
-//            {
-//                ModelState.AddModelError("", $"Error adding class session: {ex.Message}");
-//            }
-//        }
-
-//        PrepareUniqueClassSessionViewModel(model);
-//        return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model);
-//    }
-
-//    // Helper method for the unique class session view model
-//    private void PrepareUniqueClassSessionViewModel(CreateUniqueClassSessionVM model)
-//    {
-//        model.AvailableClassrooms = db.Classrooms
-//            .Where(c => c.Status == "Active")
-//            .Select(c => new SelectListItem
-//            {
-//                Value = c.Id.ToString(),
-//                Text = c.GradeCode,
-//                Selected = c.Id == model.ClassroomId
-//            })
-//            .ToList();
-
-//        model.AvailableSubjects = db.Subjects
-//            .Select(s => new SelectListItem
-//            {
-//                Value = s.SubjectId.ToString(),
-//                Text = $"{s.Name} ({s.SubjectCode})",
-//                Selected = s.SubjectId == model.SubjectId
-//            })
-//            .ToList();
-
-//        model.AvailableTeachers = db.Teachers
-//            .Where(t => t.Status == "Active")
-//            .Select(t => new SelectListItem
-//            {
-//                Value = t.Id,
-//                Text = t.Name,
-//                Selected = t.Id == model.TeacherId
-//            })
-//            .ToList();
-//    }
-
-//    // Helper method to create a default term if none exists
-//    private Term CreateDefaultTerm()
-//    {
-//        var term = new Term
-//        {
-//            Name = "Default Term",
-//            StartDate = DateOnly.FromDateTime(DateTime.Today),
-//            EndDate = DateOnly.FromDateTime(DateTime.Today.AddYears(1))
-//        };
-
-//        db.Terms.Add(term);
-//        db.SaveChanges();
-//        return term;
-//    }
-
-//    // Helper method to check for session conflicts on a specific date
-//    private bool CheckSessionConflict(CreateUniqueClassSessionVM model)
-//    {
-//        var sessionDate = DateOnly.FromDateTime(model.SessionDate);
-
-//        // Get all sessions on that date
-//        var sessionsOnDate = db.ClassSessions
-//            .Where(cs => cs.SessionDate == sessionDate)
-//            .Include(cs => cs.ClassSchedule)
-//            .ToList();
-
-//        // Check teacher conflicts
-//        bool teacherConflict = sessionsOnDate.Any(cs => 
-//            cs.TeacherId == model.TeacherId &&
-//            ((cs.ClassSchedule.StartTime <= model.StartTime && cs.ClassSchedule.EndTime > model.StartTime) ||
-//             (cs.ClassSchedule.StartTime < model.EndTime && cs.ClassSchedule.EndTime >= model.EndTime) ||
-//             (cs.ClassSchedule.StartTime >= model.StartTime && cs.ClassSchedule.EndTime <= model.EndTime)));
-
-//        // Check classroom conflicts
-//        bool classroomConflict = sessionsOnDate.Any(cs => 
-//            cs.ClassroomId == model.ClassroomId &&
-//            ((cs.ClassSchedule.StartTime <= model.StartTime && cs.ClassSchedule.EndTime > model.StartTime) ||
-//             (cs.ClassSchedule.StartTime < model.EndTime && cs.ClassSchedule.EndTime >= model.EndTime) ||
-//             (cs.ClassSchedule.StartTime >= model.StartTime && cs.ClassSchedule.EndTime <= model.EndTime)));
-
-//        return teacherConflict || classroomConflict;
-//    }
-
-//    // GET: Admin/GetStudentsByGrade
-//    [HttpGet]
-//    public IActionResult GetStudentsByGrade(int? grade = null, string stream = null, string gradeCode = null, bool usePartialView = false)
-//    {
-//        try
-//        {
-//            // Parse grade code if provided instead of separate parameters
-//            if (!grade.HasValue && !string.IsNullOrEmpty(gradeCode))
-//            {
-//                var match = System.Text.RegularExpressions.Regex.Match(gradeCode, @"^(\d+)([A-Za-z]+)$");
-//                if (match.Success && match.Groups.Count >= 3)
-//                {
-//                    if (int.TryParse(match.Groups[1].Value, out var parsedGrade))
-//                    {
-//                        grade = parsedGrade;
-//                        stream = match.Groups[2].Value;
-//                    }
-//                }
-//            }
-
-//            if (!grade.HasValue || string.IsNullOrEmpty(stream))
-//            {
-//                return usePartialView 
-//                    ? PartialView("_StudentList", new List<StudentSelectVM>())
-//                    : Json(new { error = "Invalid grade or stream", count = 0, students = Array.Empty<object>() });
-//            }
-
-//            var students = db.Students
-//                .Where(s => s.Grade == grade.Value && s.Stream == stream && s.Status == "Active")
-//                .ToList();
-
-//            if (usePartialView)
-//            {
-//                var studentVMs = students.Select(s => new StudentSelectVM
-//                {
-//                    Id = s.Id,
-//                    Name = s.Name,
-//                    Email = s.Email,
-//                    Grade = s.Grade,
-//                    Stream = s.Stream,
-//                    EnrollmentDate = s.EnrollmentDate,
-//                    IsSelected = false
-//                }).ToList();
-
-//                return PartialView("_StudentList", studentVMs);
-//            }
-//            else
-//            {
-//                // Original JSON response for backward compatibility
-//                var studentData = students.Select(s => new 
-//                { 
-//                    id = s.Id, 
-//                    name = s.Name,
-//                    email = s.Email,
-//                    enrollmentDate = s.EnrollmentDate
-//                }).ToList();
-
-//                return Json(new { success = true, count = studentData.Count, students = studentData });
-//            }
-//        }
-//        catch (Exception ex)
-//        {
-//            return usePartialView 
-//                ? PartialView("_StudentList", new List<StudentSelectVM>())
-//                : Json(new { error = ex.Message, count = 0, students = Array.Empty<object>() });
-//        }
-//    }
-
-//    // GET: Admin/SearchTeachers
-//    [HttpGet]
-//    public IActionResult SearchTeachers(string term)
-//    {
-//        if (string.IsNullOrWhiteSpace(term) || term.Length < 2)
-//        {
-//            return Json(Array.Empty<object>());
-//        }
-
-//        var teachers = db.Teachers
-//            .Where(t => t.Name.Contains(term) || t.Id.Contains(term))
-//            .Select(t => new 
-//            { 
-//                id = t.Id, 
-//                name = t.Name 
-//            })
-//            .Take(10)
-//            .ToList();
-
-//        return Json(teachers);
-//    }
-
-//    // GET: Admin/ViewTerms
-//    public IActionResult ViewTerms()
-//    {
-//        var terms = db.Terms
-//            .Include(t => t.ClassSchedules)
-//            .Select(t => new TermVM
-//            {
-//                Id = t.Id,
-//                Name = t.Name,
-//                StartDate = t.StartDate.ToDateTime(TimeOnly.MinValue),
-//                EndDate = t.EndDate.ToDateTime(TimeOnly.MinValue),
-//                ClassScheduleCount = t.ClassSchedules.Count
-//            })
-//            .ToList();
-
-//        return View(terms);
-//    }
-
-//    // GET: Admin/AddTerm
-//    public IActionResult AddTerm()
-//    {
-//        var model = new CreateTermVM
-//        {
-//            StartDate = DateTime.Today,
-//            EndDate = DateTime.Today.AddMonths(6)
-//        };
-//        return View(model);
-//    }
-
-//    // POST: Admin/AddTerm
-//    [HttpPost]
-//    public IActionResult AddTerm(CreateTermVM model)
-//    {
-//        if (ModelState.IsValid)
-//        {
-//            try
-//            {
-//                var term = new Term
-//                {
-//                    Name = model.Name,
-//                    StartDate = DateOnly.FromDateTime(model.StartDate),
-//                    EndDate = DateOnly.FromDateTime(model.EndDate)
-//                };
-
-//                db.Terms.Add(term);
-//                db.SaveChanges();
-
-//                TempData["Success"] = $"Term '{model.Name}' added successfully.";
-//                return RedirectToAction("ViewTerms");
-//            }
-//            catch (Exception ex)
-//            {
-//                ModelState.AddModelError("", $"Error adding term: {ex.Message}");
-//            }
-//        }
-
-//        return View(model);
-//    }
-
-//    // GET: Admin/TermDetails/5
-//    public IActionResult TermDetails(int id)
-//    {
-//        var term = db.Terms
-//            .Include(t => t.ClassSchedules)
-//                .ThenInclude(cs => cs.Classroom)
-//            .Include(t => t.ClassSchedules)
-//                .ThenInclude(cs => cs.Subject)
-//            .Include(t => t.ClassSchedules)
-//                .ThenInclude(cs => cs.Teacher)
-//            .FirstOrDefault(t => t.Id == id);
-
-//        if (term == null)
-//        {
-//            return NotFound();
-//        }
-
-//        var viewModel = new TermVM
-//        {
-//            Id = term.Id,
-//            Name = term.Name,
-//            StartDate = term.StartDate.ToDateTime(TimeOnly.MinValue),
-//            EndDate = term.EndDate.ToDateTime(TimeOnly.MinValue),
-//            ClassScheduleCount = term.ClassSchedules.Count
-//        };
-
-//        return View(viewModel);
-//    }
-
-//    // GET: Admin/AddClassSchedule
-//    public IActionResult AddClassSchedule(int? termId = null)
-//    {
-//        var viewModel = new CreateClassScheduleVM
-//        {
-//            TermId = termId ?? 0,
-//            StartTime = new TimeSpan(9, 0, 0), // Default to 9:00 AM
-//            EndTime = new TimeSpan(10, 0, 0),  // Default to 10:00 AM
-
-//            AvailableTerms = db.Terms
-//                .Select(t => new SelectListItem
-//                {
-//                    Value = t.Id.ToString(),
-//                    Text = t.Name,
-//                    Selected = termId.HasValue && t.Id == termId.Value
-//                })
-//                .ToList(),
-
-//            AvailableClassrooms = db.Classrooms
-//                .Where(c => c.Status == "Active")
-//                .Select(c => new SelectListItem
-//                {
-//                    Value = c.Id.ToString(),
-//                    Text = c.GradeCode
-//                })
-//                .ToList(),
-
-//            AvailableSubjects = db.Subjects
-//                .Select(s => new SelectListItem
-//                {
-//                    Value = s.SubjectId.ToString(),
-//                    Text = $"{s.Name} ({s.SubjectCode})"
-//                })
-//                .ToList(),
-
-//            AvailableTeachers = db.Teachers
-//                .Where(t => t.Status == "Active")
-//                .Select(t => new SelectListItem
-//                {
-//                    Value = t.Id,
-//                    Text = t.Name
-//                })
-//                .ToList()
-//        };
-
-//        return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", viewModel);
-//    }
-
-//    // POST: Admin/AddClassSchedule
-//    [HttpPost]
-//    public IActionResult AddClassSchedule(CreateClassScheduleVM model)
-//    {
-//        if (ModelState.IsValid)
-//        {
-//            try
-//            {
-//                // Get the term for date range
-//                var term = db.Terms.Find(model.TermId);
-//                if (term == null)
-//                {
-//                    ModelState.AddModelError("TermId", "Selected term not found.");
-//                    PrepareAddClassScheduleViewModel(model);
-//                    return View(model);
-//                }
-
-//                // Validate schedule duration (must be more than 30 minutes)
-//                TimeSpan duration = model.EndTime - model.StartTime;
-//                if (duration.TotalMinutes <= 30)
-//                {
-//                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
-//                    PrepareAddClassScheduleViewModel(model);
-//                    return View(model);
-//                }
-
-//                // Validate end time (must end by 18:00)
-//                if (model.EndTime > new TimeSpan(18, 0, 0))
-//                {
-//                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-//                    PrepareAddClassScheduleViewModel(model);
-//                    return View(model);
-//                }
-
-//                // Check for schedule conflicts
-//                if (HasScheduleConflict(model.ClassroomId, model.TeacherId, model.DayOfWeek, 
-//                    model.StartTime, model.EndTime))
-//                {
-//                    ModelState.AddModelError("", "There is a scheduling conflict. This time slot is already booked.");
-//                    PrepareAddClassScheduleViewModel(model);
-//                    return View(model);
-//                }
-
-//                // Create the class schedule record
-//                var classSchedule = new ClassSchedule
-//                {
-//                    TermId = model.TermId,
-//                    ClassroomId = model.ClassroomId,
-//                    SubjectId = model.SubjectId,
-//                    TeacherId = model.TeacherId,
-//                    DayOfWeek = model.DayOfWeek,
-//                    StartTime = model.StartTime,
-//                    EndTime = model.EndTime,
-//                    Status = "Active" // Set the initial status to Active
-//                };
-
-//                db.ClassSchedules.Add(classSchedule);
-//                db.SaveChanges();
-
-//                // Generate class sessions if requested
-//                if (model.GenerateSessions)
-//                {
-//                    // Find all dates of the selected day of week within the term
-//                    var sessions = GetDatesOfDayInRange(
-//                        model.DayOfWeek, 
-//                        term.StartDate.ToDateTime(TimeOnly.MinValue), 
-//                        term.EndDate.ToDateTime(TimeOnly.MinValue));
-
-//                    foreach (var date in sessions)
-//                    {
-//                        var session = new ClassSession
-//                        {
-//                            ClassScheduleId = classSchedule.Id,
-//                            SessionDate = DateOnly.FromDateTime(date),
-//                            IsCancelled = false,
-//                            ClassroomId = model.ClassroomId,
-//                            SubjectId = model.SubjectId,
-//                            TeacherId = model.TeacherId
-//                        };
-
-//                        db.ClassSessions.Add(session);
-//                    }
-
-//                    db.SaveChanges();
-//                    TempData["Success"] = $"Class schedule and {sessions.Count} class sessions created successfully.";
-//                }
-//                else
-//                {
-//                    TempData["Success"] = "Class schedule created successfully.";
-//                }
-
-//                return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
-//            }
-//            catch (Exception ex)
-//            {
-//                ModelState.AddModelError("", $"Error creating class schedule: {ex.Message}");
-//            }
-//        }
-
-//        PrepareAddClassScheduleViewModel(model);
-//        return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
-//    }
-
-//    private void PrepareAddClassScheduleViewModel(CreateClassScheduleVM model)
-//    {
-//        model.AvailableTerms = db.Terms
-//            .Select(t => new SelectListItem
-//            {
-//                Value = t.Id.ToString(),
-//                Text = t.Name,
-//                Selected = t.Id == model.TermId
-//            })
-//            .ToList();
-
-//        model.AvailableClassrooms = db.Classrooms
-//            .Where(c => c.Status == "Active")
-//            .Select(c => new SelectListItem
-//            {
-//                Value = c.Id.ToString(),
-//                Text = c.GradeCode,
-//                Selected = c.Id == model.ClassroomId
-//            })
-//            .ToList();
-
-//        model.AvailableSubjects = db.Subjects
-//            .Select(s => new SelectListItem
-//            {
-//                Value = s.SubjectId.ToString(),
-//                Text = $"{s.Name} ({s.SubjectCode})",
-//                Selected = s.SubjectId == model.SubjectId
-//            })
-//            .ToList();
-
-//        model.AvailableTeachers = db.Teachers
-//            .Where(t => t.Status == "Active")
-//            .Select(t => new SelectListItem
-//            {
-//                Value = t.Id,
-//                Text = t.Name,
-//                Selected = t.Id == model.TeacherId
-//            })
-//            .ToList();
-//    }
-
-//    private bool HasScheduleConflict(int classroomId, string teacherId, DayOfWeek dayOfWeek,
-//    TimeSpan startTime, TimeSpan endTime, int? currentScheduleId = null)
-//    {
-//        // Start with all active schedules for the same day of week
-//        var query = db.ClassSchedules
-//            .Where(cs => cs.DayOfWeek == dayOfWeek && cs.Status == "Active");
-
-//        // Exclude the current schedule if we're editing
-//        if (currentScheduleId.HasValue)
-//        {
-//            query = query.Where(cs => cs.Id != currentScheduleId.Value);
-//        }
-
-//        // Check for classroom conflicts
-//        bool classroomConflict = query
-//            .Where(cs => cs.ClassroomId == classroomId)
-//            .Any(cs =>
-//                (cs.StartTime <= startTime && cs.EndTime > startTime) ||
-//                (cs.StartTime < endTime && cs.EndTime >= endTime) ||
-//                (cs.StartTime >= startTime && cs.EndTime <= endTime));
-
-//        // Check for teacher conflicts
-//        bool teacherConflict = query
-//            .Where(cs => cs.TeacherId == teacherId)
-//            .Any(cs =>
-//                (cs.StartTime <= startTime && cs.EndTime > startTime) ||
-//                (cs.StartTime < endTime && cs.EndTime >= endTime) ||
-//                (cs.StartTime >= startTime && cs.EndTime <= endTime));
-
-//        return classroomConflict || teacherConflict;
-//    }
-//    private List<DateTime> GetDatesOfDayInRange(DayOfWeek targetDayOfWeek, DateTime startDate, DateTime endDate)
-//    {
-//        var result = new List<DateTime>();
-
-//        // Find the first occurrence of the target day of week
-//        var currentDate = startDate;
-//        while (currentDate.DayOfWeek != targetDayOfWeek)
-//        {
-//            currentDate = currentDate.AddDays(1);
-//            if (currentDate > endDate) return result; // No occurrences in the range
-//        }
-
-//        // Add all occurrences of the target day
-//        while (currentDate <= endDate)
-//        {
-//            result.Add(currentDate);
-//            currentDate = currentDate.AddDays(7); // Jump to next week
-//        }
-
-//        return result;
-//    }
-
-//    // POST: Admin/AddStudentsToClassroom
-//    //[HttpPost]
-//    //public IActionResult AddStudentsToClassroom(int classroomId, string[] studentIds)
-//    //{
-//    //    if (studentIds == null || !studentIds.Any())
-//    //    {
-//    //        return Json(new { success = false, message = "No students selected" });
-//    //    }
-
-//    //    try
-//    //    {
-//    //        // Get the classroom
-//    //        var classroom = db.Classrooms.Find(classroomId);
-//    //        if (classroom == null)
-//    //        {
-//    //            return Json(new { success = false, message = "Classroom not found" });
-//    //        }
-
-//    //        // Get existing classroom students to avoid duplicates
-//    //        var existingStudentIds = db.ClassroomStudents
-//    //            .Where(cs => cs.ClassroomId == classroomId)
-//    //            .Select(cs => cs.StudentId)
-//    //            .ToList();
-
-//    //        // Only add students that aren't already in the classroom
-//    //        var newStudentIds = studentIds.Where(id => !existingStudentIds.Contains(id)).ToList();
-
-//    //        // Add new students to classroom
-//    //        foreach (var studentId in newStudentIds)
-//    //        {
-//    //            db.ClassroomStudents.Add(new ClassroomStudent
-//    //            {
-//    //                ClassroomId = classroomId,
-//    //                StudentId = studentId
-//    //            });
-//    //        }
-
-//    //        db.SaveChanges();
-
-//    //        return Json(new 
-//    //        { 
-//    //            success = true, 
-//    //            message = $"{newStudentIds.Count} students added to classroom {classroom.GradeCode}",
-//    //            totalStudents = existingStudentIds.Count + newStudentIds.Count
-//    //        });
-//    //    }
-//    //    catch (Exception ex)
-//    //    {
-//    //        return Json(new { success = false, message = $"Error: {ex.Message}" });
-//    //    }
-//    //}
-
-//    // GET: Admin/AddStudentsToClass/
-//    // GET: Admin/AddStudentsToClass/
-//    public IActionResult AddStudentsToClass(int id)
-//    {
-//        // Get the classroom
-//        var classroom = db.Classrooms
-//            .Include(c => c.Students)
-//                .ThenInclude(cs => cs.Student)
-//            .FirstOrDefault(c => c.Id == id);
-
-//        if (classroom == null)
-//        {
-//            return NotFound();
-//        }
-
-//        // Get all student IDs that are enrolled in ANY classroom
-//        var allEnrolledStudentIds = db.ClassroomStudents
-//            .Select(cs => cs.StudentId)
-//            .Distinct()
-//            .ToList();
-
-//        // Get all available students (excluding those already enrolled in ANY classroom)
-//        var availableStudents = db.Students
-//            .Where(s => s.Status == "Active" && !allEnrolledStudentIds.Contains(s.Id))
-//            .Select(s => new StudentSelectVM
-//            {
-//                Id = s.Id,
-//                Name = s.Name,
-//                Email = s.Email,
-//                Grade = s.Grade,
-//                Stream = s.Stream,
-//                EnrollmentDate = s.EnrollmentDate,
-//                IsSelected = false
-//            })
-//            .ToList();
-
-//        // Get list of unique grades and streams for filtering
-//        var availableGrades = db.Students
-//            .Where(s => s.Status == "Active")
-//            .Select(s => s.Grade)
-//            .Distinct()
-//            .OrderBy(g => g)
-//            .ToList();
-
-//        var availableStreams = db.Students
-//            .Where(s => s.Status == "Active")
-//            .Select(s => s.Stream)
-//            .Distinct()
-//            .OrderBy(s => s)
-//            .ToList();
-
-//        var viewModel = new AddStudentsToClassroomVM
-//        {
-//            ClassroomId = classroom.Id,
-//            GradeCode = classroom.GradeCode,
-//            AcademicYear = classroom.Year.Year,
-//            CurrentStudentsCount = classroom.Students.Count,
-//            AvailableStudents = availableStudents,
-//            AvailableGrades = availableGrades,
-//            AvailableStreams = availableStreams
-//        };
-
-//        return View("~/Views/Admin/Classes/AddStudentsToClass.cshtml", viewModel);
-//    }
-
-//    // POST: Admin/AddStudentsToClass
-//    [HttpPost]
-//    public IActionResult AddStudentsToClass(AddStudentsToClassroomVM model)
-//    {
-//        // Validate classroom ID
-//        var classroom = db.Classrooms.Find(model.ClassroomId);
-//        if (classroom == null)
-//        {
-//            TempData["Error"] = "Classroom not found.";
-//            return RedirectToAction("ViewClasses");
-//        }
-
-//        // If no students selected, show message but don't treat as error
-//        if (model.SelectedStudentIds == null || !model.SelectedStudentIds.Any())
-//        {
-//            TempData["Info"] = "No students were selected to add.";
-//            return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
-//        }
-
-//        try
-//        {
-//            // Get existing classroom students to avoid duplicates
-//            var existingStudentIds = db.ClassroomStudents
-//                .Where(cs => cs.ClassroomId == model.ClassroomId)
-//                .Select(cs => cs.StudentId)
-//                .ToList();
-
-//            // Only add students that aren't already in the classroom
-//            var newStudentIds = model.SelectedStudentIds
-//                .Where(id => !existingStudentIds.Contains(id))
-//                .ToList();
-
-//            // Add new students to classroom
-//            foreach (var studentId in newStudentIds)
-//            {
-//                db.ClassroomStudents.Add(new ClassroomStudent
-//                {
-//                    ClassroomId = model.ClassroomId,
-//                    StudentId = studentId
-//                });
-//            }
-
-//            db.SaveChanges();
-
-//            TempData["Success"] = $"{newStudentIds.Count} students added to classroom {classroom.GradeCode}.";
-//            // Use RedirectToAction instead of returning the view directly
-//            return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
-//        }
-//        catch (Exception ex)
-//        {
-//            TempData["Error"] = $"Error adding students: {ex.Message}";
-//            return RedirectToAction("AddStudentsToClass", new { id = model.ClassroomId });
-//        }
-//    }
-
-//    // GET: Admin/FilterStudents
-//    [HttpGet]
-//    public IActionResult FilterStudents(int classroomId, int? grade = null, string stream = null, string search = null)
-//    {
-//        try
-//        {
-//            // Get ALL enrolled student IDs from any classroom
-//            var allEnrolledStudentIds = db.ClassroomStudents
-//                .Select(cs => cs.StudentId)
-//                .Distinct()
-//                .ToList();
-
-//            // Base query - active students not in ANY classroom
-//            var query = db.Students.Where(s => s.Status == "Active" && !allEnrolledStudentIds.Contains(s.Id));
-
-//            // Apply filters if provided
-//            if (grade.HasValue)
-//            {
-//                query = query.Where(s => s.Grade == grade.Value);
-//            }
-
-//            if (!string.IsNullOrEmpty(stream))
-//            {
-//                query = query.Where(s => s.Stream == stream);
-//            }
-
-//            if (!string.IsNullOrEmpty(search))
-//            {
-//                query = query.Where(s => s.Name.Contains(search) || s.Id.Contains(search) || s.Email.Contains(search));
-//            }
-
-//            // Get filtered students
-//            var students = query
-//                .Select(s => new StudentSelectVM
-//                {
-//                    Id = s.Id,
-//                    Name = s.Name,
-//                    Email = s.Email,
-//                    Grade = s.Grade,
-//                    Stream = s.Stream,
-//                    EnrollmentDate = s.EnrollmentDate,
-//                    IsSelected = false
-//                })
-//                .ToList();
-
-//            return PartialView("_StudentList", students);
-//        }
-//        catch (Exception ex)
-//        {
-//            // Return error in partial view
-//            return PartialView("_ErrorPartial", $"Error filtering students: {ex.Message}");
-//        }
-//    }
-
-//    // GET: Admin/EditClassSchedule/5
-//    public IActionResult EditClassSchedule(int id)
-//    {
-//        var schedule = db.ClassSchedules
-//            .Include(cs => cs.Subject)
-//            .Include(cs => cs.Teacher)
-//            .Include(cs => cs.Term)
-//            .Include(cs => cs.Classroom)
-//            .FirstOrDefault(cs => cs.Id == id);
-
-//        if (schedule == null)
-//        {
-//            return NotFound();
-//        }
-
-//        var viewModel = new EditClassScheduleVM
-//        {
-//            Id = schedule.Id,
-//            TermId = schedule.TermId,
-//            ClassroomId = schedule.ClassroomId,
-//            SubjectId = schedule.SubjectId,
-//            TeacherId = schedule.TeacherId,
-//            DayOfWeek = schedule.DayOfWeek,
-//            StartTime = schedule.StartTime,
-//            EndTime = schedule.EndTime,
-//            ClassroomName = schedule.Classroom.GradeCode,
-//            Status = schedule.Status,
-
-//            AvailableTerms = db.Terms
-//                .Select(t => new SelectListItem
-//                {
-//                    Value = t.Id.ToString(),
-//                    Text = t.Name,
-//                    Selected = t.Id == schedule.TermId
-//                })
-//                .ToList(),
-
-//            AvailableSubjects = db.Subjects
-//                .Select(s => new SelectListItem
-//                {
-//                    Value = s.SubjectId.ToString(),
-//                    Text = $"{s.Name} ({s.SubjectCode})",
-//                    Selected = s.SubjectId == schedule.SubjectId
-//                })
-//                .ToList(),
-
-//            AvailableTeachers = db.Teachers
-//                .Where(t => t.Status == "Active")
-//                .Select(t => new SelectListItem
-//                {
-//                    Value = t.Id,
-//                    Text = t.Name,
-//                    Selected = t.Id == schedule.TeacherId
-//                })
-//                .ToList()
-//        };
-
-//        return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", viewModel);
-//    }
-
-//    // POST: Admin/EditClassSchedule/5
-//    [HttpPost]
-//    public IActionResult EditClassSchedule(EditClassScheduleVM model)
-//    {
-//        if (ModelState.IsValid)
-//        {
-//            try
-//            {
-//                var schedule = db.ClassSchedules.Find(model.Id);
-//                if (schedule == null)
-//                {
-//                    return NotFound();
-//                }
-
-//                // Validate schedule duration (must be more than 30 minutes)
-//                TimeSpan duration = model.EndTime - model.StartTime;
-//                if (duration.TotalMinutes <= 30)
-//                {
-//                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
-//                    PrepareEditClassScheduleViewModel(model);
-//                    return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
-//                }
-
-//                // Validate end time (must end by 18:00)
-//                if (model.EndTime > new TimeSpan(18, 0, 0))
-//                {
-//                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-//                    PrepareEditClassScheduleViewModel(model);
-//                    return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
-//                }
-
-//                // Check for schedule conflicts
-//                if (HasScheduleConflict(model.ClassroomId, model.TeacherId, model.DayOfWeek, 
-//                    model.StartTime, model.EndTime, model.Id))
-//                {
-//                    ModelState.AddModelError("", "There is a scheduling conflict. This time slot is already booked.");
-//                    PrepareEditClassScheduleViewModel(model);
-//                    return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
-//                }
-
-//                // Update schedule properties
-//                schedule.TermId = model.TermId;
-//                schedule.SubjectId = model.SubjectId;
-//                schedule.TeacherId = model.TeacherId;
-//                schedule.DayOfWeek = model.DayOfWeek;
-//                schedule.StartTime = model.StartTime;
-//                schedule.EndTime = model.EndTime;
-
-//                db.SaveChanges();
-
-//                // Update associated class sessions if needed
-//                if (model.UpdateSessions)
-//                {
-//                    var sessions = db.ClassSessions
-//                        .Where(cs => cs.ClassScheduleId == model.Id && !cs.IsCancelled)
-//                        .ToList();
-
-//                    foreach (var session in sessions)
-//                    {
-//                        session.SubjectId = model.SubjectId;
-//                        session.TeacherId = model.TeacherId;
-//                    }
-
-//                    db.SaveChanges();
-//                }
-
-//                TempData["Success"] = "Class schedule updated successfully.";
-//                return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
-//            }
-//            catch (Exception ex)
-//            {
-//                ModelState.AddModelError("", $"Error updating class schedule: {ex.Message}");
-//            }
-//        }
-
-//        PrepareEditClassScheduleViewModel(model);
-//        return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
-//    }
-
-//    // Helper method to prepare edit view model
-//    private void PrepareEditClassScheduleViewModel(EditClassScheduleVM model)
-//    {
-//        model.AvailableTerms = db.Terms
-//            .Select(t => new SelectListItem
-//            {
-//                Value = t.Id.ToString(),
-//                Text = t.Name,
-//                Selected = t.Id == model.TermId
-//            })
-//            .ToList();
-
-//        model.AvailableSubjects = db.Subjects
-//            .Select(s => new SelectListItem
-//            {
-//                Value = s.SubjectId.ToString(),
-//                Text = $"{s.Name} ({s.SubjectCode})",
-//                Selected = s.SubjectId == model.SubjectId
-//            })
-//            .ToList();
-
-//        model.AvailableTeachers = db.Teachers
-//            .Where(t => t.Status == "Active")
-//            .Select(t => new SelectListItem
-//            {
-//                Value = t.Id,
-//                Text = t.Name,
-//                Selected = t.Id == model.TeacherId
-//            })
-//            .ToList();
-//    }
-
-//    // POST: Admin/DeleteClassSchedule
-//    [HttpPost]
-//    public IActionResult DeleteClassSchedule(int id, int classroomId, string cancellationReason)
-//    {
-//        try
-//        {
-//            var schedule = db.ClassSchedules
-//                .Include(cs => cs.ClassSessions)
-//                .FirstOrDefault(cs => cs.Id == id);
-
-//            if (schedule == null)
-//            {
-//                return NotFound();
-//            }
-
-//            // Format the cancellation reason
-//            var reason = string.IsNullOrWhiteSpace(cancellationReason) 
-//                ? "Schedule removed by administrator" 
-//                : cancellationReason.Trim();
-
-//            // Mark all associated class sessions as cancelled
-//            foreach (var session in schedule.ClassSessions.ToList())
-//            {
-//                // Mark as cancelled
-//                session.IsCancelled = true;
-//                session.CancellationReason = reason;
-//            }
-
-//            // Mark the schedule as inactive (soft delete) instead of removing it
-//            schedule.Status = "Inactive";
-
-//            // Save changes
-//            db.SaveChanges();
-
-//            TempData["Success"] = "Class schedule deactivated successfully. All associated sessions have been marked as cancelled.";
-//            return RedirectToAction("ClassroomDetails", new { id = classroomId });
-//        }
-//        catch (Exception ex)
-//        {
-//            TempData["Error"] = $"Error deactivating class schedule: {ex.Message}";
-//            return RedirectToAction("ClassroomDetails", new { id = classroomId });
-//        }
-//    }
-//}
-
-using Demo.Models;
+﻿using Demo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -1729,26 +136,6 @@ public class AdminController : Controller
         string newId = $"{yearPrefix}{rolePrefix}{sequenceNumberFormatted}";
 
         return newId;
-    }
-
-    //// USER REGISTRATION - GET METHODS
-
-    //[Authorize(Roles = "Admin")]
-    //public IActionResult ManageUserMenu()
-    //{
-    //    return View("~/Views/Admin/User/ManageUserMenu.cshtml");
-    //}
-
-    [Authorize(Roles = "Admin")]
-    public IActionResult SignUpStudent()
-    {
-        var model = new StudentSignUpVM
-        {
-            Id = GenerateUserId("Student"),
-            Role = "Student",
-            EnrollmentDate = DateOnly.FromDateTime(DateTime.Today)
-        };
-        return View("~/Views/Admin/User/SignUpStudent.cshtml", model);
     }
 
     [Authorize(Roles = "Admin")]
@@ -1889,7 +276,6 @@ public class AdminController : Controller
                         Status = s.Status,
                         Age = s.Age,
                         Grade = s.Grade,
-                        Stream = s.Stream
                     }).ToList();
                     break;
 
@@ -2048,7 +434,6 @@ public class AdminController : Controller
                         Gender = student.Gender,
                         PhotoPath = student.PhotoPath,
                         Grade = student.Grade,
-                        Stream = student.Stream,
                         EnrollmentDate = student.EnrollmentDate,
                         ParentPhone = student.ParentPhone,
                         ParentEmail = student.ParentEmail,
@@ -2131,7 +516,6 @@ public class AdminController : Controller
                         Phone = student.Phone,
                         Gender = student.Gender,
                         Grade = student.Grade != 0 ? student.Grade : 7,
-                        Stream = student.Stream ?? "A",
                         EnrollmentDate = student.EnrollmentDate != default ? student.EnrollmentDate : DateOnly.FromDateTime(DateTime.Today),
                         ParentPhone = student.ParentPhone ?? "",
                         ParentEmail = student.ParentEmail ?? ""
@@ -2222,7 +606,6 @@ public class AdminController : Controller
                     student.Gender = model.Gender;
                     student.Status = model.Status;
                     student.Grade = model.Grade ?? 7;
-                    student.Stream = model.Stream ?? "A";
                     student.EnrollmentDate = model.EnrollmentDate ?? DateOnly.FromDateTime(DateTime.Today);
                     student.ParentPhone = model.ParentPhone ?? "";
                     student.ParentEmail = model.ParentEmail ?? "";
@@ -2294,7 +677,6 @@ public class AdminController : Controller
                     Role = "Student",
                     Status = "Active",
                     Grade = vm.Grade,
-                    Stream = vm.Stream,
                     ParentPhone = vm.ParentPhone,
                     ParentEmail = vm.ParentEmail,
                     EnrollmentDate = vm.EnrollmentDate
@@ -2557,7 +939,6 @@ public class AdminController : Controller
                     Name = s.Student.Name,
                     Email = s.Student.Email,
                     Grade = s.Student.Grade,
-                    Stream = s.Student.Stream,
                     EnrollmentDate = s.Student.EnrollmentDate
                 }).ToList(),
                 // Get the schedules from ClassSchedule, not ClassSession directly
@@ -2579,35 +960,6 @@ public class AdminController : Controller
         return View("~/Views/Admin/Classes/ViewClasses.cshtml", classrooms);
     }
 
-    //// POST: Admin/UpdateClassroom
-    //[HttpPost]
-    //public IActionResult UpdateClassroom(int classroomId, int academicYear, string status)
-    //{
-    //    try
-    //    {
-    //        var classroom = db.Classrooms.Find(classroomId);
-    //        if (classroom == null)
-    //        {
-    //            return NotFound();
-    //        }
-
-    //        // Update properties
-    //        classroom.Year = new DateOnly(academicYear, 1, 1);
-    //        classroom.Status = status;
-
-    //        db.SaveChanges();
-
-    //        TempData["Success"] = "Classroom information updated successfully.";
-    //        return RedirectToAction("ClassroomDetails", new { id = classroomId });
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        TempData["Error"] = $"Error updating classroom: {ex.Message}";
-    //        return RedirectToAction("ClassroomDetails", new { id = classroomId });
-    //    }
-    //}
-
-    // GET: Admin/ClassroomDetails/5
     public IActionResult ClassroomDetails(int id)
     {
         var classroom = db.Classrooms
@@ -2656,7 +1008,6 @@ public class AdminController : Controller
                 Name = s.Student.Name,
                 Email = s.Student.Email,
                 Grade = s.Student.Grade,
-                Stream = s.Student.Stream,
                 EnrollmentDate = s.Student.EnrollmentDate
             }).ToList()
         };
@@ -2664,43 +1015,37 @@ public class AdminController : Controller
         return View("~/Views/Admin/Classes/ClassroomDetails.cshtml", viewModel);
     }
 
-    // POST: Admin/UpdateClassroom
-    [HttpPost]
-    public IActionResult UpdateClassroom(int classroomId, int academicYear, string status)
+// POST: Admin/UpdateClassroom
+[HttpPost]
+public IActionResult UpdateClassroom(int classroomId, string gradeCode, int academicYear, string status)
+{
+    try
     {
-        try
+        var classroom = db.Classrooms.Find(classroomId);
+        if (classroom == null)
         {
-            var classroom = db.Classrooms.Find(classroomId);
-            if (classroom == null)
-            {
-                return NotFound();
-            }
-
-            // Update properties
-            classroom.Year = new DateOnly(academicYear, 1, 1);
-            classroom.Status = status;
-
-            db.SaveChanges();
-
-            TempData["Success"] = "Classroom information updated successfully.";
-            return RedirectToAction("ClassroomDetails", new { id = classroomId });
+            return NotFound();
         }
-        catch (Exception ex)
-        {
-            TempData["Error"] = $"Error updating classroom: {ex.Message}";
-            return RedirectToAction("ClassroomDetails", new { id = classroomId });
-        }
+
+        // Update properties
+        classroom.GradeCode = gradeCode;
+        classroom.Year = new DateOnly(academicYear, 1, 1);
+        classroom.Status = status;
+
+        db.SaveChanges();
+
+        TempData["Success"] = "Classroom information updated successfully.";
+        return RedirectToAction("ClassroomDetails", new { id = classroomId });
     }
+    catch (Exception ex)
+    {
+        TempData["Error"] = $"Error updating classroom: {ex.Message}";
+        return RedirectToAction("ClassroomDetails", new { id = classroomId });
+    }
+}
 
-    //=============================================================================
-    // STUDENT MANAGEMENT
-    //=============================================================================
-
-    // STUDENT LISTING & FILTERING
-
-    // GET: Admin/GetStudentsByGrade
     [HttpGet]
-    public IActionResult GetStudentsByGrade(int? grade = null, string stream = null, string gradeCode = null, bool usePartialView = false)
+    public IActionResult GetStudentsByGrade(int? grade = null, string gradeCode = null, bool usePartialView = false)
     {
         try
         {
@@ -2713,20 +1058,19 @@ public class AdminController : Controller
                     if (int.TryParse(match.Groups[1].Value, out var parsedGrade))
                     {
                         grade = parsedGrade;
-                        stream = match.Groups[2].Value;
                     }
                 }
             }
 
-            if (!grade.HasValue || string.IsNullOrEmpty(stream))
+            if (!grade.HasValue)
             {
                 return usePartialView
                     ? PartialView("_StudentList", new List<StudentSelectVM>())
-                    : Json(new { error = "Invalid grade or stream", count = 0, students = Array.Empty<object>() });
+                    : Json(new { error = "Invalid grade", count = 0, students = Array.Empty<object>() });
             }
 
             var students = db.Students
-                .Where(s => s.Grade == grade.Value && s.Stream == stream && s.Status == "Active")
+                .Where(s => s.Grade == grade.Value && s.Status == "Active")
                 .ToList();
 
             if (usePartialView)
@@ -2737,7 +1081,6 @@ public class AdminController : Controller
                     Name = s.Name,
                     Email = s.Email,
                     Grade = s.Grade,
-                    Stream = s.Stream,
                     EnrollmentDate = s.EnrollmentDate,
                     IsSelected = false
                 }).ToList();
@@ -2766,9 +1109,9 @@ public class AdminController : Controller
         }
     }
 
-    // GET: Admin/FilterStudents
+    // In FilterStudents method (around line 1993)
     [HttpGet]
-    public IActionResult FilterStudents(int classroomId, int? grade = null, string stream = null, string search = null)
+    public IActionResult FilterStudents(int classroomId, int? grade = null, string search = null)
     {
         try
         {
@@ -2787,11 +1130,6 @@ public class AdminController : Controller
                 query = query.Where(s => s.Grade == grade.Value);
             }
 
-            if (!string.IsNullOrEmpty(stream))
-            {
-                query = query.Where(s => s.Stream == stream);
-            }
-
             if (!string.IsNullOrEmpty(search))
             {
                 query = query.Where(s => s.Name.Contains(search) || s.Id.Contains(search) || s.Email.Contains(search));
@@ -2805,7 +1143,6 @@ public class AdminController : Controller
                     Name = s.Name,
                     Email = s.Email,
                     Grade = s.Grade,
-                    Stream = s.Stream,
                     EnrollmentDate = s.EnrollmentDate,
                     IsSelected = false
                 })
@@ -2820,9 +1157,7 @@ public class AdminController : Controller
         }
     }
 
-    // STUDENT ASSIGNMENT TO CLASSES
-
-    // GET: Admin/AddStudentsToClass/
+    // In AddStudentsToClass method (around line 1935)
     public IActionResult AddStudentsToClass(int id)
     {
         // Get the classroom
@@ -2851,25 +1186,17 @@ public class AdminController : Controller
                 Name = s.Name,
                 Email = s.Email,
                 Grade = s.Grade,
-                Stream = s.Stream,
                 EnrollmentDate = s.EnrollmentDate,
                 IsSelected = false
             })
             .ToList();
 
-        // Get list of unique grades and streams for filtering
+        // Get list of unique grades for filtering
         var availableGrades = db.Students
             .Where(s => s.Status == "Active")
             .Select(s => s.Grade)
             .Distinct()
             .OrderBy(g => g)
-            .ToList();
-
-        var availableStreams = db.Students
-            .Where(s => s.Status == "Active")
-            .Select(s => s.Stream)
-            .Distinct()
-            .OrderBy(s => s)
             .ToList();
 
         var viewModel = new AddStudentsToClassroomVM
@@ -2880,7 +1207,6 @@ public class AdminController : Controller
             CurrentStudentsCount = classroom.Students.Count,
             AvailableStudents = availableStudents,
             AvailableGrades = availableGrades,
-            AvailableStreams = availableStreams
         };
 
         return View("~/Views/Admin/Classes/AddStudentsToClass.cshtml", viewModel);
@@ -3690,6 +2016,93 @@ public class AdminController : Controller
             .ToList();
     }
 
+    // GET: Admin/GetTimetableForWeek
+    [HttpGet]
+    public IActionResult GetTimetableForWeek(int classroomId, string weekStartDate)
+    {
+        try
+        {
+            if (!DateTime.TryParse(weekStartDate, out DateTime startDate))
+            {
+                startDate = DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek); // Default to current week's Sunday
+            }
+
+            // Get the term that includes this week
+            var weekEndDate = startDate.AddDays(6);
+            var currentTerm = db.Terms
+                .Where(t => t.StartDate <= DateOnly.FromDateTime(weekEndDate) &&
+                            t.EndDate >= DateOnly.FromDateTime(startDate))
+                .FirstOrDefault();
+
+            // Set the week start date for the view
+            ViewBag.CurrentDisplayDate = startDate;
+
+            // Get schedules for this classroom
+            var schedules = db.ClassSchedules
+                .Where(cs => cs.ClassroomId == classroomId && cs.Status == "Active")
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Teacher)
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.Term)
+                .ToList();
+
+            // Get active sessions for this specific week
+            var weekSessions = db.ClassSessions
+                .Where(cs => cs.ClassroomId == classroomId &&
+                            cs.SessionDate >= DateOnly.FromDateTime(startDate) &&
+                            cs.SessionDate <= DateOnly.FromDateTime(weekEndDate) &&
+                            !cs.IsCancelled)
+                .Include(cs => cs.ClassSchedule)
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Teacher)
+                .ToList();
+
+            // Create view models from both regular schedules and any special sessions
+            var scheduleVMs = schedules.Select(cs => new ClassScheduleVM
+            {
+                Id = cs.Id,
+                DayOfWeek = cs.DayOfWeek,
+                StartTime = cs.StartTime,
+                EndTime = cs.EndTime,
+                SubjectName = cs.Subject.Name,
+                TeacherName = cs.Teacher.Name,
+                TermName = cs.Term.Name,
+                ClassroomGradeCode = cs.Classroom.GradeCode,
+                Status = cs.Status
+            }).ToList();
+
+            // Special handling for sessions that have different teachers than their schedules
+            foreach (var session in weekSessions)
+            {
+                // Find any sessions that were modified and are different from their schedule
+                if (session.TeacherId != session.ClassSchedule.TeacherId ||
+                    session.SubjectId != session.ClassSchedule.SubjectId)
+                {
+                    // Create a special schedule representation for this modified session
+                    scheduleVMs.Add(new ClassScheduleVM
+                    {
+                        Id = session.ClassScheduleId,
+                        DayOfWeek = session.SessionDate.DayOfWeek,
+                        StartTime = session.ClassSchedule.StartTime,
+                        EndTime = session.ClassSchedule.EndTime,
+                        SubjectName = session.Subject.Name,
+                        TeacherName = session.Teacher.Name, // Use the session's teacher
+                        TermName = session.ClassSchedule.Term.Name,
+                        ClassroomGradeCode = session.Classroom.GradeCode,
+                        Status = "Active"
+                    });
+                }
+            }
+
+            return PartialView("_TimeTablePartial", scheduleVMs);
+        }
+        catch (Exception ex)
+        {
+            // Return an error partial
+            return PartialView("_ErrorPartial", $"Error loading timetable: {ex.Message}");
+        }
+    }
+
     // Helper method to check for schedule conflicts
     private bool HasScheduleConflict(int classroomId, string teacherId, DayOfWeek dayOfWeek,
     TimeSpan startTime, TimeSpan endTime, int? currentScheduleId = null)
@@ -3870,10 +2283,10 @@ public class AdminController : Controller
             if (session == null)
             {
                 TempData["Error"] = "Session not found.";
-                return RedirectToAction("ViewClasses");
+                return RedirectToAction("ViewSessions");
             }
 
-            // Update session properties
+            // Update session properties directly - no new schedule creation
             session.SubjectId = model.SubjectId;
             session.TeacherId = model.TeacherId;
             session.SessionDate = model.SessionDate;
@@ -3891,39 +2304,25 @@ public class AdminController : Controller
                         startTime >= TimeSpan.FromHours(7) &&
                         endTime <= TimeSpan.FromHours(19))
                     {
-                        // Only update the class schedule if this session uses a unique one
-                        // or if this is the only session using this schedule
-                        var sessionsWithSameSchedule = db.ClassSessions
-                            .Where(cs => cs.ClassScheduleId == session.ClassScheduleId)
-                            .Count();
-
-                        if (sessionsWithSameSchedule == 1)
+                        // Option 1: Just update the times directly on this session
+                        // Create a detached one-off schedule just for this session
+                        var specialSchedule = new ClassSchedule
                         {
-                            // Update the existing schedule
-                            session.ClassSchedule.StartTime = startTime;
-                            session.ClassSchedule.EndTime = endTime;
-                        }
-                        else
-                        {
-                            // Create a new schedule just for this session
-                            var newSchedule = new ClassSchedule
-                            {
-                                TermId = session.ClassSchedule.TermId,
-                                ClassroomId = session.ClassroomId,
-                                SubjectId = model.SubjectId,
-                                TeacherId = model.TeacherId,
-                                DayOfWeek = session.SessionDate.DayOfWeek,
-                                StartTime = startTime,
-                                EndTime = endTime,
-                                Status = "Active"
-                            };
+                            TermId = session.ClassSchedule.TermId,
+                            ClassroomId = session.ClassroomId,
+                            SubjectId = model.SubjectId,
+                            TeacherId = model.TeacherId,
+                            DayOfWeek = session.SessionDate.DayOfWeek,
+                            StartTime = startTime,
+                            EndTime = endTime,
+                            Status = "Active"
+                        };
 
-                            db.ClassSchedules.Add(newSchedule);
-                            db.SaveChanges();
+                        db.ClassSchedules.Add(specialSchedule);
+                        db.SaveChanges();
 
-                            // Update the session to use the new schedule
-                            session.ClassScheduleId = newSchedule.Id;
-                        }
+                        // Link this session to the new schedule
+                        session.ClassScheduleId = specialSchedule.Id;
                     }
                     else
                     {
@@ -3936,7 +2335,7 @@ public class AdminController : Controller
 
             TempData["Success"] = "Class session updated successfully.";
 
-            // Redirect back to the classroom details page
+            // Redirect back to the sessions view
             return RedirectToAction("ViewSessions");
         }
         catch (Exception ex)

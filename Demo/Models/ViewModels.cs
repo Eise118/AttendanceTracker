@@ -54,11 +54,6 @@ public class StudentSignUpVM : BaseUserVM
     public int Grade { get; set; }
     
     [Required]
-    [RegularExpression("^[A-G]$", ErrorMessage = "Stream must be a letter between A and G.")]
-
-    public string Stream { get; set; }
-    
-    [Required]
     [DataType(DataType.Date)]
     public DateOnly EnrollmentDate { get; set; } = DateOnly.FromDateTime(DateTime.Today);
     
@@ -170,7 +165,6 @@ public class StudentSelectVM
     public string Name { get; set; }
     public string? Email { get; set; }
     public int Grade { get; set; }
-    public string Stream { get; set; }
     public DateOnly EnrollmentDate { get; set; }
     public bool IsSelected { get; set; }
 }
@@ -241,7 +235,6 @@ public class StudentVM
     public string Name { get; set; }
     public string Email { get; set; }
     public int Grade { get; set; }
-    public string Stream { get; set; }
     public DateOnly EnrollmentDate { get; set; }
 }
 
@@ -351,7 +344,6 @@ public class AddStudentsToClassroomVM
     public List<string> SelectedStudentIds { get; set; } = [];
     
     public List<int> AvailableGrades { get; set; } = [];
-    public List<string> AvailableStreams { get; set; } = [];
 }
 
 // View model for editing a class schedule
@@ -511,7 +503,6 @@ public class UserSummaryVM
     public string? Department { get; set; }        // For teachers
     public string? Qualifications { get; set; }    // For teachers
     public int? Grade { get; set; }                // For students
-    public string? Stream { get; set; }            // For students
 }
 
 public class UserDetailsVM
@@ -535,7 +526,6 @@ public class UserDetailsVM
 
     // Student-specific properties
     public int? Grade { get; set; }
-    public string? Stream { get; set; }
     public DateOnly? EnrollmentDate { get; set; }
     public string? ParentPhone { get; set; }
     public string? ParentEmail { get; set; }
@@ -578,7 +568,6 @@ public class EditUserVM
 
     // Student-specific properties
     public int? Grade { get; set; }
-    public string? Stream { get; set; }
     public DateOnly? EnrollmentDate { get; set; }
     public string? ParentPhone { get; set; }
     public string? ParentEmail { get; set; }

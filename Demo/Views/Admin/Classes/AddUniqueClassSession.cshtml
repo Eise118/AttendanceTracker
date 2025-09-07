@@ -9,27 +9,24 @@
     <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
 }
 
+<div class="mt-4">
+    <a asp-action="ViewClasses" class="btn btn-outline-secondary">Back to Class Management</a>
+</div>
+
 <div class="container mt-4">
-    <div class="mb-4">
-        <a asp-action="ViewClasses" class="btn btn-outline-secondary">Back to Class Management</a>
-    </div>
-
-    <br>
-    <div class="info-alert">
-        <i class="fas fa-info-circle"></i> This form is to create a one-time special class session
-    </div>
-
     <form asp-action="AddUniqueClassSession" method="post" class="schedule-form">
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
         <div class="row">
             <div class="col-md-6">
                 <div class="card schedule-card">
                     <div class="card-header">
-                        <h3>Session Details</h3>
+                        <h3>Special Class Details</h3>
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
                             <label asp-for="ClassroomId" class="form-label">Classroom</label>
-                            <select asp-for="ClassroomId" class="form-select" asp-items="Model.AvailableClassrooms">
+                            <select asp-for="ClassroomId" asp-items="Model.AvailableClassrooms" class="form-select">
                                 <option value="">-- Select Classroom --</option>
                             </select>
                             <span asp-validation-for="ClassroomId" class="text-danger validation-error"></span>
@@ -37,7 +34,7 @@
 
                         <div class="mb-3">
                             <label asp-for="SubjectId" class="form-label">Subject</label>
-                            <select asp-for="SubjectId" class="form-select" asp-items="Model.AvailableSubjects">
+                            <select asp-for="SubjectId" asp-items="Model.AvailableSubjects" class="form-select">
                                 <option value="">-- Select Subject --</option>
                             </select>
                             <span asp-validation-for="SubjectId" class="text-danger validation-error"></span>
@@ -65,12 +62,12 @@
             <div class="col-md-6">
                 <div class="card schedule-card">
                     <div class="card-header">
-                        <h3>Session Schedule</h3>
+                        <h3>Session Details</h3>
                     </div>
                     <div class="card-body">
                         <div class="mb-3">
-                            <label asp-for="SessionDate" class="form-label">Date</label>
-                            <input asp-for="SessionDate" type="date" class="form-control" />
+                            <label asp-for="SessionDate" class="form-label">Session Date</label>
+                            <input asp-for="SessionDate" class="form-control" type="date" />
                             <span asp-validation-for="SessionDate" class="text-danger validation-error"></span>
                         </div>
 
@@ -78,7 +75,7 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label asp-for="StartTime" class="form-label">Start Time</label>
-                                    <input asp-for="StartTime" type="time" class="form-control time-input" min="08:00" max="17:30" />
+                                    <input asp-for="StartTime" class="form-control time-input" type="time" min="08:00" max="17:30" />
                                     <small class="form-text">Must be between 8:00 AM and 5:30 PM</small>
                                     <span asp-validation-for="StartTime" class="text-danger validation-error"></span>
                                 </div>
@@ -86,11 +83,15 @@
                             <div class="col-md-6">
                                 <div class="mb-3">
                                     <label asp-for="EndTime" class="form-label">End Time</label>
-                                    <input asp-for="EndTime" type="time" class="form-control time-input" min="08:30" max="18:00" />
+                                    <input asp-for="EndTime" class="form-control time-input" type="time" min="08:30" max="18:00" />
                                     <small class="form-text">Must be between 8:30 AM and 6:00 PM</small>
                                     <span asp-validation-for="EndTime" class="text-danger validation-error"></span>
                                 </div>
                             </div>
+                        </div>
+
+                        <div class="info-alert">
+                            <i class="fa fa-info-circle"></i> Special class sessions are one-time occurrences that don't follow the regular weekly schedule.
                         </div>
                     </div>
                 </div>
@@ -98,7 +99,7 @@
         </div>
 
         <div class="form-buttons">
-            <button type="submit" class="btn btn-schedule-primary">Create Special Class Session</button>
+            <button type="submit" class="btn btn-schedule-primary">Add Special Session</button>
             <a asp-action="ViewClasses" class="btn btn-schedule-secondary ms-2">Cancel</a>
         </div>
     </form>

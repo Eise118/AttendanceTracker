@@ -4,14 +4,20 @@
     ViewData["Title"] = "Add Classroom";
 }
 
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
+}
+
+
 <div class="container mt-4">
-    
-    <form asp-action="AddClasses" method="post" id="addClassroomForm">
+    <form asp-action="AddClasses" method="post" id="addClassroomForm" class="schedule-form">
         <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-        
+
         <div class="row">
             <div class="col-md-5">
-                <div class="card">
+                <br>
+                <div class="card schedule-card">
                     <div class="card-header">
                         <h3>Classroom Details</h3>
                     </div>
@@ -19,60 +25,34 @@
                         <div class="mb-3">
                             <label asp-for="GradeCode" class="form-label">Grade Code</label>
                             <input asp-for="GradeCode" id="GradeCode" class="form-control" placeholder="e.g., 7A, 8B" />
-                            <span asp-validation-for="GradeCode" class="text-danger"></span>
-                            <small class="text-muted">Format: Grade number followed by section letter (A-G)</small>
+                            <span asp-validation-for="GradeCode" class="text-danger validation-error"></span>
+                            <small class="form-text">Format: Grade number followed by section letter (A-G)</small>
                         </div>
-                        
+
                         <div class="mb-3">
                             <label asp-for="AcademicYear" class="form-label">Academic Year</label>
                             <select asp-for="AcademicYear" asp-items="Model.AvailableYears" class="form-select">
                                 <option value="">-- Select Academic Year --</option>
                             </select>
-                            <span asp-validation-for="AcademicYear" class="text-danger"></span>
+                            <span asp-validation-for="AcademicYear" class="text-danger validation-error"></span>
                         </div>
 
-                        <div class="alert alert-info">
+                        <div class="info-alert">
                             <i class="fa fa-info-circle"></i> Enter a grade code (like 7A) to find students in that grade.
                         </div>
                     </div>
                 </div>
             </div>
-            
-            <div class="col-md-7">
-                <div class="card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <h3>Add Students</h3>
-                        <div>
-                            <button type="button" id="selectAll" class="btn btn-sm btn-outline-primary">Select All</button>
-                            <button type="button" id="deselectAll" class="btn btn-sm btn-outline-secondary">Deselect All</button>
-                        </div>
-                    </div>
-                    <div class="card-body">
-                        <br><br>
-                        <div id="gradePrompt" class="alert alert-info">
-                            Enter a Grade Code to find available students.
-                        </div>
-                        
-                        <div id="studentList" class="mt-3" style="display: none;">
-                            <!-- This is where the student list partial will be loaded -->
-                        </div>
-                        
-                        <div id="selectedCount" class="mt-2 text-muted">
-                            0 students selected
-                        </div>
 
-                    </div>
-                </div>
-            </div>
+     
         </div>
-        
-        <br><br>
-        <div class="mt-4 text-end">
-            <button type="submit" class="btn btn-primary" style="background-color:forestgreen">
+
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-schedule-primary">
                 <i class="fa fa-save"></i> Create Classroom
             </button>
-            <a asp-action="ViewClasses" class="btn btn-outline-secondary" style="background-color:darkred">
-                <i class="fa fa-arrow-left" ></i> Back to Classrooms
+            <a asp-action="ViewClasses" class="btn btn-schedule-secondary ms-2">
+                <i class="fa fa-arrow-left"></i> Back to Classrooms
             </a>
         </div>
     </form>
@@ -80,6 +60,4 @@
 
 @section Scripts {
     <script src="~/js/adminScript.js"></script>
-    <script src="~/js/app.js"></script>
-
 }

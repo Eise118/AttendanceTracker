@@ -40,6 +40,18 @@ function showNotification(message, type = 'info') {
     setTimeout(() => $(`#${notificationId}`).alert('close'), 5000);
 }
 
+// Show error message
+function showErrorMessage(message) {
+    const alertHtml = `
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    `;
+
+    $('#alertContainer').html(alertHtml);
+}
+
 // Load students via AJAX
 function loadStudentsByGradeAndStream(grade, stream, gradeCode, usePartialView = true) {
     console.log(`Loading students: grade=${grade}, stream=${stream}, gradeCode=${gradeCode}`);
@@ -72,6 +84,79 @@ function loadStudentsByGradeAndStream(grade, stream, gradeCode, usePartialView =
                 </div>
             `);
         }
+    });
+}
+
+// Time validation for class scheduling
+function validateClassTimes() {
+    const startTimeInput = document.querySelector('input[type="time"][name="StartTime"]');
+    const endTimeInput = document.querySelector('input[type="time"][name="EndTime"]');
+
+    if (!startTimeInput || !endTimeInput) return;
+
+    function validateTimes() {
+        const startTime = startTimeInput.value;
+        const endTime = endTimeInput.value;
+
+        if (!startTime || !endTime) return;
+
+        // Convert to minutes for easy comparison
+        const startMinutes = convertTimeToMinutes(startTime);
+        const endMinutes = convertTimeToMinutes(endTime);
+
+        // Check if start time is before 8 AM
+        if (startMinutes < 480) { // 8:00 AM = 8*60 = 480 minutes
+            alert('Classes must start at or after 8:00 AM');
+            startTimeInput.value = '08:00';
+            return false;
+        }
+
+        // Check if end time is after 6 PM
+        if (endMinutes > 1080) { // 6:00 PM = 18*60 = 1080 minutes
+            alert('Classes must end at or before 6:00 PM');
+            endTimeInput.value = '18:00';
+            return false;
+        }
+
+        // Check if duration is less than 30 minutes
+        if (endMinutes - startMinutes < 30) {
+            alert('Class duration must be at least 30 minutes');
+            return false;
+        }
+
+        return true;
+    }
+
+    function convertTimeToMinutes(timeString) {
+        const [hours, minutes] = timeString.split(':').map(Number);
+        return hours * 60 + minutes;
+    }
+
+    // Add event listeners
+    startTimeInput.addEventListener('change', validateTimes);
+    endTimeInput.addEventListener('change', validateTimes);
+
+    // Initial validation
+    validateTimes();
+
+    // Add form submit validation
+    const form = startTimeInput.closest('form');
+    if (form) {
+        form.addEventListener('submit', function (e) {
+            if (!validateTimes()) {
+                e.preventDefault();
+            }
+        });
+    }
+}
+
+// Utilities for table filtering
+function filterTable(tableId, searchTerm) {
+    const searchTermLower = searchTerm.toLowerCase();
+
+    $(`#${tableId} tbody tr`).each(function () {
+        const rowText = $(this).text().toLowerCase();
+        $(this).toggle(rowText.indexOf(searchTermLower) > -1);
     });
 }
 
@@ -281,6 +366,157 @@ function initTeacherSearch() {
     }
 }
 
+// ==================== Timetable Management ====================
+
+// Initialize timetable weekly pagination
+function initTimetablePagination() {
+    const timetableContainer = document.getElementById('timetableContainer');
+    if (!timetableContainer) return;
+
+    // Get classroom ID from data attribute
+    const classroomId = timetableContainer.dataset.classroomId;
+
+    let currentDate = new Date();
+
+    // Initialize week display
+    updateWeekDisplay(currentDate);
+
+    // Previous week button
+    document.getElementById('prevWeekBtn')?.addEventListener('click', () => {
+        currentDate.setDate(currentDate.getDate() - 7);
+        updateWeekDisplay(currentDate);
+        loadTimetableForWeek(currentDate, classroomId);
+    });
+
+    // Next week button
+    document.getElementById('nextWeekBtn')?.addEventListener('click', () => {
+        currentDate.setDate(currentDate.getDate() + 7);
+        updateWeekDisplay(currentDate);
+        loadTimetableForWeek(currentDate, classroomId);
+    });
+
+    // Reset to current week
+    document.getElementById('resetWeekBtn')?.addEventListener('click', () => {
+        currentDate = new Date();
+        updateWeekDisplay(currentDate);
+        loadTimetableForWeek(currentDate, classroomId);
+    });
+
+    // Enable tooltips for timetable classes
+    initTimetableTooltips();
+
+    function updateWeekDisplay(date) {
+        const weekStart = getWeekStartDate(date);
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+
+        // Format dates
+        const formattedStart = formatDate(weekStart, { month: 'short', day: 'numeric' });
+        const formattedEnd = formatDate(weekEnd, { month: 'short', day: 'numeric', year: 'numeric' });
+
+        // Update displays
+        const weekRangeDisplay = document.getElementById('weekRangeDisplay');
+        if (weekRangeDisplay) {
+            weekRangeDisplay.textContent = `${formattedStart} - ${formattedEnd}`;
+        }
+
+        const currentWeekDisplay = document.getElementById('currentWeekDisplay');
+        if (currentWeekDisplay) {
+            const today = new Date();
+            const todayStr = formatDate(today, { weekday: 'long', month: 'short', day: 'numeric' });
+
+            // Compare if we're viewing the current week or another week
+            const currentWeek = isSameWeek(today, date);
+
+            if (currentWeek) {
+                currentWeekDisplay.textContent = `Current Week (${todayStr})`;
+                document.getElementById('resetWeekBtn').classList.add('d-none');
+            } else {
+                currentWeekDisplay.textContent = `Week of ${formattedStart}`;
+                document.getElementById('resetWeekBtn').classList.remove('d-none');
+            }
+        }
+    }
+
+    function getWeekStartDate(date) {
+        const result = new Date(date);
+        const day = result.getDay(); // 0 = Sunday, 1 = Monday, etc.
+        result.setDate(result.getDate() - day); // Move to Sunday
+        return result;
+    }
+
+    function isSameWeek(date1, date2) {
+        const week1Start = getWeekStartDate(date1);
+        const week2Start = getWeekStartDate(date2);
+        return week1Start.getTime() === week2Start.getTime();
+    }
+
+    function formatDate(date, options = {}) {
+        return new Intl.DateTimeFormat('en-US', options).format(date);
+    }
+
+    function loadTimetableForWeek(date, classroomId) {
+        // Show loading state
+        $('#timetableContainer').html('<div class="text-center my-5"><div class="spinner-border text-primary"></div><p class="mt-3">Loading timetable...</p></div>');
+
+        const weekStart = getWeekStartDate(date);
+
+        // AJAX call to get timetable for the specific week
+        $.ajax({
+            url: '/Admin/GetTimetableForWeek',
+            type: 'GET',
+            data: {
+                classroomId: classroomId,
+                weekStartDate: weekStart.toISOString().split('T')[0]
+            },
+            success: function (data) {
+                $('#timetableContainer').html(data);
+                initTimetableTooltips();
+            },
+            error: function (xhr, status, error) {
+                console.error('Error loading timetable:', error);
+                $('#timetableContainer').html(`
+                    <div class="alert alert-danger">
+                        <i class="fa fa-exclamation-circle me-2"></i>
+                        Failed to load timetable for selected week. Please try again.
+                    </div>
+                `);
+            }
+        });
+    }
+}
+
+// Initialize tooltips for timetable elements
+function initTimetableTooltips() {
+    // Remove any existing tooltips first
+    const tooltips = document.querySelectorAll('.tooltip');
+    tooltips.forEach(tooltip => tooltip.remove());
+
+    // Initialize tooltips on timetable classes
+    const timetableClasses = document.querySelectorAll('.timetable-class');
+    if (timetableClasses.length > 0 && typeof bootstrap !== 'undefined') {
+        timetableClasses.forEach(element => {
+            new bootstrap.Tooltip(element);
+        });
+    }
+
+    // Set up hover behavior for short duration classes
+    const shortClasses = document.querySelectorAll('.timetable-class[data-duration="short"]');
+    shortClasses.forEach(element => {
+        element.addEventListener('mouseenter', function () {
+            this.style.height = 'auto';
+            this.style.zIndex = '100';
+        });
+
+        element.addEventListener('mouseleave', function () {
+            this.style.height = '';
+            this.style.zIndex = '';
+        });
+    });
+}
+
+// ==================== Classroom Management ====================
+
 // Initialize classroom details page functionality
 function initClassroomDetailsPage() {
     console.log('Initializing classroom details page');
@@ -288,7 +524,7 @@ function initClassroomDetailsPage() {
     // Toggle students list
     $('#toggleStudentsList').on('click', function () {
         $('#studentsList').slideToggle();
-        $(this).find('i').toggleClass('fa-chevron-down fa-chevron-up');
+        $(this).find('.toggle-icon').toggleClass('fa-chevron-down fa-chevron-up');
     });
 
     // Edit classroom toggle
@@ -304,14 +540,70 @@ function initClassroomDetailsPage() {
         $('#classroomViewMode').show();
     });
 
-    // Delete schedule functionality
+    // Grade code validation
+    $('#gradeCode').on('input', function() {
+        const input = $(this).val();
+        const pattern = /^\d{1,2}[A-G]$/;
+        
+        if (!pattern.test(input)) {
+            $(this).addClass('is-invalid');
+        } else {
+            $(this).removeClass('is-invalid');
+        }
+    });
+
+    // Form submit validation
+    $('#editClassroomForm').on('submit', function(e) {
+        const gradeCode = $('#gradeCode').val();
+        const pattern = /^\d{1,2}[A-G]$/;
+        
+        if (!pattern.test(gradeCode)) {
+            e.preventDefault();
+            showNotification('Invalid grade code format. Use a number followed by a letter A-G (e.g., 7A)', 'danger');
+            return false;
+        }
+        
+        return true;
+    });
+
+    // Initialize timetable pagination
+    initTimetablePagination();
+    
+    // Modal management for schedule deletion
+    initScheduleDeletionModal();
+}
+
+// Separate function for modal management to keep code organized
+function initScheduleDeletionModal() {
+    if (!$('#deleteScheduleModal').length) return;
+
+    // Store schedule data when delete button is clicked
     $('.delete-schedule').on('click', function () {
         const scheduleId = $(this).data('id');
         const classroomId = $(this).data('classroom-id');
+        const dayText = $(this).closest('tr').find('td:first').text();
+        const timeText = $(this).closest('tr').find('td:eq(1)').text();
+        const subjectText = $(this).closest('tr').find('td:eq(2)').text();
 
-        // Store for form submission
+        // Store data for form submission
         $('#deleteScheduleModal').data('schedule-id', scheduleId);
         $('#deleteScheduleModal').data('classroom-id', classroomId);
+        
+        // Display schedule info in the modal
+        $('#scheduleInfoText').text(`${dayText} at ${timeText} - ${subjectText}`);
+        
+        // Ensure modal is properly shown
+        $('#deleteScheduleModal').modal('show');
+    });
+
+    // Handle modal hidden event for proper cleanup
+    $('#deleteScheduleModal').on('hidden.bs.modal', function () {
+        // Reset the form when modal is closed
+        $('#cancellationReason').val('');
+        
+        // Remove any lingering backdrops
+        $('.modal-backdrop').remove();
+        $('body').removeClass('modal-open').css('padding-right', '');
     });
 
     // Confirm delete button
@@ -320,119 +612,70 @@ function initClassroomDetailsPage() {
         const classroomId = $('#deleteScheduleModal').data('classroom-id');
         const reason = $('#cancellationReason').val();
 
-        // Create form
-        const form = $('<form>')
-            .attr('method', 'post')
-            .attr('action', '/Admin/DeleteClassSchedule')
-            .append($('<input>').attr({ type: 'hidden', name: 'id', value: scheduleId }))
-            .append($('<input>').attr({ type: 'hidden', name: 'classroomId', value: classroomId }))
-            .append($('<input>').attr({ type: 'hidden', name: 'cancellationReason', value: reason }));
+        // Hide modal first to prevent UI issues
+        $('#deleteScheduleModal').modal('hide');
+        
+        // Small delay to ensure modal is hidden before form submission
+        setTimeout(() => {
+            // Create and submit form
+            const form = $('<form>')
+                .attr('method', 'post')
+                .attr('action', '/Admin/DeleteClassSchedule')
+                .append($('<input>').attr({ type: 'hidden', name: 'id', value: scheduleId }))
+                .append($('<input>').attr({ type: 'hidden', name: 'classroomId', value: classroomId }))
+                .append($('<input>').attr({ type: 'hidden', name: 'cancellationReason', value: reason }));
 
-        // Append to body and submit
-        $('body').append(form);
-        form[0].submit();
+            // Append to body and submit
+            $('body').append(form);
+            form[0].submit();
+        }, 300);
+    });
+    
+    // Also handle ESC key and backdrop clicks
+    $(document).on('click', '.modal-backdrop', function() {
+        $('#deleteScheduleModal').modal('hide');
     });
 }
 
-// User Management Functions
-function loadUserData(role) {
-    $.ajax({
-        url: '/Admin/GetUsersList',
-        type: 'GET',
-        data: { role: role },
-        success: function (data) {
-            populateUserTable(data, role);
-        },
-        error: function (xhr, status, error) {
-            showErrorMessage('Error loading ' + role + ' data: ' + error);
+// ==================== Session Management ====================
+
+// Session management
+function initSessionManagement() {
+    // Clear saved filters when "Clear" button is clicked
+    $('.clear-filters-btn').on('click', function () {
+        localStorage.removeItem('sessionFilters');
+    });
+}
+
+// Session management page initialization
+function initSessionManagePage() {
+    console.log("Initializing session management page...");
+
+    // Time editing functionality
+    $('.edit-time-btn').on('click', function () {
+        $('.time-display').hide();
+        $('.time-edit').show();
+    });
+
+    $('.cancel-time-edit').on('click', function (e) {
+        e.preventDefault();
+        $('.time-edit').hide();
+        $('.time-display').show();
+    });
+
+    // Toggle cancellation section
+    $('#cancelSessionToggle').on('change', function () {
+        if ($(this).is(':checked')) {
+            $('#cancellationSection').removeClass('d-none');
+        } else {
+            $('#cancellationSection').addClass('d-none');
         }
     });
 }
 
-function populateUserTable(users, role) {
-    if (!users || users.length === 0) {
-        $(`#${role}sTableBody`).html(`<tr><td colspan="6" class="text-center">No ${role}s found</td></tr>`);
-        return;
-    }
+// ==================== User Management ====================
 
-    let html = '';
-
-    users.forEach(function (user) {
-        const statusClass = user.status === 'Active' ? 'status-active' : 'status-inactive';
-
-        html += `<tr>
-            <td>${user.id}</td>
-            <td>${user.name}</td>
-            <td>${user.email}</td>`;
-
-        // Add role-specific columns
-        if (role === 'student') {
-            html += `<td>${user.grade}${user.stream}</td>`;
-        } else if (role === 'teacher') {
-            html += `<td>${user.department || 'Not assigned'}</td>`;
-        }
-
-        html += `<td><span class="status-badge ${statusClass}">${user.status}</span></td>
-            <td class="admin-btn-group">
-                <a href="/Admin/UserDetails?id=${user.id}&role=${role}" class="admin-btn admin-btn-info">
-                    <i class="fas fa-eye"></i>
-                </a>
-                <a href="/Admin/EditUser?id=${user.id}&role=${role}" class="admin-btn admin-btn-primary">
-                    <i class="fas fa-edit"></i>
-                </a>
-            </td>
-        </tr>`;
-    });
-
-    $(`#${role}sTableBody`).html(html);
-}
-
-function filterTable(tableId, searchTerm) {
-    const searchTermLower = searchTerm.toLowerCase();
-
-    $(`#${tableId} tbody tr`).each(function () {
-        const rowText = $(this).text().toLowerCase();
-        $(this).toggle(rowText.indexOf(searchTermLower) > -1);
-    });
-}
-
-// Initialize users tab functionality
-function initUserTabs() {
-    // Load data when tab is shown
-    $('#userTabs button').on('click', function (e) {
-        const role = $(this).attr('id').split('-')[0]; // Extract 'students', 'teachers', 'admins'
-        if (role) {
-            loadUserData(role.substring(0, role.length - 1)); // Remove 's' to get 'student', 'teacher', 'admin'
-        }
-    });
-
-    // Search functionality for each tab
-    $('#studentSearch, #teacherSearch, #adminSearch').on('input', function () {
-        const role = $(this).attr('id').replace('Search', ''); // Extract 'student', 'teacher', 'admin'
-        filterTable(`${role}sTable`, $(this).val());
-    });
-
-    // Load initial data for the active tab
-    const activeTabId = $('#userTabs button.active').attr('id');
-    if (activeTabId) {
-        const role = activeTabId.split('-')[0];
-        loadUserData(role.substring(0, role.length - 1));
-    }
-}
-
-// Show error message
-function showErrorMessage(message) {
-    const alertHtml = `
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    `;
-
-    $('#alertContainer').html(alertHtml);
-}
-
-// User Management Module
+// User management module
 const userManagement = {
     init: function () {
         // Only initialize if we're on the ManageUsers page
@@ -582,12 +825,12 @@ const userManagement = {
                 <td>${user.name}</td>
                 <td>${user.email}</td>`;
 
-            // Add role-specific column
-            if (role === 'student') {
-                html += `<td>${user.grade || ''}${user.stream || ''}</td>`;
-            } else if (role === 'teacher') {
-                html += `<td>${user.department || 'Not assigned'}</td>`;
-            }
+// Add role-specific column
+if (role === 'student') {
+    html += `<td>${user.grade || ''}${user.stream || ''}</td>`;
+} else if (role === 'teacher') {
+    html += `<td>${user.department || 'Not assigned'}</td>`;
+}
 
             html += `
                 <td><span class="status-badge ${statusClass}">${user.status}</span></td>
@@ -647,7 +890,7 @@ const userManagement = {
     }
 };
 
-// UserList module - handles functionality for the UserList.cshtml page
+// UserList module
 const userListModule = {
     init: function () {
         // Only initialize if we're on the UserList page
@@ -771,6 +1014,7 @@ const userListModule = {
             }
 
             html += `
+
                 <td><span class="status-badge ${statusClass}">${user.status}</span></td>
                 <td>
                     <div class="admin-btn-group">
@@ -819,44 +1063,8 @@ const userListModule = {
     }
 };
 
-// Session management
-function initSessionManagement() {
-    
-    // Clear saved filters when "Clear" button is clicked
-    $('.clear-filters-btn').on('click', function() {
-        localStorage.removeItem('sessionFilters');
-    });
-    
-}
-
-// Session management page initialization
-function initSessionManagePage() {
-    console.log("Initializing session management page...");
-    
-    // Time editing functionality
-    $('.edit-time-btn').on('click', function() {
-        $('.time-display').hide();
-        $('.time-edit').show();
-    });
-    
-    $('.cancel-time-edit').on('click', function(e) {
-        e.preventDefault();
-        $('.time-edit').hide();
-        $('.time-display').show();
-    });
-    
-    // Toggle cancellation section
-    $('#cancelSessionToggle').on('change', function() {
-        if ($(this).is(':checked')) {
-            $('#cancellationSection').removeClass('d-none');
-        } else {
-            $('#cancellationSection').addClass('d-none');
-        }
-    });
-}
-
-// Execute when document is ready
-$(function() {
+// ==================== Document Ready ====================
+$(function () {
     console.log("Admin features initialising...");
 
     // Shared bindings
@@ -893,91 +1101,10 @@ $(function() {
     if ($('#filterForm').length) {
         initSessionManagement();
     }
+
+    // Initialize classroom details page if we're on that page
+    if ($('#timetableContainer').length) {
+        console.log('Found timetable container, initializing timetable pagination');
+        initTimetablePagination();
+    }
 });
-
-function validateClassTimes() {
-    const startTimeInput = document.querySelector('input[type="time"][name="StartTime"]');
-    const endTimeInput = document.querySelector('input[type="time"][name="EndTime"]');
-    
-    if (!startTimeInput || !endTimeInput) return;
-    
-    function validateTimes() {
-        const startTime = startTimeInput.value;
-        const endTime = endTimeInput.value;
-        
-        if (!startTime || !endTime) return;
-        
-        // Convert to minutes for easy comparison
-        const startMinutes = convertTimeToMinutes(startTime);
-        const endMinutes = convertTimeToMinutes(endTime);
-        
-        // Check if start time is before 8 AM
-        if (startMinutes < 480) { // 8:00 AM = 8*60 = 480 minutes
-            alert('Classes must start at or after 8:00 AM');
-            startTimeInput.value = '08:00';
-            return false;
-        }
-        
-        // Check if end time is after 6 PM
-        if (endMinutes > 1080) { // 6:00 PM = 18*60 = 1080 minutes
-            alert('Classes must end at or before 6:00 PM');
-            endTimeInput.value = '18:00';
-            return false;
-        }
-        
-        // Check if duration is less than 30 minutes
-        if (endMinutes - startMinutes < 30) {
-            alert('Class duration must be at least 30 minutes');
-            return false;
-        }
-        
-        return true;
-    }
-    
-    function convertTimeToMinutes(timeString) {
-        const [hours, minutes] = timeString.split(':').map(Number);
-        return hours * 60 + minutes;
-    }
-    
-    // Add event listeners
-    startTimeInput.addEventListener('change', validateTimes);
-    endTimeInput.addEventListener('change', validateTimes);
-    
-    // Initial validation
-    validateTimes();
-    
-    // Add form submit validation
-    const form = startTimeInput.closest('form');
-    if (form) {
-        form.addEventListener('submit', function(e) {
-            if (!validateTimes()) {
-                e.preventDefault();
-            }
-        });
-    }
-}
-
-// Initialize time editing for session management
-function initSessionEdit() {
-    // Time editing functionality for session management
-    $('.edit-time-btn').on('click', function() {
-        $('.time-display').hide();
-        $('.time-edit').show();
-    });
-    
-    $('.cancel-time-edit').on('click', function(e) {
-        e.preventDefault();
-        $('.time-edit').hide();
-        $('.time-display').show();
-    });
-    
-    // Toggle cancellation section
-    $('#cancelSessionToggle').on('change', function() {
-        if ($(this).is(':checked')) {
-            $('#cancellationSection').removeClass('d-none');
-        } else {
-            $('#cancellationSection').addClass('d-none');
-        }
-    });
-}
-
