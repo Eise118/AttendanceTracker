@@ -391,7 +391,7 @@ public partial class ClassSessionDetailVM
     public string Status => GetSessionStatus();
     public string TimeDisplay => $"{StartTime.ToString(@"hh\:mm")} - {EndTime.ToString(@"hh\:mm")}";
 
-    private string GetSessionStatus()
+    public string GetSessionStatus()
     {
         var now = DateTime.Now.TimeOfDay;
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -640,10 +640,12 @@ public class AttendanceRecordDetailVM
     public int Id { get; set; }
     public DateTime Date { get; set; }
     public string Status { get; set; }
-    public string? Reason { get; set; }
+    public string Reason { get; set; }
     public int ClassroomId { get; set; }
     public string SubjectName { get; set; }
     public string GradeCode { get; set; }
+    public string TeacherName { get; set; }
+    public string SessionPeriod { get; set; } 
 }
 
 public class StudentAttendanceOverviewVM

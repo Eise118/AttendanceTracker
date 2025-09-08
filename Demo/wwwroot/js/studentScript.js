@@ -87,17 +87,114 @@ $(document).ready(function () {
     // Run initial filtering in case there are pre-selected values
     filterAttendanceRecords();
 
-    function initializeAttendanceCalendar() {
-        // This would be a more complex implementation using a jQuery calendar plugin
-        console.log('Calendar view initialized');
+    // ==========================================
+    // TIMETABLE FUNCTIONALITY FROM VIEWCLASSES.CSHTML
+    // ==========================================
+    
+    // Initialize timetable if the timetable container exists
+    if ($('#timetableContainer').length) {
+        initializeTimetable();
+    }
 
-        // Example implementation with a hypothetical calendar plugin:
-        // $('#attendanceCalendar').calendar({
-        //     events: attendanceEvents,
-        //     onDayClick: function(date) {
-        //         showAttendanceDetails(date);
-        //     }
-        // });
+    function initializeTimetable() {
+        // Variables to track week navigation
+        let currentDisplayDate = new Date();
+        const studentId = $('#timetableContainer').data('student-id');
+
+        // Initialize with current week
+        const today = new Date();
+        currentDisplayDate = new Date(today);
+        currentDisplayDate.setDate(today.getDate() - today.getDay()); // Get Sunday
+
+        // Load timetable when page loads to ensure special sessions are shown
+        updateTimetable(currentDisplayDate);
+
+        // Button event handlers
+        $('#prevWeekBtn').on('click', function () {
+            currentDisplayDate.setDate(currentDisplayDate.getDate() - 7);
+            updateTimetable(currentDisplayDate);
+        });
+
+        $('#nextWeekBtn').on('click', function () {
+            currentDisplayDate.setDate(currentDisplayDate.getDate() + 7);
+            updateTimetable(currentDisplayDate);
+        });
+
+        $('#resetWeekBtn').on('click', function () {
+            const today = new Date();
+            currentDisplayDate = new Date(today);
+            currentDisplayDate.setDate(today.getDate() - today.getDay()); // Get Sunday
+            updateTimetable(currentDisplayDate);
+        });
+    }
+
+    // Function to update timetable for a given week
+    function updateTimetable(weekStartDate) {
+        const studentId = $('#timetableContainer').data('student-id');
+        const dateStr = formatDateForApi(weekStartDate);
+
+        // Show loading indicator
+        $('#timetableContainer').html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading timetable...</p></div>');
+
+        // Make AJAX request to get timetable
+        $.ajax({
+            url: '/Student/GetTimetableForWeek',
+            type: 'GET',
+            data: {
+                studentId: studentId,
+                weekStartDate: dateStr
+            },
+            success: function(html) {
+                $('#timetableContainer').html(html);
+
+                // Show reset button if not on current week
+                const today = new Date();
+                const currentWeekStart = new Date(today);
+                currentWeekStart.setDate(today.getDate() - today.getDay()); // Get Sunday
+
+                const isCurrentWeek = 
+                    weekStartDate.getFullYear() === currentWeekStart.getFullYear() && 
+                    weekStartDate.getMonth() === currentWeekStart.getMonth() && 
+                    weekStartDate.getDate() === currentWeekStart.getDate();
+
+                $('#resetWeekBtn').toggleClass('d-none', isCurrentWeek);
+
+                // Update week display
+                const weekEndDate = new Date(weekStartDate);
+                weekEndDate.setDate(weekStartDate.getDate() + 6);
+
+                const options = { month: 'short', day: 'numeric' };
+                const weekDisplayText = `${weekStartDate.toLocaleDateString('en-US', options)} - ${weekEndDate.toLocaleDateString('en-US', options)}`;
+                $('#currentWeekDisplay').text(weekDisplayText);
+
+                // Update schedule details table to include special sessions
+                updateScheduleDetails(dateStr);
+            },
+            error: function(xhr, status, error) {
+                $('#timetableContainer').html(`<div class="alert alert-danger">Error loading timetable: ${error}</div>`);
+            }
+        });
+    }
+
+    // Function to update schedule details
+    function updateScheduleDetails(weekStartDate) {
+        const studentId = $('#timetableContainer').data('student-id');
+        
+        // Make AJAX request to get schedule details (including special sessions)
+        $.ajax({
+            url: '/Student/GetScheduleDetails',
+            type: 'GET',
+            data: {
+                studentId: studentId,
+                weekStartDate: weekStartDate
+            },
+            success: function(html) {
+                $('#scheduleDetailsTable').html(html);
+            },
+            error: function(xhr, status, error) {
+                console.error('Error updating schedule details:', error);
+            }
+        });
     }
 
     // Variables to track week navigation
@@ -168,6 +265,9 @@ $(document).ready(function () {
                     $('#resetWeekBtn').addClass('d-none');
                 }
 
+                // Update schedule details to include special sessions
+                updateScheduleDetails(formattedDate);
+
                 // Initialize tooltips
                 $('[data-bs-toggle="tooltip"]').tooltip();
             },
@@ -215,7 +315,7 @@ $(document).ready(function () {
         if (weekStart.getTime() === currentWeekStartDate.getTime()) {
             $('#currentWeekDisplay').text('Current Week');
         } else {
-            $('#currentWeekDisplay').text('');
+            $('#currentWeekDisplay').text(weekRangeStr);
         }
     }
 

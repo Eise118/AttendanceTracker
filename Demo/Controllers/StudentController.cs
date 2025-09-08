@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Demo.Models;
 using Demo.Services; // Add this using directive
 using System.Security.Claims;
+using X.PagedList;
+using X.PagedList.Extensions;
 
 namespace Demo.Controllers;
 
@@ -157,7 +159,7 @@ public class StudentController : Controller
         return RedirectToAction("ViewAttendance");
     }
 
-    public IActionResult ViewAttendance()
+    public IActionResult ViewAttendance(string date = null, string subject = "all", string status = "all", int page = 1)
     {
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrEmpty(studentId))
@@ -172,14 +174,21 @@ public class StudentController : Controller
             .Where(c => c.Status == "Active")
             .ToList();
 
+        // Get current date for filtering out future sessions
+        var currentDate = DateOnly.FromDateTime(DateTime.Today);
+
+        // Get attendance summaries
         var attendanceSummaries = new List<ClassAttendanceSummaryVM>();
 
         foreach (var classroom in classrooms)
         {
-            // Get all class sessions for this classroom
+            // Get all class sessions for this classroom UP TO CURRENT DATE
             var sessions = db.ClassSessions
                 .Include(cs => cs.Subject)
-                .Where(cs => cs.ClassroomId == classroom.Id && !cs.IsCancelled)
+                .Include(cs => cs.Teacher)
+                .Where(cs => cs.ClassroomId == classroom.Id &&
+                      !cs.IsCancelled &&
+                      cs.SessionDate <= currentDate) // Only include sessions up to current date
                 .ToList();
 
             if (!sessions.Any())
@@ -188,20 +197,25 @@ public class StudentController : Controller
             // Get attendance records for this student in these sessions
             var attendanceRecords = db.AttendanceRecords
                 .Where(ar => ar.StudentId == studentId &&
-                      sessions.Select(s => s.Id).Contains(ar.ClassSessionId))
+                       sessions.Select(s => s.Id).Contains(ar.ClassSessionId))
                 .ToList();
 
+            // Calculate stats - only counting recorded attendance
             int totalSessions = sessions.Count;
             int presentCount = attendanceRecords.Count(ar => ar.Status == "Present");
             int lateCount = attendanceRecords.Count(ar => ar.Status == "Late");
-            int absentCount = totalSessions - (presentCount + lateCount);
+            int absentCount = attendanceRecords.Count(ar => ar.Status == "Absent");
 
-            // Calculate attendance percentage (present + late count as attended)
-            double attendancePercentage = totalSessions > 0
-                ? Math.Round(((double)(presentCount + lateCount) / totalSessions) * 100, 1)
+            // No longer calculating missing records as "Absent"
+            // Now absentCount is only explicitly marked absences
+
+            // Calculate attendance percentage based on recorded attendance only
+            int recordedSessions = presentCount + lateCount + absentCount;
+            double attendancePercentage = recordedSessions > 0
+                ? Math.Round(((double)(presentCount + lateCount) / recordedSessions) * 100, 1)
                 : 0;
 
-            var subjectName = sessions.First().Subject.Name;
+            var subjectName = sessions.FirstOrDefault()?.Subject?.Name ?? "Unknown Subject";
 
             attendanceSummaries.Add(new ClassAttendanceSummaryVM
             {
@@ -216,14 +230,51 @@ public class StudentController : Controller
             });
         }
 
-        // Get detailed attendance records for all classes
-        var detailedAttendance = db.AttendanceRecords
+        // Get detailed attendance records with filters
+        var query = db.AttendanceRecords
             .Include(ar => ar.ClassSession)
                 .ThenInclude(cs => cs.Subject)
             .Include(ar => ar.ClassSession)
                 .ThenInclude(cs => cs.Classroom)
+            .Include(ar => ar.ClassSession)
+                .ThenInclude(cs => cs.Teacher)
+            .Include(ar => ar.ClassSession)
+                .ThenInclude(cs => cs.ClassSchedule)
             .Where(ar => ar.StudentId == studentId)
-            .OrderByDescending(ar => ar.Date)
+            .AsQueryable();
+
+        // Apply date filter if specified
+        if (!string.IsNullOrEmpty(date) && DateTime.TryParse(date, out DateTime filterDate))
+        {
+            var dateOnly = DateOnly.FromDateTime(filterDate);
+            query = query.Where(ar => DateOnly.FromDateTime(ar.Date) == dateOnly);
+            ViewBag.SelectedDate = filterDate;
+        }
+
+        // Apply subject filter if specified
+        if (!string.IsNullOrEmpty(subject) && subject != "all")
+        {
+            query = query.Where(ar => ar.ClassSession.Subject.Name == subject);
+            ViewBag.SelectedSubject = subject;
+        }
+
+        // Apply status filter if specified
+        if (!string.IsNullOrEmpty(status) && status != "all")
+        {
+            query = query.Where(ar => ar.Status == status);
+            ViewBag.SelectedStatus = status;
+        }
+
+        // Get total count before pagination
+        int totalRecords = query.Count();
+        ViewBag.TotalRecords = totalRecords;
+
+        // Apply ordering
+        query = query.OrderByDescending(ar => ar.Date);
+
+        // Convert to view model with pagination
+        const int pageSize = 10;
+        var records = query
             .Select(ar => new AttendanceRecordDetailVM
             {
                 Id = ar.Id,
@@ -232,17 +283,18 @@ public class StudentController : Controller
                 Reason = ar.Reason,
                 ClassroomId = ar.ClassSession.ClassroomId,
                 SubjectName = ar.ClassSession.Subject.Name,
-                GradeCode = ar.ClassSession.Classroom.GradeCode
+                GradeCode = ar.ClassSession.Classroom.GradeCode,
+                TeacherName = ar.ClassSession.Teacher.Name,
+                // Fix the TimeSpan formatting issue with a safer approach
+                SessionPeriod = $"{ar.ClassSession.ClassSchedule.StartTime.Hours:D2}:{ar.ClassSession.ClassSchedule.StartTime.Minutes:D2} - " +
+                                $"{ar.ClassSession.ClassSchedule.EndTime.Hours:D2}:{ar.ClassSession.ClassSchedule.EndTime.Minutes:D2}"
             })
-            .ToList();
+            .ToPagedList(page, pageSize);
 
-        var viewModel = new StudentAttendanceOverviewVM
-        {
-            ClassAttendanceSummaries = attendanceSummaries,
-            DetailedAttendanceRecords = detailedAttendance
-        };
+        // Store attendance summaries in ViewBag
+        ViewBag.AttendanceSummaries = attendanceSummaries;
 
-        return View(viewModel);
+        return View(records);
     }
 
     // GET: Student/GetTimetableForWeek
@@ -418,6 +470,104 @@ public class StudentController : Controller
 
             // Return a user-friendly error message
             return PartialView("_ErrorPartial", $"Error loading timetable: {ex.Message}");
+        }
+    }
+    // GET: Student/GetScheduleDetails
+    public IActionResult GetScheduleDetails(string studentId, string weekStartDate)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(studentId))
+            {
+                studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (string.IsNullOrEmpty(studentId))
+                {
+                    return Content("<tr><td colspan='5' class='text-center'>Student ID not found</td></tr>", "text/html");
+                }
+            }
+
+            DateOnly startDate;
+            if (!DateOnly.TryParse(weekStartDate, out startDate))
+            {
+                startDate = DateOnly.FromDateTime(DateTime.Today);
+            }
+
+            var endDate = startDate.AddDays(6);
+
+            // Get all the student's classrooms
+            var classrooms = db.ClassroomStudents
+                .Where(cs => cs.StudentId == studentId)
+                .Select(cs => cs.Classroom)
+                .Where(c => c.Status == "Active")
+                .ToList();
+
+            if (!classrooms.Any())
+            {
+                return Content("<tr><td colspan='5' class='text-center'>You're not enrolled in any active classes</td></tr>", "text/html");
+            }
+
+            var classroomIds = classrooms.Select(c => c.Id).ToList();
+            var daysOfWeek = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+            var html = "";
+
+            // Get both regular schedules and special sessions for this week
+            var regularSchedules = db.ClassSchedules
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Teacher)
+                .Include(cs => cs.Classroom)
+                .Where(cs => classroomIds.Contains(cs.ClassroomId) &&
+                        cs.Status == "Active" &&
+                        cs.Term.StartDate <= endDate &&
+                        cs.Term.EndDate >= startDate)
+                .ToList();
+
+            // Get all special sessions for this week (explicitly scheduled sessions)
+            var specialSessions = db.ClassSessions
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Teacher)
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.ClassSchedule)
+                .Where(cs => classroomIds.Contains(cs.ClassroomId) &&
+                        cs.SessionDate >= startDate &&
+                        cs.SessionDate <= endDate &&
+                        !cs.IsCancelled &&
+                        (cs.ClassSchedule.Status == "Special" || cs.ClassSchedule.Status == "SpecialSession"))
+                .ToList();
+
+            // Process regular schedules
+            foreach (var schedule in regularSchedules.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime))
+            {
+                html += $@"<tr class='schedule-row' data-classroom-id='{schedule.ClassroomId}'>
+                    <td>{daysOfWeek[(int)schedule.DayOfWeek]}</td>
+                    <td>{schedule.StartTime.ToString(@"hh\:mm")} - {schedule.EndTime.ToString(@"hh\:mm")}</td>
+                    <td>{schedule.Subject?.Name ?? "Unknown"}</td>
+                    <td>{schedule.Classroom?.GradeCode ?? "Unknown"}</td>
+                    <td>{schedule.Teacher?.Name ?? "Unknown"}</td>
+                  </tr>";
+            }
+
+            // Process special sessions
+            foreach (var session in specialSessions.OrderBy(s => s.SessionDate).ThenBy(s => s.ClassSchedule.StartTime))
+            {
+                html += $@"<tr class='schedule-row special-session' data-classroom-id='{session.ClassroomId}'>
+                    <td>{daysOfWeek[(int)session.SessionDate.DayOfWeek]} <span class='badge bg-primary'>Special</span></td>
+                    <td>{session.ClassSchedule.StartTime.ToString(@"hh\:mm")} - {session.ClassSchedule.EndTime.ToString(@"hh\:mm")}</td>
+                    <td>{session.Subject?.Name ?? "Unknown"}</td>
+                    <td>{session.Classroom?.GradeCode ?? "Unknown"}</td>
+                    <td>{session.Teacher?.Name ?? "Unknown"}</td>
+                  </tr>";
+            }
+
+            if (string.IsNullOrEmpty(html))
+            {
+                html = "<tr><td colspan='5' class='text-center'>No schedules found for this week</td></tr>";
+            }
+
+            return Content(html, "text/html");
+        }
+        catch (Exception ex)
+        {
+            return Content($"<tr><td colspan='5' class='text-danger'>Error loading schedule: {ex.Message}</td></tr>", "text/html");
         }
     }
 }

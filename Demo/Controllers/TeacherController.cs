@@ -414,21 +414,20 @@ public class TeacherController : Controller
         // Separate current/upcoming from past sessions
         var allUpcomingAndCurrentSessions = allSessions
             .Where(s => s.SessionDate >= today && !s.IsCancelled)
-            .Select(s => {
-                return new ClassSessionDetailVM
-                {
-                    SessionId = s.Id,
-                    ClassroomId = s.ClassroomId,
-                    GradeCode = s.Classroom.GradeCode,
-                    SessionDate = s.SessionDate,
-                    StartTime = s.ClassSchedule.StartTime,
-                    EndTime = s.ClassSchedule.EndTime,
-                    SubjectName = s.Subject.Name,
-                    SubjectId = s.SubjectId,
-                    IsCancelled = s.IsCancelled,
-                    CancellationReason = s.CancellationReason,
-                    HasAttendanceRecords = sessionsWithAttendance.ContainsKey(s.Id) && sessionsWithAttendance[s.Id] > 0
-                };
+            .Select(s => new ClassSessionDetailVM
+            {
+                SessionId = s.Id,
+                ClassroomId = s.ClassroomId,
+                GradeCode = s.Classroom.GradeCode,
+                SessionDate = s.SessionDate,
+                StartTime = s.ClassSchedule.StartTime,
+                EndTime = s.ClassSchedule.EndTime,
+                SubjectName = s.Subject.Name,
+                SubjectId = s.SubjectId,
+                IsCancelled = s.IsCancelled,
+                CancellationReason = s.CancellationReason,
+                HasAttendanceRecords = sessionsWithAttendance.ContainsKey(s.Id) && sessionsWithAttendance[s.Id] > 0
+                // Status is automatically calculated by the property's getter
             })
             .OrderBy(s => s.SessionDate)
             .ThenBy(s => s.StartTime)
@@ -1114,7 +1113,7 @@ public class TeacherController : Controller
                         isCancelled = s.IsCancelled,
                         cancellationReason = s.CancellationReason,
                         hasAttendanceRecords = sessionAttendance.Any(),
-                        status = sessionDetail.Status, // Include the calculated status
+                        status = sessionDetail.GetSessionStatus(), // Use a method to calculate the status
                         stats = new
                         {
                             present = presentCount,

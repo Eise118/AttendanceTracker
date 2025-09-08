@@ -59,11 +59,29 @@
                         string statusText = "Upcoming";
                         string badgeClass = "bg-secondary";
 
-                        if (session.Status == "Today" || session.Status == "In Progress")
+                        bool isToday = session.SessionDate == DateOnly.FromDateTime(DateTime.Now);
+                        bool isInProgress = isToday && 
+                                            DateTime.Now.TimeOfDay >= session.StartTime && 
+                                            DateTime.Now.TimeOfDay <= session.EndTime;
+                        bool isLaterToday = isToday && DateTime.Now.TimeOfDay < session.StartTime;
+                        
+                        if (isInProgress)
                         {
-                            statusClass = session.Status.ToLower().Replace(" ", "-");
-                            statusText = session.Status;
-                            badgeClass = session.Status == "Today" ? "bg-success" : "bg-danger";
+                            statusClass = "in-progress";
+                            statusText = "In Progress";
+                            badgeClass = "bg-danger";
+                        }
+                        else if (isLaterToday)
+                        {
+                            statusClass = "today";
+                            statusText = "Today";
+                            badgeClass = "bg-success";
+                        }
+                        else if (isToday)
+                        {
+                            statusClass = "completed";
+                            statusText = "Completed";
+                            badgeClass = "bg-secondary";
                         }
 
                         <div class="col-md-6 col-lg-4 mb-3">
