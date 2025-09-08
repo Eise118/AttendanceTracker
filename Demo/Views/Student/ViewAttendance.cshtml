@@ -1,10 +1,23 @@
 ﻿@model StudentAttendanceOverviewVM
+@using X.PagedList
+@using X.PagedList.Mvc.Core
 @{
     ViewData["Title"] = "My Attendance";
 }
 
+@section head {
+    <link rel="stylesheet" href="~/css/Student/ViewAttendanceStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/PagedList.css" asp-append-version="true">
+
+    <style>
+        .row{
+			background: #f8f9fa;
+			padding: 20px;
+		}
+    </style>
+}
+
 <div class="container py-4">
-    <h1 class="mb-4">My Attendance</h1>
 
     @if (TempData["Success"] != null)
     {
@@ -13,14 +26,6 @@
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     }
-
-    <div class="row mb-4">
-        <div class="col-md-6">
-            <a href="@Url.Action("MarkAttendance")" class="btn btn-primary">
-                <i class="fas fa-qrcode me-2"></i>Mark Attendance
-            </a>
-        </div>
-    </div>
 
     @if (!Model.ClassAttendanceSummaries.Any())
     {
@@ -34,15 +39,13 @@
         <div class="row">
             <!-- Attendance Summary Cards -->
             <div class="col-12">
-                <h2 class="h4 mb-3">Attendance by Class</h2>
                 <div class="row">
                     @foreach (var summary in Model.ClassAttendanceSummaries)
                     {
                         <div class="col-md-6 col-lg-4 mb-4">
                             <div class="card h-100 attendance-summary-card">
                                 <div class="card-header d-flex justify-content-between align-items-center">
-                                    <h5 class="card-title mb-0">@summary.SubjectName</h5>
-                                    <span class="badge bg-secondary">@summary.GradeCode</span>
+                                    <h2 class="h4 mb-3">Attendance by Class @summary.GradeCode</h2>
                                 </div>
                                 <div class="card-body">
                                     <div class="attendance-percentage mb-3 text-center">
@@ -82,17 +85,35 @@
                 <h2 class="h4 mb-3">Attendance History</h2>
                 <div class="card">
                     <div class="card-header bg-light">
-                        <div class="d-flex justify-content-between align-items-center">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap">
                             <div>
                                 <strong>Attendance Records</strong>
                             </div>
-                            <div>
-                                <select id="filterStatus" class="form-select form-select-sm">
-                                    <option value="all">All Records</option>
-                                    <option value="Present">Present</option>
-                                    <option value="Late">Late</option>
-                                    <option value="Absent">Absent</option>
-                                </select>
+                            <div class="d-flex mt-2 mt-md-0">
+                                <div class="me-2">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text">Date</span>
+                                        <input type="date" id="dateFilter" class="form-control">
+                                        <button class="btn btn-outline-secondary" type="button" id="clearDateFilter">Clear</button>
+                                    </div>
+                                </div>
+                                <div class="me-2">
+                                    <select id="filterSubject" class="form-select form-select-sm">
+                                        <option value="all">All Subjects</option>
+                                        @foreach (var subject in Model.ClassAttendanceSummaries.Select(s => s.SubjectName).Distinct())
+                                        {
+                                            <option value="@subject">@subject</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div>
+                                    <select id="filterStatus" class="form-select form-select-sm">
+                                        <option value="all">All Records</option>
+                                        <option value="Present">Present</option>
+                                        <option value="Late">Late</option>
+                                        <option value="Absent">Absent</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -108,10 +129,13 @@
                                         <th>Reason</th>
                                     </tr>
                                 </thead>
-                                <tbody>
+                                <tbody id="attendanceRecordsTable">
                                     @foreach (var record in Model.DetailedAttendanceRecords)
                                     {
-                                        <tr class="attendance-record" data-status="@record.Status">
+                                        <tr class="attendance-record" 
+                                            data-status="@record.Status" 
+                                            data-subject="@record.SubjectName" 
+                                            data-date="@record.Date.ToString("yyyy-MM-dd")">
                                             <td>@record.Date.ToString("MMM dd, yyyy h:mm tt")</td>
                                             <td>@record.SubjectName</td>
                                             <td>@record.GradeCode</td>
@@ -135,15 +159,19 @@
                                 </tbody>
                             </table>
                         </div>
-                        @if (!Model.DetailedAttendanceRecords.Any())
-                        {
-                            <div class="text-center py-4">
-                                <p class="text-muted mb-0">No attendance records found.</p>
-                            </div>
-                        }
+                        <div id="noRecordsMessage" class="text-center py-4 d-none">
+                            <p class="text-muted mb-0">No attendance records found for the selected filters.</p>
+                        </div>
+                    </div>
+                    <div class="card-footer" id="paginationContainer">
+                        <!-- Pagination will be inserted here by JavaScript -->
                     </div>
                 </div>
             </div>
         </div>
     }
 </div>
+
+@section Scripts {
+    <script src="~/js/studentScript.js" asp-append-version="true"></script>
+}

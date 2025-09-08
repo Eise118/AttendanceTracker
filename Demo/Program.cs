@@ -31,8 +31,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Helper>();
 
 // Add attendance codes dictionary as a singleton service
-builder.Services.AddSingleton<Dictionary<string, (int SessionId, DateTime Expiration)>>(
-    new Dictionary<string, (int SessionId, DateTime Expiration)>());
+builder.Services.AddSingleton<Demo.Services.AttendanceCodeService>();
 
 var app = builder.Build();
 app.UseHttpsRedirection();

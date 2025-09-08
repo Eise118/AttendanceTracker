@@ -31,9 +31,11 @@
                             <div class="input-group">
                                 <span class="input-group-text"><i class="fas fa-key"></i></span>
                                 <input asp-for="AttendanceCode" class="form-control form-control-lg text-center"
-                                       placeholder="Enter 6-digit code" maxlength="6" autocomplete="off">
+                                       placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}"
+                                       autocomplete="off">
                             </div>
                             <span asp-validation-for="AttendanceCode" class="text-danger"></span>
+                            <small class="form-text text-muted">Enter the 6-digit code provided by your teacher</small>
                         </div>
 
                         <div class="d-grid">

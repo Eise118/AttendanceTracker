@@ -1,7 +1,7 @@
 ﻿/* Attendance Circle Styling */
 .attendance-circle {
-    width: 120px;
-    height: 120px;
+    width: 80px;
+    height: 80px;
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -45,11 +45,6 @@
     transition: transform 0.2s;
 }
 
-.attendance-summary-card:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.15);
-}
-
 /* Badge styling */
 .badge {
     padding: 0.5em 0.75em;
@@ -65,4 +60,8 @@
 /* Filter styling */
 #filterStatus {
     min-width: 120px;
+}
+
+.attendance-stats .stat-value {
+    margin-top: 15px;
 }
