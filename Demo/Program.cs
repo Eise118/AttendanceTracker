@@ -30,30 +30,15 @@ builder.Services.AddHttpContextAccessor();
 //builder.Services.AddSingleton<Helper>();
 builder.Services.AddScoped<Helper>();
 
-// Add and configure web optimizer
-//builder.Services.AddWebOptimizer(pipeline =>
-//{
-//    pipeline.AddCssBundle("/bundle.css",
-//        "/css/pager.css",
-//        "/css/app.css"
-//    );
-
-//    pipeline.AddJavaScriptBundle("/bundle.js",
-//        "/js/jquery.min.js",
-//        "/js/jquery.unobtrusive-ajax.min.js",
-//        "/js/jquery.validate.min.js",
-//        "/js/jquery.validate.unobtrusive.min.js",
-//        "/js/app.js"
-//    );
-//});
+// Add attendance codes dictionary as a singleton service
+builder.Services.AddSingleton<Dictionary<string, (int SessionId, DateTime Expiration)>>(
+    new Dictionary<string, (int SessionId, DateTime Expiration)>());
 
 var app = builder.Build();
 app.UseHttpsRedirection();
 
-//app.UseWebOptimizer();
 app.UseStaticFiles();
 app.UseRouting();
-//app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();
 

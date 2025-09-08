@@ -603,24 +603,54 @@ public class ManageSessionVM
     public string? CancellationReason { get; set; }
 }
 
-// View model for the ViewSessions page
-//public class ViewSessionsVM
-//{
-//    public List<ClassSession> Sessions { get; set; } = [];
-//    public List<Classroom> Classrooms { get; set; } = [];
-//    public DateTime? SelectedDate { get; set; }
-//    public int? SelectedClassroomId { get; set; }
-//    public bool ShowCancelled { get; set; } = false;
+// Add these view models to ViewModels.cs
 
-//    // Pagination properties
-//    public int PageNumber { get; set; } = 1;
-//    public int PageSize { get; set; } = 10;
-//    public int TotalItems { get; set; }
-//    public int TotalPages { get; set; }
+public class MarkAttendanceVM
+{
+    [Required(ErrorMessage = "Attendance code is required")]
+    [StringLength(6, MinimumLength = 6, ErrorMessage = "Attendance code must be 6 characters")]
+    [RegularExpression(@"^[A-Z0-9]{6}$", ErrorMessage = "Attendance code can only contain uppercase letters and numbers")]
+    public string AttendanceCode { get; set; }
+}
 
-//    public bool HasPreviousPage => PageNumber > 1;
-//    public bool HasNextPage => PageNumber < TotalPages;
-//}
+public class ClassAttendanceSummaryVM
+{
+    public int ClassroomId { get; set; }
+    public string GradeCode { get; set; }
+    public string SubjectName { get; set; }
+    public int TotalSessions { get; set; }
+    public int PresentCount { get; set; }
+    public int LateCount { get; set; }
+    public int AbsentCount { get; set; }
+    public double AttendancePercentage { get; set; }
+
+    public string AttendanceStatus
+    {
+        get
+        {
+            if (AttendancePercentage >= 80) return "good";
+            if (AttendancePercentage >= 60) return "warning";
+            return "danger";
+        }
+    }
+}
+
+public class AttendanceRecordDetailVM
+{
+    public int Id { get; set; }
+    public DateTime Date { get; set; }
+    public string Status { get; set; }
+    public string? Reason { get; set; }
+    public int ClassroomId { get; set; }
+    public string SubjectName { get; set; }
+    public string GradeCode { get; set; }
+}
+
+public class StudentAttendanceOverviewVM
+{
+    public List<ClassAttendanceSummaryVM> ClassAttendanceSummaries { get; set; } = [];
+    public List<AttendanceRecordDetailVM> DetailedAttendanceRecords { get; set; } = [];
+}
 
 
 

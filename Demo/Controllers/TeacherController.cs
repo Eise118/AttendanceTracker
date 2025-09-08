@@ -1,4 +1,5 @@
 ﻿using Demo.Models;
+using Demo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -15,14 +16,14 @@ public class TeacherController : Controller
 {
     private readonly DB db;
     private readonly Helper hp;
+    private readonly Dictionary<int, (string Code, DateTime Expiration)> _attendanceCodes = new();
+    private readonly AttendanceCodeService _attendanceCodeService;
 
-    // this dictionary will store temporary attendance codes for sessions in memory
-    private static Dictionary<int, (string Code, DateTime Expiration)> _attendanceCodes = new();
-
-    public TeacherController(DB db, Helper hp)
+    public TeacherController(DB db, Helper hp, AttendanceCodeService attendanceCodeService)
     {
         this.db = db;
         this.hp = hp;
+        _attendanceCodeService = attendanceCodeService;
     }
 
     public IActionResult Index()
@@ -709,10 +710,6 @@ public class TeacherController : Controller
 
         try
         {
-            // Generate a random 6-digit code
-            var random = new Random();
-            var code = random.Next(100000, 999999).ToString();
-
             // Determine expiration time - either session end time or 15 minutes, whichever comes first
             var sessionEndTime = new DateTime(
                 DateTime.Now.Year, DateTime.Now.Month, DateTime.Now.Day,
@@ -723,8 +720,8 @@ public class TeacherController : Controller
             var fifteenMinutesFromNow = DateTime.Now.AddMinutes(15);
             var expirationTime = sessionEndTime < fifteenMinutesFromNow ? sessionEndTime : fifteenMinutesFromNow;
 
-            // Store code in memory
-            _attendanceCodes[sessionId] = (code, expirationTime);
+            // Generate and store code using service
+            string code = _attendanceCodeService.GenerateCodeForSession(sessionId, expirationTime);
 
             return Json(new
             {
@@ -809,9 +806,8 @@ public class TeacherController : Controller
         try
         {
             // Verify the code matches and is not expired
-            if (_attendanceCodes.TryGetValue(sessionId, out var codeInfo) &&
-                codeInfo.Code == code &&
-                codeInfo.Expiration > DateTime.Now)
+            if (_attendanceCodeService.TryValidateCode(code, out var sessionInfo) && 
+                sessionInfo.SessionId == sessionId)
             {
                 // Mark student as present
                 var attendanceRecord = db.AttendanceRecords

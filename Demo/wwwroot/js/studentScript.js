@@ -2,6 +2,20 @@ document.addEventListener('DOMContentLoaded', function () {
     $(document).ready(function() {
         console.log('Student features loaded');
         
+        // Attendance code formatting and validation
+        $('#AttendanceCode').on('input', function() {
+            // Convert to uppercase
+            $(this).val($(this).val().toUpperCase());
+            
+            // Remove non-alphanumeric characters
+            $(this).val($(this).val().replace(/[^A-Z0-9]/g, ''));
+            
+            // Limit to 6 characters
+            if ($(this).val().length > 6) {
+                $(this).val($(this).val().substring(0, 6));
+            }
+        });
+        
         // Attendance marking features
         $('#markAttendanceForm').on('submit', function(e) {
             const status = $('input[name="status"]:checked').val();
@@ -21,6 +35,23 @@ document.addEventListener('DOMContentLoaded', function () {
             return true;
         });
         
+        // Attendance history filter
+        $('#filterStatus').on('change', function() {
+            const filterValue = $(this).val();
+            
+            if (filterValue === 'all') {
+                $('.attendance-record').show();
+            } else {
+                $('.attendance-record').hide();
+                $(`.attendance-record[data-status="${filterValue}"]`).show();
+            }
+        });
+
+        // Calendar view for attendance history
+        if ($('#attendanceCalendar').length) {
+            initializeAttendanceCalendar();
+        }
+
         // Toggle reason field based on status
         $('input[name="status"]').on('change', function() {
             const status = $(this).val();
@@ -37,23 +68,6 @@ document.addEventListener('DOMContentLoaded', function () {
         
         // Initialize status field (in case of page reload)
         $('input[name="status"]:checked').trigger('change');
-
-        // Calendar view for attendance history
-        if ($('#attendanceCalendar').length) {
-            initializeAttendanceCalendar();
-        }
-
-        // Attendance history filter
-        $('#filterStatus').on('change', function() {
-            const filterValue = $(this).val();
-            
-            if (filterValue === 'all') {
-                $('.attendance-record').show();
-            } else {
-                $('.attendance-record').hide();
-                $(`.attendance-record[data-status="${filterValue}"]`).show();
-            }
-        });
 
         function initializeAttendanceCalendar() {
             // This would be a more complex implementation using a jQuery calendar plugin

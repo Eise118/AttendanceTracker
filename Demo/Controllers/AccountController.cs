@@ -126,11 +126,11 @@ public class AccountController : Controller
                 // Redirect based on Role
                 if (role == "Student")
                 {
-                    return RedirectToAction("Index", "Student");
+                    return RedirectToAction("ViewAttendance", "Student");
                 }
                 else if (role == "Teacher")
                 {
-                    return RedirectToAction("Index", "Teacher");
+                    return RedirectToAction("ViewSchedule", "Teacher");
                 }
                 else if (role == "Admin")
                 {
