@@ -141,21 +141,25 @@ function initSessionAttendance() {
     var $sessionData = $('#sessionData');
     if ($sessionData.length === 0) return;
 
+    // Fix: Parse the data attributes properly
     var sessionData = {
-        hasActiveCode: $sessionData.data('has-active-code'),
-        isCodeExpired: $sessionData.data('is-code-expired'),
+        hasActiveCode: $sessionData.data('has-active-code') === true || $sessionData.data('has-active-code') === "true",
+        isCodeExpired: $sessionData.data('is-code-expired') === true || $sessionData.data('is-code-expired') === "true",
         codeExpirationTime: $sessionData.data('code-expiration-time')
     };
+
+    console.log("Session data:", sessionData); // Add this line to debug
 
     // Set up expiration timer
     if (sessionData.hasActiveCode && !sessionData.isCodeExpired) {
         var expiryTime = new Date(sessionData.codeExpirationTime);
-        updateTimer();
-        var timerInterval = setInterval(updateTimer, 1000);
-
+        var timerInterval;
+        
         function updateTimer() {
             var now = new Date();
             var timeDiff = expiryTime - now;
+
+            console.log("Timer update: ", timeDiff); // Debug line
 
             if (timeDiff <= 0) {
                 clearInterval(timerInterval);
@@ -173,8 +177,12 @@ function initSessionAttendance() {
 
             $('#timer').text(minutes + ':' + seconds);
         }
+        
+        // Call immediately and then set interval
+        updateTimer();
+        timerInterval = setInterval(updateTimer, 1000);
     }
-
+    
     // Update status color when changed - use on() instead of change()
     $(document).on('change', '.attendance-status', function () {
         var $this = $(this);
@@ -697,6 +705,7 @@ function initTermDatesDisplay() {
         }
     });
 }
+
 
 
 

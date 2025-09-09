@@ -10,13 +10,11 @@ using X.PagedList.Extensions;
 
 namespace Demo.Controllers;
 
-
 [Authorize(Roles = "Teacher")]
 public class TeacherController : Controller
 {
     private readonly DB db;
     private readonly Helper hp;
-    private readonly Dictionary<int, (string Code, DateTime Expiration)> _attendanceCodes = new();
     private readonly AttendanceCodeService _attendanceCodeService;
 
     public TeacherController(DB db, Helper hp, AttendanceCodeService attendanceCodeService)
@@ -369,483 +367,6 @@ public class TeacherController : Controller
         return scheduleVMs.OrderBy(s => (int)s.DayOfWeek).ThenBy(s => s.StartTime).ToList();
     }
 
-    public IActionResult ManageClasses()
-    {
-        // Implement as needed for future functionality
-        return View();
-    }
-
-    public IActionResult UpcomingClasses(int? page)
-    {
-        // Default to page 1 if no page is specified
-        int pageNumber = page ?? 1;
-        int pageSize = 6; // Show 6 classes per page
-
-        // Get the current teacher's ID from claims
-        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (string.IsNullOrEmpty(teacherId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
-
-        // Get current and previous sessions for this teacher
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var now = DateTime.Now.TimeOfDay;
-
-        // Get all class sessions that have been scheduled for this teacher
-        var allSessions = db.ClassSessions
-            .Include(cs => cs.ClassSchedule)
-            .Include(cs => cs.Classroom)
-            .Include(cs => cs.Subject)
-            .Where(cs => cs.TeacherId == teacherId)
-            .ToList();
-
-        // Check if each session has attendance records with valid status
-        var sessionIds = allSessions.Select(s => s.Id).ToList();
-        var sessionsWithAttendance = db.AttendanceRecords
-            .Where(ar => sessionIds.Contains(ar.ClassSessionId) &&
-                   (ar.Status == "Present" || ar.Status == "Late" ||
-                    ar.Status == "Absent"))
-            .GroupBy(ar => ar.ClassSessionId)
-            .Select(g => new { SessionId = g.Key, Count = g.Count() })
-            .ToDictionary(x => x.SessionId, x => x.Count);
-
-        // Separate current/upcoming from past sessions
-        var allUpcomingAndCurrentSessions = allSessions
-            .Where(s => s.SessionDate >= today && !s.IsCancelled)
-            .Select(s => new ClassSessionDetailVM
-            {
-                SessionId = s.Id,
-                ClassroomId = s.ClassroomId,
-                GradeCode = s.Classroom.GradeCode,
-                SessionDate = s.SessionDate,
-                StartTime = s.ClassSchedule.StartTime,
-                EndTime = s.ClassSchedule.EndTime,
-                SubjectName = s.Subject.Name,
-                SubjectId = s.SubjectId,
-                IsCancelled = s.IsCancelled,
-                CancellationReason = s.CancellationReason,
-                HasAttendanceRecords = sessionsWithAttendance.ContainsKey(s.Id) && sessionsWithAttendance[s.Id] > 0
-                // Status is automatically calculated by the property's getter
-            })
-            .OrderBy(s => s.SessionDate)
-            .ThenBy(s => s.StartTime)
-            .ToList();
-
-        // Create a paged list from the SESSIONS, not the view model
-        var pagedSessions = allUpcomingAndCurrentSessions.ToPagedList(pageNumber, pageSize);
-
-        // Create the view model with only the paged sessions
-        var viewModel = new TeacherClassSessionsVM
-        {
-            UpcomingAndCurrentSessions = pagedSessions.ToList(),
-            CurrentDateTime = DateTime.Now
-        };
-
-        // Set ViewBag for pagination information
-        ViewBag.TotalSessions = allUpcomingAndCurrentSessions.Count;
-        ViewBag.TotalPages = (int)Math.Ceiling(allUpcomingAndCurrentSessions.Count / (double)pageSize);
-        ViewBag.CurrentPage = pageNumber;
-
-        return View(new StaticPagedList<TeacherClassSessionsVM>(
-            new List<TeacherClassSessionsVM> { viewModel },
-            pageNumber,
-            pageSize,
-            (int)Math.Ceiling(allUpcomingAndCurrentSessions.Count / (double)pageSize)
-        ));
-    }
-
-    // Helper method to determine session status
-    private string DetermineSessionStatus(DateOnly sessionDate, TimeSpan startTime, TimeSpan endTime)
-    {
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var now = DateTime.Now.TimeOfDay;
-
-        if (sessionDate > today)
-        {
-            return "Upcoming";
-        }
-        else if (sessionDate == today)
-        {
-            if (now >= startTime && now <= endTime)
-            {
-                return "In Progress";
-            }
-            else if (now < startTime)
-            {
-                return "Today";
-            }
-            else // now > endTime
-            {
-                return "Past";
-            }
-        }
-        else // sessionDate < today
-        {
-            return "Past";
-        }
-    }
-
-    // GET: Teacher/SessionAttendance/5
-    public IActionResult SessionAttendance(int id)
-    {
-        // Get the current teacher's ID from claims
-        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (string.IsNullOrEmpty(teacherId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
-
-        // Get the class session with related data
-        var session = db.ClassSessions
-            .Include(cs => cs.ClassSchedule)
-            .Include(cs => cs.Classroom)
-            .Include(cs => cs.Subject)
-            .FirstOrDefault(cs => cs.Id == id && cs.TeacherId == teacherId);
-
-        if (session == null)
-        {
-            TempData["Error"] = "Session not found or you don't have access.";
-            return RedirectToAction("ManageAttendance");
-        }
-
-        // Get all students enrolled in the class
-        var students = db.ClassroomStudents
-            .Include(cs => cs.Student)
-            .Where(cs => cs.ClassroomId == session.ClassroomId && cs.Student.Status == "Active")
-            .Select(cs => cs.Student)
-            .ToList();
-
-        // Get any existing attendance records for this session
-        // Fix: Get all records and group them by student ID to avoid duplicate key errors
-        var attendanceRecordsList = db.AttendanceRecords
-            .Where(ar => ar.ClassSessionId == id)
-            .ToList();
-            
-        // Create a dictionary with the most recent attendance record for each student
-        var attendanceRecords = attendanceRecordsList
-            .GroupBy(ar => ar.StudentId)
-            .ToDictionary(
-                g => g.Key, 
-                g => g.OrderByDescending(ar => ar.Date).First() // Take the most recent record
-            );
-
-        // Check if session is active
-        var sessionDate = session.SessionDate;
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var isSessionToday = sessionDate == today;
-        var now = DateTime.Now.TimeOfDay;
-        var isSessionActive = isSessionToday && now >= session.ClassSchedule.StartTime && now <= session.ClassSchedule.EndTime;
-
-        // Get attendance code if it exists and is still valid
-        string code = "";
-        DateTime expirationTime = DateTime.MinValue;
-
-        if (_attendanceCodes.TryGetValue(id, out var codeInfo))
-        {
-            // Check if code is expired
-            if (codeInfo.Expiration > DateTime.Now)
-            {
-                code = codeInfo.Code;
-                expirationTime = codeInfo.Expiration;
-            }
-            else
-            {
-                // Clean up expired code
-                _attendanceCodes.Remove(id);
-            }
-        }
-
-        // Create the view model
-        var studentVMs = students.Select(s => new StudentAttendanceVM
-        {
-            StudentId = s.Id,
-            Name = s.Name,
-            AttendanceStatus = attendanceRecords.ContainsKey(s.Id) ? attendanceRecords[s.Id].Status : "Absent",
-            TimeRecorded = attendanceRecords.ContainsKey(s.Id) ? attendanceRecords[s.Id].Date : null,
-            Remarks = attendanceRecords.ContainsKey(s.Id) ? attendanceRecords[s.Id].Reason : null,
-            IsEditable = isSessionActive || isSessionToday // Only allow editing if session is today
-        }).ToList();
-
-        var viewModel = new ManageAttendanceVM
-        {
-            SessionId = session.Id,
-            ClassroomId = session.ClassroomId,
-            GradeCode = session.Classroom.GradeCode,
-            SessionDate = session.SessionDate,
-            StartTime = session.ClassSchedule.StartTime,
-            EndTime = session.ClassSchedule.EndTime,
-            SubjectName = session.Subject.Name,
-            Students = studentVMs,
-            AttendanceCode = code,
-            CodeExpirationTime = expirationTime,
-        };
-
-        return View(viewModel);
-    }
-
-    // POST: Teacher/UpdateAttendance
-    [HttpPost]
-    public IActionResult UpdateAttendance(int sessionId, string studentId, string status, string remarks)
-    {
-        try
-        {
-            // Validate input
-            if (string.IsNullOrEmpty(studentId) || string.IsNullOrEmpty(status))
-            {
-                return Json(new { success = false, message = "Required fields missing" });
-            }
-
-            var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-            // Check if session belongs to this teacher
-            var session = db.ClassSessions
-                .Include(s => s.Classroom)
-                .Include(s => s.Subject)
-                .Include(s => s.Teacher)
-                .FirstOrDefault(s => s.Id == sessionId && s.TeacherId == teacherId);
-
-            if (session == null)
-            {
-                return Json(new { success = false, message = "Invalid session" });
-            }
-
-            // Check if student exists
-            var student = db.Students.FirstOrDefault(s => s.Id == studentId);
-            if (student == null)
-            {
-                return Json(new { success = false, message = "Student not found" });
-            }
-
-            // Check for existing record
-            var existingRecord = db.AttendanceRecords
-                .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == studentId);
-
-            var previousStatus = existingRecord?.Status;
-            var isNowLate = status == "Late";
-            var shouldSendEmail = previousStatus != "Late" && isNowLate; // Only send email if status is changed to Late
-
-            if (existingRecord == null)
-            {
-                // Create new attendance record
-                var newRecord = new AttendanceRecord
-                {
-                    ClassSessionId = sessionId,
-                    StudentId = studentId,
-                    Status = status,
-                    Reason = remarks,
-                    Date = DateTime.Now
-                };
-                db.AttendanceRecords.Add(newRecord);
-
-                if (isNowLate)
-                {
-                    shouldSendEmail = true;
-                }
-            }
-            else
-            {
-                // Update existing record
-                existingRecord.Status = status;
-                existingRecord.Reason = remarks;
-                existingRecord.Date = DateTime.Now;
-            }
-
-            db.SaveChanges();
-
-            // Send late notification email if needed
-            if (shouldSendEmail && !string.IsNullOrEmpty(student.Email))
-            {
-                try
-                {
-                    // Send email notification
-                    hp.SendLateAttendanceEmail(
-                        student.Email,
-                        student.Name,
-                        session.Classroom.GradeCode,
-                        session.Subject.Name,
-                        session.SessionDate,
-                        session.Teacher.Name
-                    );
-                }
-                catch (Exception ex)
-                {
-                    // Log the error but don't fail the attendance update
-                    Console.WriteLine($"Failed to send late notification email: {ex.Message}");
-                }
-            }
-
-            return Json(new { success = true });
-        }
-        catch (Exception ex)
-        {
-            return Json(new { success = false, message = ex.Message });
-        }
-    }
-
-    // POST: Teacher/GenerateAttendanceCode
-    [HttpPost]
-    public IActionResult GenerateAttendanceCode(int sessionId)
-    {
-        // Get the current teacher's ID from claims
-        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (string.IsNullOrEmpty(teacherId))
-        {
-            return Json(new { success = false, message = "Authentication required" });
-        }
-
-        // Verify the session belongs to this teacher
-        var session = db.ClassSessions
-            .Include(cs => cs.ClassSchedule)
-            .FirstOrDefault(cs => cs.Id == sessionId && cs.TeacherId == teacherId);
-
-        if (session == null)
-        {
-            return Json(new { success = false, message = "Session not found or access denied" });
-        }
-
-        try
-        {
-            // Determine expiration time - either session end time or 15 minutes, whichever comes first
-            var sessionEndTime = new DateTime(
-                DateTime.Now.Year, DateTime.Now.Month, DateTime.Now.Day,
-                session.ClassSchedule.EndTime.Hours,
-                session.ClassSchedule.EndTime.Minutes,
-                session.ClassSchedule.EndTime.Seconds);
-
-            var fifteenMinutesFromNow = DateTime.Now.AddMinutes(15);
-            var expirationTime = sessionEndTime < fifteenMinutesFromNow ? sessionEndTime : fifteenMinutesFromNow;
-
-            // Generate and store code using service
-            string code = _attendanceCodeService.GenerateCodeForSession(sessionId, expirationTime);
-
-            return Json(new
-            {
-                success = true,
-                code = code,
-                expirationTime = expirationTime.ToString("yyyy-MM-ddTHH:mm:ss"),
-                expirationDisplay = expirationTime.ToString("hh:mm tt")
-            });
-        }
-        catch (Exception ex)
-        {
-            return Json(new { success = false, message = $"Error: {ex.Message}" });
-        }
-    }
-
-    // POST: Teacher/BulkUpdateAttendance
-    [HttpPost]
-    public IActionResult BulkUpdateAttendance(int sessionId, List<StudentAttendanceVM> students)
-    {
-        // Get the current teacher's ID from claims
-        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (string.IsNullOrEmpty(teacherId))
-        {
-            TempData["Error"] = "Authentication required";
-            return RedirectToAction("ManageAttendance");
-        }
-
-        // Verify the session belongs to this teacher
-        var session = db.ClassSessions.FirstOrDefault(cs => cs.Id == sessionId && cs.TeacherId == teacherId);
-        if (session == null)
-        {
-            TempData["Error"] = "Session not found or access denied";
-            return RedirectToAction("ManageAttendance");
-        }
-
-        try
-        {
-            foreach (var student in students)
-            {
-                // Find existing attendance record or create new one
-                var attendanceRecord = db.AttendanceRecords
-                    .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == student.StudentId);
-
-                if (attendanceRecord == null)
-                {
-                    // Create new record
-                    attendanceRecord = new AttendanceRecord
-                    {
-                        ClassSessionId = sessionId,
-                        StudentId = student.StudentId,
-                        Date = DateTime.Now,
-                        Status = student.AttendanceStatus,
-                        Reason = student.Remarks
-                    };
-                    db.AttendanceRecords.Add(attendanceRecord);
-                }
-                else
-                {
-                    // Update existing record
-                    attendanceRecord.Status = student.AttendanceStatus;
-                    attendanceRecord.Reason = student.Remarks;
-                    attendanceRecord.Date = DateTime.Now;
-                }
-            }
-
-            db.SaveChanges();
-            TempData["Success"] = "Attendance records updated successfully";
-            return RedirectToAction("SessionAttendance", new { id = sessionId });
-        }
-        catch (Exception ex)
-        {
-            TempData["Error"] = $"Error updating attendance: {ex.Message}";
-            return RedirectToAction("SessionAttendance", new { id = sessionId });
-        }
-    }
-
-    // Add a method for students to mark their own attendance with code
-    [HttpPost]
-    public IActionResult VerifyAttendanceCode(int sessionId, string code, string studentId)
-    {
-        try
-        {
-            // Verify the code matches and is not expired
-            if (_attendanceCodeService.TryValidateCode(code, out var sessionInfo) && 
-                sessionInfo.SessionId == sessionId)
-            {
-                // Mark student as present
-                var attendanceRecord = db.AttendanceRecords
-                    .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == studentId);
-
-                if (attendanceRecord == null)
-                {
-                    // Create new record
-                    attendanceRecord = new AttendanceRecord
-                    {
-                        ClassSessionId = sessionId,
-                        StudentId = studentId,
-                        Date = DateTime.Now,
-                        Status = "Present",
-                        Reason = "Self-marked with code"
-                    };
-                    db.AttendanceRecords.Add(attendanceRecord);
-                }
-                else
-                {
-                    // Update existing record
-                    attendanceRecord.Status = "Present";
-                    attendanceRecord.Date = DateTime.Now;
-                }
-
-                db.SaveChanges();
-                return Json(new { success = true, message = "Attendance marked successfully" });
-            }
-            else
-            {
-                return Json(new { success = false, message = "Invalid or expired code" });
-            }
-        }
-        catch (Exception ex)
-        {
-            return Json(new { success = false, message = $"Error: {ex.Message}" });
-        }
-    }
-
     // GET: Teacher/ManageAttendance
     public IActionResult ManageAttendance()
     {
@@ -938,8 +459,190 @@ public class TeacherController : Controller
         return View(viewModel);
     }
 
-    // GET: Teacher/ManageAttendanceDetails/5
-    public IActionResult ManageAttendanceDetails(int id)
+    public IActionResult UpcomingClasses(int? page)
+    {
+        // Default to page 1 if no page is specified
+        int pageNumber = page ?? 1;
+        int pageSize = 6; // Show 6 classes per page
+
+        // Get the current teacher's ID from claims
+        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(teacherId))
+        {
+            return RedirectToAction("Login", "Account");
+        }
+
+        // Get current and previous sessions for this teacher
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var now = DateTime.Now.TimeOfDay;
+
+        // Get all class sessions that have been scheduled for this teacher
+        var allSessions = db.ClassSessions
+            .Include(cs => cs.ClassSchedule)
+            .Include(cs => cs.Classroom)
+            .Include(cs => cs.Subject)
+            .Where(cs => cs.TeacherId == teacherId)
+            .ToList();
+
+        // Check if each session has attendance records with valid status
+        var sessionIds = allSessions.Select(s => s.Id).ToList();
+        var sessionsWithAttendance = db.AttendanceRecords
+            .Where(ar => sessionIds.Contains(ar.ClassSessionId) &&
+                   (ar.Status == "Present" || ar.Status == "Late" ||
+                    ar.Status == "Absent"))
+            .GroupBy(ar => ar.ClassSessionId)
+            .Select(g => new { SessionId = g.Key, Count = g.Count() })
+            .ToDictionary(x => x.SessionId, x => x.Count);
+
+        // Separate current/upcoming from past sessions
+        var allUpcomingAndCurrentSessions = allSessions
+            .Where(s => s.SessionDate >= today && !s.IsCancelled)
+            .Select(s => new ClassSessionDetailVM
+            {
+                SessionId = s.Id,
+                ClassroomId = s.ClassroomId,
+                GradeCode = s.Classroom.GradeCode,
+                SessionDate = s.SessionDate,
+                StartTime = s.ClassSchedule.StartTime,
+                EndTime = s.ClassSchedule.EndTime,
+                SubjectName = s.Subject.Name,
+                SubjectId = s.SubjectId,
+                IsCancelled = s.IsCancelled,
+                CancellationReason = s.CancellationReason,
+                HasAttendanceRecords = sessionsWithAttendance.ContainsKey(s.Id) && sessionsWithAttendance[s.Id] > 0
+                // Status is automatically calculated by the property's getter
+            })
+            .OrderBy(s => s.SessionDate)
+            .ThenBy(s => s.StartTime)
+            .ToList();
+
+        // Create a paged list from the SESSIONS, not the view model
+        var pagedSessions = allUpcomingAndCurrentSessions.ToPagedList(pageNumber, pageSize);
+
+        // Create the view model with only the paged sessions
+        var viewModel = new TeacherClassSessionsVM
+        {
+            UpcomingAndCurrentSessions = pagedSessions.ToList(),
+            CurrentDateTime = DateTime.Now
+        };
+
+        // Set ViewBag for pagination information
+        ViewBag.TotalSessions = allUpcomingAndCurrentSessions.Count;
+        ViewBag.TotalPages = (int)Math.Ceiling(allUpcomingAndCurrentSessions.Count / (double)pageSize);
+        ViewBag.CurrentPage = pageNumber;
+
+        return View(new StaticPagedList<TeacherClassSessionsVM>(
+            new List<TeacherClassSessionsVM> { viewModel },
+            pageNumber,
+            pageSize,
+            (int)Math.Ceiling(allUpcomingAndCurrentSessions.Count / (double)pageSize)
+        ));
+    }
+
+    // GET: Teacher/GetAttendanceByDate
+    [HttpGet]
+    public IActionResult GetAttendanceByDate(string date)
+    {
+        try
+        {
+            // Get current teacher ID
+            var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (string.IsNullOrEmpty(teacherId))
+            {
+                return Json(new { success = false, message = "Teacher not authenticated" });
+            }
+
+            // Parse the date
+            if (!DateOnly.TryParse(date, out DateOnly selectedDate))
+            {
+                selectedDate = DateOnly.FromDateTime(DateTime.Today);
+            }
+
+            // Get all class sessions for this teacher on the selected date
+            var sessions = db.ClassSessions
+                .Include(cs => cs.ClassSchedule)
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.Subject)
+                .Where(cs => cs.TeacherId == teacherId && cs.SessionDate == selectedDate)
+                .ToList();
+
+            // Format the sessions for the frontend
+            var formattedSessions = sessions.Select(s =>
+            {
+                // Get attendance stats
+                var attendanceRecords = db.AttendanceRecords
+                    .Where(ar => ar.ClassSessionId == s.Id)
+                    .ToList();
+
+                int presentCount = attendanceRecords.Count(ar => ar.Status == "Present");
+                int lateCount = attendanceRecords.Count(ar => ar.Status == "Late");
+                int absentCount = attendanceRecords.Count(ar => ar.Status == "Absent");
+                
+                int totalStudents = db.ClassroomStudents
+                    .Count(cs => cs.ClassroomId == s.ClassroomId);
+
+                return new
+                {
+                    sessionId = s.Id,
+                    date = selectedDate.ToString("MMMM d, yyyy"),
+                    timeDisplay = $"{s.ClassSchedule.StartTime:hh\\:mm} - {s.ClassSchedule.EndTime:hh\\:mm}",
+                    gradeCode = s.Classroom?.GradeCode ?? "Unknown",
+                    subjectName = s.Subject?.Name ?? "Unknown",
+                    status = DetermineSessionStatus(s.SessionDate, s.ClassSchedule.StartTime, s.ClassSchedule.EndTime),
+                    isCancelled = s.IsCancelled,
+                    hasAttendanceRecords = attendanceRecords.Any(),
+                    stats = new
+                    {
+                        present = presentCount,
+                        late = lateCount,
+                        absent = absentCount,
+                        total = totalStudents
+                    }
+                };
+            }).ToList();
+
+            return Json(new { success = true, sessions = formattedSessions });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { success = false, message = $"An error occurred: {ex.Message}" });
+        }
+    }
+
+    // Helper method to determine session status (reused from your existing code)
+    private string DetermineSessionStatus(DateOnly sessionDate, TimeSpan startTime, TimeSpan endTime)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var now = DateTime.Now.TimeOfDay;
+
+        if (sessionDate > today)
+        {
+            return "Upcoming";
+        }
+        else if (sessionDate == today)
+        {
+            if (now >= startTime && now <= endTime)
+            {
+                return "In Progress";
+            }
+            else if (now < startTime)
+            {
+                return "Today";
+            }
+            else // now > endTime
+            {
+                return "Past";
+            }
+        }
+        else // sessionDate < today
+        {
+            return "Past";
+        }
+    }
+
+    // GET: Teacher/SessionAttendance/5
+    public IActionResult SessionAttendance(int id)
     {
         // Get the current teacher's ID from claims
         var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -965,16 +668,49 @@ public class TeacherController : Controller
         // Get all students enrolled in the class
         var students = db.ClassroomStudents
             .Include(cs => cs.Student)
-            .Where(cs => cs.ClassroomId == session.ClassroomId)
+            .Where(cs => cs.ClassroomId == session.ClassroomId && cs.Student.Status == "Active")
             .Select(cs => cs.Student)
             .ToList();
 
-        // Get attendance records for this session
-        var attendanceRecords = db.AttendanceRecords
+        // Get any existing attendance records for this session
+        // Fix: Get all records and group them by student ID to avoid duplicate key errors
+        var attendanceRecordsList = db.AttendanceRecords
             .Where(ar => ar.ClassSessionId == id)
-            .ToDictionary(ar => ar.StudentId, ar => ar);
+            .ToList();
+            
+        // Create a dictionary with the most recent attendance record for each student
+        var attendanceRecords = attendanceRecordsList
+            .GroupBy(ar => ar.StudentId)
+            .ToDictionary(
+                g => g.Key, 
+                g => g.OrderByDescending(ar => ar.Date).First() // Take the most recent record
+            );
 
-        // Create student attendance view models
+        // Check if session is active
+        var sessionDate = session.SessionDate;
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var isSessionToday = sessionDate == today;
+        var now = DateTime.Now.TimeOfDay;
+        var isSessionActive = isSessionToday && now >= session.ClassSchedule.StartTime && now <= session.ClassSchedule.EndTime;
+
+        // Check if attendance code exists and is still valid
+        string code = session.AttendanceCode ?? "";
+        DateTime expirationTime = DateTime.MinValue;
+        bool hasActiveCode = false;
+        bool isCodeExpired = true;
+
+        if (!string.IsNullOrEmpty(code))
+        {
+            // Check if code is valid in the AttendanceCodeService
+            if (_attendanceCodeService.TryValidateCode(code, out var sessionInfo))
+            {
+                hasActiveCode = true;
+                isCodeExpired = DateTime.Now > sessionInfo.Expiration;
+                expirationTime = sessionInfo.Expiration;
+            }
+        }
+
+        // Create the view model
         var studentVMs = students.Select(s => new StudentAttendanceVM
         {
             StudentId = s.Id,
@@ -982,16 +718,10 @@ public class TeacherController : Controller
             AttendanceStatus = attendanceRecords.ContainsKey(s.Id) ? attendanceRecords[s.Id].Status : "Absent",
             TimeRecorded = attendanceRecords.ContainsKey(s.Id) ? attendanceRecords[s.Id].Date : null,
             Remarks = attendanceRecords.ContainsKey(s.Id) ? attendanceRecords[s.Id].Reason : null,
-            IsEditable = false // View only mode
+            IsEditable = isSessionActive || isSessionToday // Only allow editing if session is today
         }).ToList();
 
-        // Create summary statistics
-        var presentCount = studentVMs.Count(s => s.AttendanceStatus == "Present");
-        var lateCount = studentVMs.Count(s => s.AttendanceStatus == "Late");
-        var absentCount = studentVMs.Count(s => s.AttendanceStatus == "Absent");
-
-        // Create view model
-        var viewModel = new AttendanceDetailsVM
+        var viewModel = new ManageAttendanceVM
         {
             SessionId = session.Id,
             ClassroomId = session.ClassroomId,
@@ -1001,19 +731,18 @@ public class TeacherController : Controller
             EndTime = session.ClassSchedule.EndTime,
             SubjectName = session.Subject.Name,
             Students = studentVMs,
-            Stats = new Dictionary<string, int>
-    {
-        { "Present", presentCount },
-        { "Late", lateCount },
-        { "Absent", absentCount },
-        { "Total", students.Count }
-    }
+            AttendanceCode = code,
+            HasActiveCode = hasActiveCode,
+            IsCodeExpired = isCodeExpired,
+            CodeExpirationTime = expirationTime,
         };
 
         return View(viewModel);
     }
-    [HttpGet]
-    public IActionResult GetAttendanceByDate(string date)
+
+    // POST: Teacher/GenerateAttendanceCode
+    [HttpPost]
+    public IActionResult GenerateAttendanceCode(int sessionId)
     {
         // Get the current teacher's ID from claims
         var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -1023,155 +752,105 @@ public class TeacherController : Controller
             return Json(new { success = false, message = "Authentication required" });
         }
 
+        // Verify the session belongs to this teacher
+        var session = db.ClassSessions
+            .Include(cs => cs.ClassSchedule)
+            .FirstOrDefault(cs => cs.Id == sessionId && cs.TeacherId == teacherId);
+
+        if (session == null)
+        {
+            return Json(new { success = false, message = "Session not found or access denied" });
+        }
+
         try
         {
-            if (string.IsNullOrEmpty(date))
-            {
-                return Json(new { success = false, message = "Date parameter is required." });
-            }
+            // Determine expiration time - either session end time or 15 minutes, whichever comes first
+            var sessionEndTime = new DateTime(
+                DateTime.Now.Year, DateTime.Now.Month, DateTime.Now.Day,
+                session.ClassSchedule.EndTime.Hours,
+                session.ClassSchedule.EndTime.Minutes,
+                session.ClassSchedule.EndTime.Seconds);
 
-            // Parse date explicitly using invariant culture to avoid locale issues
-            if (!DateTime.TryParseExact(
-                date,
-                new[] { "yyyy-MM-dd", "MM/dd/yyyy", "dd/MM/yyyy", "yyyy/MM/dd" },
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.None,
-                out DateTime parsedDate))
-            {
-                return Json(new { success = false, message = $"Could not parse date format: '{date}'. Please use YYYY-MM-DD format." });
-            }
+            var fifteenMinutesFromNow = DateTime.Now.AddMinutes(15);
+            var expirationTime = sessionEndTime < fifteenMinutesFromNow ? sessionEndTime : fifteenMinutesFromNow;
 
-            // Convert to DateOnly
-            var dateOnly = DateOnly.FromDateTime(parsedDate);
-
-            // Get all class sessions for this teacher on the specified date
-            var sessions = db.ClassSessions
-                .Include(cs => cs.ClassSchedule)
-                .Include(cs => cs.Classroom)
-                .Include(cs => cs.Subject)
-                .Where(cs => cs.TeacherId == teacherId && cs.SessionDate == dateOnly)
-                .ToList();
-
-            // Check attendance records for each session
-            var sessionIds = sessions.Select(s => s.Id).ToList();
-            var attendanceRecords = db.AttendanceRecords
-                .Where(ar => sessionIds.Contains(ar.ClassSessionId) &&
-                      (ar.Status == "Present" || ar.Status == "Late" ||
-                       ar.Status == "Absent"))
-                .ToList();
-
-            // Group attendance records by session
-            var attendanceBySession = attendanceRecords
-                .GroupBy(ar => ar.ClassSessionId)
-                .ToDictionary(g => g.Key, g => g.ToList());
-
-            // Create the response
-            var sessionData = sessions.Select<ClassSession, object>(s => {
-                try
-                {
-                    // Calculate attendance stats
-                    var sessionAttendance = attendanceBySession.ContainsKey(s.Id) ? attendanceBySession[s.Id] : new List<AttendanceRecord>();
-                    var presentCount = sessionAttendance.Count(ar => ar.Status == "Present");
-                    var lateCount = sessionAttendance.Count(ar => ar.Status == "Late");
-                    var absentCount = sessionAttendance.Count(ar => ar.Status == "Absent");
-
-                    // Get total student count in class
-                    var totalStudents = db.ClassroomStudents
-                        .Count(cs => cs.ClassroomId == s.ClassroomId);
-
-                    // Format TimeSpan values safely
-                    int startHour = s.ClassSchedule.StartTime.Hours;
-                    int startMinute = s.ClassSchedule.StartTime.Minutes;
-                    int endHour = s.ClassSchedule.EndTime.Hours;
-                    int endMinute = s.ClassSchedule.EndTime.Minutes;
-
-                    string startTime = $"{startHour:D2}:{startMinute:D2}";
-                    string endTime = $"{endHour:D2}:{endMinute:D2}";
-                    string timeDisplay = $"{startTime} - {endTime}";
-
-                    // Create a ClassSessionDetailVM to get the status
-                    var sessionDetail = new ClassSessionDetailVM
-                    {
-                        SessionId = s.Id,
-                        SessionDate = s.SessionDate,
-                        StartTime = s.ClassSchedule.StartTime,
-                        EndTime = s.ClassSchedule.EndTime,
-                        IsCancelled = s.IsCancelled
-                    };
-
-                    return new
-                    {
-                        sessionId = s.Id,
-                        date = s.SessionDate.ToString("yyyy-MM-dd"),
-                        dayOfWeek = s.SessionDate.DayOfWeek.ToString(),
-                        startTime = startTime,
-                        endTime = endTime,
-                        timeDisplay = timeDisplay,
-                        gradeCode = s.Classroom.GradeCode,
-                        subjectName = s.Subject.Name,
-                        subjectId = s.SubjectId,
-                        isCancelled = s.IsCancelled,
-                        cancellationReason = s.CancellationReason,
-                        hasAttendanceRecords = sessionAttendance.Any(),
-                        status = sessionDetail.GetSessionStatus(), // Use a method to calculate the status
-                        stats = new
-                        {
-                            present = presentCount,
-                            late = lateCount,
-                            absent = absentCount,
-                            total = totalStudents
-                        }
-                    };
-                }
-                catch (Exception ex)
-                {
-                    // Log the exception but return a valid object to prevent array serialization issues
-                    Console.WriteLine($"Error processing session {s.Id}: {ex.Message}");
-                    return new
-                    {
-                        sessionId = s.Id,
-                        error = ex.Message,
-                        date = s.SessionDate.ToString("yyyy-MM-dd"),
-                        dayOfWeek = s.SessionDate.DayOfWeek.ToString(),
-                        startTime = "00:00",
-                        endTime = "00:00",
-                        timeDisplay = "Error",
-                        gradeCode = s.Classroom?.GradeCode ?? "Unknown",
-                        subjectName = s.Subject?.Name ?? "Unknown",
-                        subjectId = s.SubjectId,
-                        isCancelled = true,
-                        cancellationReason = "Error loading data",
-                        hasAttendanceRecords = false,
-                        status = "Error",
-                        stats = new
-                        {
-                            present = 0,
-                            late = 0,
-                            absent = 0,
-                            total = 0
-                        }
-                    };
-                }
-            }).ToList();
+            // Generate and store code using service
+            string code = _attendanceCodeService.GenerateCodeForSession(sessionId, expirationTime);
+            
+            // Store the code in the database
+            session.AttendanceCode = code;
+            db.SaveChanges();
 
             return Json(new
             {
                 success = true,
-                sessions = sessionData
+                code = code,
+                expirationTime = expirationTime.ToString("yyyy-MM-ddTHH:mm:ss"),
+                expirationDisplay = expirationTime.ToString("hh:mm tt")
             });
         }
         catch (Exception ex)
         {
-            return Json(new
-            {
-                success = false,
-                message = $"Error: {ex.Message}",
-                stackTrace = ex.StackTrace,
-                source = ex.Source,
-                targetSite = ex.TargetSite?.ToString() ?? "unknown"
-            });
+            return Json(new { success = false, message = $"Error: {ex.Message}" });
         }
     }
 
+    // POST: Teacher/VerifyAttendanceCode
+    [HttpPost]
+    public IActionResult VerifyAttendanceCode(int sessionId, string code, string studentId)
+    {
+        try
+        {
+            // Get the session
+            var session = db.ClassSessions.FirstOrDefault(cs => cs.Id == sessionId);
+            
+            if (session == null)
+            {
+                return Json(new { success = false, message = "Session not found" });
+            }
+            
+            // Verify the code matches what's stored in the database
+            if (session.AttendanceCode == code && 
+                _attendanceCodeService.TryValidateCode(code, out var sessionInfo) && 
+                sessionInfo.SessionId == sessionId)
+            {
+                // Mark student as present
+                var attendanceRecord = db.AttendanceRecords
+                    .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == studentId);
 
+                if (attendanceRecord == null)
+                {
+                    // Create new record
+                    attendanceRecord = new AttendanceRecord
+                    {
+                        ClassSessionId = sessionId,
+                        StudentId = studentId,
+                        Date = DateTime.Now,
+                        Status = "Present",
+                        Reason = "Self-marked with code"
+                    };
+                    db.AttendanceRecords.Add(attendanceRecord);
+                }
+                else
+                {
+                    // Update existing record
+                    attendanceRecord.Status = "Present";
+                    attendanceRecord.Date = DateTime.Now;
+                }
+
+                db.SaveChanges();
+                return Json(new { success = true, message = "Attendance marked successfully" });
+            }
+            else
+            {
+                return Json(new { success = false, message = "Invalid or expired code" });
+            }
+        }
+        catch (Exception ex)
+        {
+            return Json(new { success = false, message = $"Error: {ex.Message}" });
+        }
+    }
+
+    // ... other methods remain unchanged
 }

@@ -275,3 +275,45 @@ $(document).on('click', '[data-print]', function (e) {
     const title = $(this).data('print-title') || 'Print Document';
     printElementAsPDF(targetSelector, title);
 });
+
+// Print functionality (add this to app.js or modify existing code)
+$(document).on('click', '[data-print]', function() {
+    const printArea = $($(this).data('print'));
+    const printTitle = $(this).data('print-title') || document.title;
+    
+    // Create a new window for printing
+    const printWindow = window.open('', '_blank', 'height=600,width=800');
+    
+    // Build the print document
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>${printTitle}</title>
+            <link rel="stylesheet" href="/css/bootstrap.min.css">
+            <link rel="stylesheet" href="/css/TimeTableStyle.css">
+            <style>
+                body { padding: 20px; }
+                @media print {
+                    body { padding: 0; }
+                }
+            </style>
+        </head>
+        <body>
+            <h2 class="text-center mb-4">${printTitle}</h2>
+            ${printArea.html()}
+        </body>
+        </html>
+    `);
+    
+    printWindow.document.close();
+    printWindow.focus();
+    
+    // Add small delay to ensure styles are loaded
+    setTimeout(() => {
+        printWindow.print();
+        printWindow.close();
+    }, 250);
+    
+    return false;
+});

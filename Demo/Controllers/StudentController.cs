@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Demo.Models;
-using Demo.Services; // Add this using directive
+using Demo.Services; 
 using System.Security.Claims;
 using X.PagedList;
 using X.PagedList.Extensions;
@@ -100,26 +100,26 @@ public class StudentController : Controller
             return RedirectToAction("Login", "Account");
         }
 
-        // Check if code exists and is valid
-        if (!_attendanceCodeService.TryValidateCode(model.AttendanceCode, out var sessionInfo) ||
-            sessionInfo.Expiration <= DateTime.Now)
-        {
-            ModelState.AddModelError("AttendanceCode", "Invalid or expired attendance code.");
-            return View(model);
-        }
-
-        int sessionId = sessionInfo.SessionId;
-
-        // Get the class session
+        // Find a class session with this code
         var session = db.ClassSessions
             .Include(cs => cs.Classroom)
-            .FirstOrDefault(cs => cs.Id == sessionId);
+            .FirstOrDefault(cs => cs.AttendanceCode == model.AttendanceCode);
 
         if (session == null)
         {
-            ModelState.AddModelError("", "The class session was not found.");
+            ModelState.AddModelError("AttendanceCode", "Invalid attendance code.");
             return View(model);
         }
+
+        // Check if code is valid in the service (validates expiration time)
+        if (!_attendanceCodeService.TryValidateCode(model.AttendanceCode, out var sessionInfo) ||
+            sessionInfo.Expiration <= DateTime.Now)
+        {
+            ModelState.AddModelError("AttendanceCode", "Expired attendance code.");
+            return View(model);
+        }
+
+        int sessionId = session.Id;
 
         // Check if student is enrolled in this class
         bool isEnrolled = db.ClassroomStudents
@@ -174,11 +174,16 @@ public class StudentController : Controller
             .Where(c => c.Status == "Active")
             .ToList();
 
-        // Get current date for filtering out future sessions
+        // Get current date and time for filtering out future sessions and checking ongoing sessions
         var currentDate = DateOnly.FromDateTime(DateTime.Today);
+        var currentTime = DateTime.Now.TimeOfDay;
 
         // Get attendance summaries
         var attendanceSummaries = new List<ClassAttendanceSummaryVM>();
+
+        // Track all past sessions where this student should have attendance
+        var allPastSessions = new List<ClassSession>();
+        var ongoingSessions = new List<ClassSession>();
 
         foreach (var classroom in classrooms)
         {
@@ -186,10 +191,30 @@ public class StudentController : Controller
             var sessions = db.ClassSessions
                 .Include(cs => cs.Subject)
                 .Include(cs => cs.Teacher)
+                .Include(cs => cs.ClassSchedule)
                 .Where(cs => cs.ClassroomId == classroom.Id &&
                       !cs.IsCancelled &&
                       cs.SessionDate <= currentDate) // Only include sessions up to current date
                 .ToList();
+
+            // Separate past and ongoing sessions
+            foreach (var session in sessions)
+            {
+                // Check if this is an ongoing session
+                bool isOngoing = session.SessionDate == currentDate &&
+                                 currentTime >= session.ClassSchedule.StartTime &&
+                                 currentTime <= session.ClassSchedule.EndTime;
+
+                if (isOngoing)
+                {
+                    ongoingSessions.Add(session);
+                }
+                else if (session.SessionDate < currentDate ||
+                        (session.SessionDate == currentDate && currentTime > session.ClassSchedule.EndTime))
+                {
+                    allPastSessions.Add(session);
+                }
+            }
 
             if (!sessions.Any())
                 continue;
@@ -205,9 +230,6 @@ public class StudentController : Controller
             int presentCount = attendanceRecords.Count(ar => ar.Status == "Present");
             int lateCount = attendanceRecords.Count(ar => ar.Status == "Late");
             int absentCount = attendanceRecords.Count(ar => ar.Status == "Absent");
-
-            // No longer calculating missing records as "Absent"
-            // Now absentCount is only explicitly marked absences
 
             // Calculate attendance percentage based on recorded attendance only
             int recordedSessions = presentCount + lateCount + absentCount;
@@ -230,7 +252,52 @@ public class StudentController : Controller
             });
         }
 
-        // Get detailed attendance records with filters
+        // Ensure all past sessions (not ongoing) have attendance records
+        // Create a list of session IDs that already have attendance records
+        var existingAttendanceSessionIds = db.AttendanceRecords
+            .Where(ar => ar.StudentId == studentId)
+            .Select(ar => ar.ClassSessionId)
+            .ToList();
+
+        // Find past sessions that should have attendance but don't - excluding ongoing sessions
+        var missingSessions = allPastSessions
+            .Where(s => !existingAttendanceSessionIds.Contains(s.Id))
+            .ToList();
+
+        // Create "Absent" records for all missing PAST sessions
+        foreach (var session in missingSessions)
+        {
+            db.AttendanceRecords.Add(new AttendanceRecord
+            {
+                ClassSessionId = session.Id,
+                StudentId = studentId,
+                Status = "Absent",
+                Date = DateTime.Now,
+                Reason = "Does not attend the class"
+            });
+        }
+
+        // Fix reasons for Present records - update any present record to have reason "None" 
+        var presentRecords = db.AttendanceRecords
+            .Where(ar => ar.StudentId == studentId && ar.Status == "Present")
+            .ToList();
+
+        foreach (var record in presentRecords)
+        {
+            // Only update if the reason is not already "None"
+            if (record.Reason != "None")
+            {
+                record.Reason = "None";
+            }
+        }
+
+        // Save all the new attendance records and updates
+        if (missingSessions.Any() || presentRecords.Any())
+        {
+            db.SaveChanges();
+        }
+
+        // Now continue with the original logic to get and filter attendance records
         var query = db.AttendanceRecords
             .Include(ar => ar.ClassSession)
                 .ThenInclude(cs => cs.Subject)

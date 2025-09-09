@@ -432,9 +432,9 @@ public class ManageAttendanceVM
     public string SubjectName { get; set; } = "";
     public List<StudentAttendanceVM> Students { get; set; } = [];
     public string AttendanceCode { get; set; } = "";
-    public bool HasActiveCode => !string.IsNullOrEmpty(AttendanceCode);
+    public bool HasActiveCode { get; set; }
+    public bool IsCodeExpired { get; set; }
     public DateTime CodeExpirationTime { get; set; }
-    public bool IsCodeExpired => DateTime.Now > CodeExpirationTime;
     public bool IsSessionActive => SessionDate == DateOnly.FromDateTime(DateTime.Now) &&
                                   DateTime.Now.TimeOfDay >= StartTime &&
                                   DateTime.Now.TimeOfDay <= EndTime;

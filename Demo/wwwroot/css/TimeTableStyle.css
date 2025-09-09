@@ -103,3 +103,26 @@
     color: #fff;
     opacity: 0.9;
 }
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
+    
+    .slim-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+    
+    .card {
+        border: none !important;
+        box-shadow: none !important;
+    }
+    
+    .card-header {
+        background-color: #f8f9fa !important;
+        color: #000 !important;
+    }
+}

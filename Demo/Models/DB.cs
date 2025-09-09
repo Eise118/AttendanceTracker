@@ -203,6 +203,7 @@ public class ClassSession
     
     public string TeacherId { get; set; }
     public Teacher Teacher { get; set; }
+    public string? AttendanceCode { get; set; } 
 }
 
 public class ClassroomStudent
