@@ -673,16 +673,15 @@ public class TeacherController : Controller
             .ToList();
 
         // Get any existing attendance records for this session
-        // Fix: Get all records and group them by student ID to avoid duplicate key errors
         var attendanceRecordsList = db.AttendanceRecords
             .Where(ar => ar.ClassSessionId == id)
             .ToList();
-            
+
         // Create a dictionary with the most recent attendance record for each student
         var attendanceRecords = attendanceRecordsList
             .GroupBy(ar => ar.StudentId)
             .ToDictionary(
-                g => g.Key, 
+                g => g.Key,
                 g => g.OrderByDescending(ar => ar.Date).First() // Take the most recent record
             );
 
@@ -699,14 +698,28 @@ public class TeacherController : Controller
         bool hasActiveCode = false;
         bool isCodeExpired = true;
 
-        if (!string.IsNullOrEmpty(code))
+        // First check if there's a valid code in the database using the service
+        if (_attendanceCodeService.HasValidCode(session.Id, out string validCode, out DateTime codeExpiration))
         {
-            // Check if code is valid in the AttendanceCodeService
+            code = validCode;
+            expirationTime = codeExpiration;
+            hasActiveCode = true;
+            isCodeExpired = false;
+        }
+        else if (!string.IsNullOrEmpty(code))
+        {
+            // Fall back to checking if the stored code is valid (using service validation)
             if (_attendanceCodeService.TryValidateCode(code, out var sessionInfo))
             {
                 hasActiveCode = true;
                 isCodeExpired = DateTime.Now > sessionInfo.Expiration;
                 expirationTime = sessionInfo.Expiration;
+            }
+            else
+            {
+                // Code exists but is expired or invalid
+                hasActiveCode = true;
+                isCodeExpired = true;
             }
         }
 
@@ -735,6 +748,8 @@ public class TeacherController : Controller
             HasActiveCode = hasActiveCode,
             IsCodeExpired = isCodeExpired,
             CodeExpirationTime = expirationTime,
+            // Only allow code generation during session time
+            CanGenerateCode = isSessionActive && (!hasActiveCode || isCodeExpired)
         };
 
         return View(viewModel);
@@ -764,6 +779,33 @@ public class TeacherController : Controller
 
         try
         {
+            // Check if session already has a valid code
+            if (_attendanceCodeService.HasValidCode(sessionId, out string existingCode, out DateTime existingExpiration))
+            {
+                // Return the existing valid code
+                return Json(new
+                {
+                    success = true,
+                    code = existingCode,
+                    expirationTime = existingExpiration.ToString("yyyy-MM-ddTHH:mm:ss"),
+                    expirationDisplay = existingExpiration.ToString("hh:mm tt"),
+                    message = "Using existing code"
+                });
+            }
+
+            // Check if the session is currently active
+            var sessionDate = session.SessionDate;
+            var today = DateOnly.FromDateTime(DateTime.Now);
+            var now = DateTime.Now.TimeOfDay;
+
+            bool isSessionToday = sessionDate == today;
+            bool isSessionActive = isSessionToday && now >= session.ClassSchedule.StartTime && now <= session.ClassSchedule.EndTime;
+
+            if (!isSessionActive)
+            {
+                return Json(new { success = false, message = "Attendance codes can only be generated during active sessions." });
+            }
+
             // Determine expiration time - either session end time or 15 minutes, whichever comes first
             var sessionEndTime = new DateTime(
                 DateTime.Now.Year, DateTime.Now.Month, DateTime.Now.Day,
@@ -776,7 +818,7 @@ public class TeacherController : Controller
 
             // Generate and store code using service
             string code = _attendanceCodeService.GenerateCodeForSession(sessionId, expirationTime);
-            
+
             // Store the code in the database
             session.AttendanceCode = code;
             db.SaveChanges();

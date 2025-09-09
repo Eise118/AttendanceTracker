@@ -200,7 +200,6 @@ function printElementAsPDF(elementSelector, title) {
         `;
         document.head.appendChild(printStyles);
 
-        // Fix the timetable layout specifically for printing
         const timetable = document.querySelector('#print-overlay .timetable');
         if (timetable) {
             // Optimize timetable layout for printing
@@ -276,9 +275,10 @@ $(document).on('click', '[data-print]', function (e) {
     printElementAsPDF(targetSelector, title);
 });
 
-// Print functionality (add this to app.js or modify existing code)
-$(document).on('click', '[data-print]', function() {
-    const printArea = $($(this).data('print'));
+// Print functionality - FIXED VERSION (replace both existing [data-print] handlers with this one)
+$(document).on('click', '[data-print]', function(e) {
+    e.preventDefault();
+    const targetSelector = $(this).data('print');
     const printTitle = $(this).data('print-title') || document.title;
     
     // Create a new window for printing
@@ -296,12 +296,16 @@ $(document).on('click', '[data-print]', function() {
                 body { padding: 20px; }
                 @media print {
                     body { padding: 0; }
+                    .no-print { display: none !important; }
+                    button, .btn { display: none !important; }
                 }
             </style>
         </head>
         <body>
             <h2 class="text-center mb-4">${printTitle}</h2>
-            ${printArea.html()}
+            <div class="container">
+                ${$(targetSelector).clone().find('.no-print, button, .btn').remove().end().html()}
+            </div>
         </body>
         </html>
     `);
@@ -312,7 +316,9 @@ $(document).on('click', '[data-print]', function() {
     // Add small delay to ensure styles are loaded
     setTimeout(() => {
         printWindow.print();
-        printWindow.close();
+        printWindow.onafterprint = function() {
+            printWindow.close();
+        };
     }, 250);
     
     return false;

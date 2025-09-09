@@ -105,42 +105,44 @@
     </div>
 
     <!-- Attendance Code Section -->
-    <div class="row mb-4">
-        <div class="col-md-8 offset-md-2">
-            <div class="card">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">Attendance Verification Code</h4>
-                </div>
-                <div class="card-body code-container">
-                    @if (Model.HasActiveCode && !Model.IsCodeExpired)
-                    {
-                        <p>Students can use this code to mark themselves as present:</p>
-                        <div class="code-display" id="codeDisplay">@Model.AttendanceCode</div>
-                        <div class="code-expiry">
-                            Code expires in <span id="timer" data-expiration-time="@Model.CodeExpirationTime.ToString("yyyy-MM-ddTHH:mm:ss")"></span>
-                        </div>
-                        <div class="mt-3 small">
-                            <i class="fas fa-info-circle me-1"></i>
-                            Share this code with your students to allow them to mark their attendance.
-                        </div>
-                    }
-                    else if (Model.HasActiveCode && Model.IsCodeExpired)
-                    {
-                        <p>The previous code has expired. Generate a new code if needed.</p>
-                        <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
-                            <i class="fas fa-sync-alt me-2"></i>Generate New Code
-                        </button>
-                    }
-                    else
-                    {
-                        <p>Generate a 6-digit code that students can use to mark their attendance:</p>
-                        <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
-                            <i class="fas fa-key me-2"></i>Generate Attendance Code
-                        </button>
-                    }
-                </div>
+    <div class="card-body code-container">
+        @if (Model.HasActiveCode && !Model.IsCodeExpired)
+        {
+            <p>Students can use this code to mark themselves as present:</p>
+            <div class="code-display" id="codeDisplay">@Model.AttendanceCode</div>
+            <div class="code-expiry">
+                Code expires in <span id="timer" data-expiration-time="@Model.CodeExpirationTime.ToString("yyyy-MM-ddTHH:mm:ss")"></span>
             </div>
-        </div>
+            <div class="mt-3 small">
+                <i class="fas fa-info-circle me-1"></i>
+                Share this code with your students to allow them to mark their attendance.
+            </div>
+        }
+        else if (Model.HasActiveCode && Model.IsCodeExpired)
+        {
+            <p>The previous code has expired.</p>
+            @if (Model.CanGenerateCode)
+            {
+                <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
+                    <i class="fas fa-sync-alt me-2"></i>Generate New Code
+                </button>
+            }
+            else
+            {
+                <p class="text-muted">New codes can only be generated during the session time.</p>
+            }
+        }
+        else if (Model.CanGenerateCode)
+        {
+            <p>Generate a 6-digit code that students can use to mark their attendance:</p>
+            <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
+                <i class="fas fa-key me-2"></i>Generate Attendance Code
+            </button>
+        }
+        else
+        {
+            <p class="text-muted">Attendance codes can only be generated during the session time.</p>
+        }
     </div>
 
     <!-- Attendance Table -->
@@ -154,7 +156,7 @@
         <div class="position-relative">
             <div class="card">
                 <div class="card-header d-flex justify-content-between align-items-center">
-                    <h4 class="mb-0"></i>Student Attendance</h4>
+                    <h4 class="mb-0">Student Attendance</h4>
                     <div>
                         <div class="btn-group btn-group-sm" role="group">
                             <button type="button" class="btn btn-success" id="markAllPresentBtn">

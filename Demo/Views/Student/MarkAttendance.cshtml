@@ -3,13 +3,14 @@
     ViewData["Title"] = "Mark Attendance";
 }
 
+@section head {
+    <link rel="stylesheet" href="~/css/Student/MarkAttendanceStyle.css" asp-append-version="true">
+}
+
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-8 col-lg-6">
             <div class="card shadow">
-                <div class="card-header bg-primary text-white">
-                    <h4 class="mb-0">Mark Your Attendance</h4>
-                </div>
                 <div class="card-body">
                     @if (TempData["Error"] != null)
                     {
@@ -29,7 +30,6 @@
                         <div class="mb-4">
                             <label asp-for="AttendanceCode" class="form-label">Attendance Code</label>
                             <div class="input-group">
-                                <span class="input-group-text"><i class="fas fa-key"></i></span>
                                 <input asp-for="AttendanceCode" class="form-control form-control-lg text-center"
                                        placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}"
                                        autocomplete="off">
@@ -38,6 +38,7 @@
                             <small class="form-text text-muted">Enter the 6-digit code provided by your teacher</small>
                         </div>
 
+                        <br>
                         <div class="d-grid">
                             <button type="submit" class="btn btn-primary btn-lg">
                                 <i class="fas fa-check-circle me-2"></i>Mark Attendance

@@ -435,6 +435,7 @@ public class ManageAttendanceVM
     public bool HasActiveCode { get; set; }
     public bool IsCodeExpired { get; set; }
     public DateTime CodeExpirationTime { get; set; }
+    public bool CanGenerateCode { get; set; }  // New property
     public bool IsSessionActive => SessionDate == DateOnly.FromDateTime(DateTime.Now) &&
                                   DateTime.Now.TimeOfDay >= StartTime &&
                                   DateTime.Now.TimeOfDay <= EndTime;

@@ -1,5 +1,6 @@
-global using Demo.Models;
 global using Demo;
+global using Demo.Models;
+using Demo.Services;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSqlServer<DB>($@"
@@ -31,7 +32,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<Helper>();
 
 // Add attendance codes dictionary as a singleton service
-builder.Services.AddSingleton<Demo.Services.AttendanceCodeService>();
+builder.Services.AddScoped<AttendanceCodeService>();
 
 var app = builder.Build();
 app.UseHttpsRedirection();
