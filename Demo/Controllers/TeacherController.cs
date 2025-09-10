@@ -459,12 +459,8 @@ public class TeacherController : Controller
         return View(viewModel);
     }
 
-    public IActionResult UpcomingClasses(int? page)
+    public IActionResult UpcomingClasses()
     {
-        // Default to page 1 if no page is specified
-        int pageNumber = page ?? 1;
-        int pageSize = 6; // Show 6 classes per page
-
         // Get the current teacher's ID from claims
         var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
@@ -473,7 +469,7 @@ public class TeacherController : Controller
             return RedirectToAction("Login", "Account");
         }
 
-        // Get current and previous sessions for this teacher
+        // Get current and upcoming sessions for this teacher
         var today = DateOnly.FromDateTime(DateTime.Now);
         var now = DateTime.Now.TimeOfDay;
 
@@ -495,8 +491,8 @@ public class TeacherController : Controller
             .Select(g => new { SessionId = g.Key, Count = g.Count() })
             .ToDictionary(x => x.SessionId, x => x.Count);
 
-        // Separate current/upcoming from past sessions
-        var allUpcomingAndCurrentSessions = allSessions
+        // Get only the next 12 upcoming/current sessions
+        var upcomingAndCurrentSessions = allSessions
             .Where(s => s.SessionDate >= today && !s.IsCancelled)
             .Select(s => new ClassSessionDetailVM
             {
@@ -511,33 +507,24 @@ public class TeacherController : Controller
                 IsCancelled = s.IsCancelled,
                 CancellationReason = s.CancellationReason,
                 HasAttendanceRecords = sessionsWithAttendance.ContainsKey(s.Id) && sessionsWithAttendance[s.Id] > 0
-                // Status is automatically calculated by the property's getter
             })
             .OrderBy(s => s.SessionDate)
             .ThenBy(s => s.StartTime)
+            .Take(12) // Show only the next 12 sessions - adjust this number as needed
             .ToList();
 
-        // Create a paged list from the SESSIONS, not the view model
-        var pagedSessions = allUpcomingAndCurrentSessions.ToPagedList(pageNumber, pageSize);
-
-        // Create the view model with only the paged sessions
+        // Create the view model with these sessions
         var viewModel = new TeacherClassSessionsVM
         {
-            UpcomingAndCurrentSessions = pagedSessions.ToList(),
+            UpcomingAndCurrentSessions = upcomingAndCurrentSessions,
             CurrentDateTime = DateTime.Now
         };
 
-        // Set ViewBag for pagination information
-        ViewBag.TotalSessions = allUpcomingAndCurrentSessions.Count;
-        ViewBag.TotalPages = (int)Math.Ceiling(allUpcomingAndCurrentSessions.Count / (double)pageSize);
-        ViewBag.CurrentPage = pageNumber;
+        // Set total count for display purposes
+        ViewBag.TotalSessions = allSessions.Count(s => s.SessionDate >= today && !s.IsCancelled);
+        ViewBag.DisplayedSessions = upcomingAndCurrentSessions.Count;
 
-        return View(new StaticPagedList<TeacherClassSessionsVM>(
-            new List<TeacherClassSessionsVM> { viewModel },
-            pageNumber,
-            pageSize,
-            (int)Math.Ceiling(allUpcomingAndCurrentSessions.Count / (double)pageSize)
-        ));
+        return View(viewModel);
     }
 
     // GET: Teacher/GetAttendanceByDate

@@ -120,7 +120,7 @@ function validateClassTimes() {
 
         // Check if duration is less than 30 minutes
         if (endMinutes - startMinutes < 30) {
-            alert('Class duration must be at least 30 minutes');
+            alert('Class duration must be at least 30 minutes, ensure the order or start and end is valid');
             return false;
         }
 

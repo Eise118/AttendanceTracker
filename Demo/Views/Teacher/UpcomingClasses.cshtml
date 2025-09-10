@@ -1,19 +1,15 @@
-﻿@using X.PagedList
-@using X.PagedList.Mvc.Core
-@model IPagedList<TeacherClassSessionsVM>
+﻿@model TeacherClassSessionsVM
 
 @{
     ViewBag.Title = "Upcoming Classes";
-    var viewModel = Model.FirstOrDefault();
     int totalSessions = ViewBag.TotalSessions ?? 0;
-    int displayedSessions = viewModel?.UpcomingAndCurrentSessions?.Count ?? 0;
+    int displayedSessions = ViewBag.DisplayedSessions ?? 0;
 }
 
 @section head {
     <link rel="stylesheet" href="~/css/Teacher/TeacherStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Teacher/ManageAttendanceStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Teacher/SessionAttendanceStyle.css" asp-append-version="true">
-    <link rel="stylesheet" href="~/css/PagedList.css" asp-append-version="true">
 }
 
 <div class="slim-container">
@@ -43,28 +39,26 @@
                 <div>
                     <span class="badge bg-info p-2">
                         <i class="fas fa-info-circle me-1"></i>
-                        Showing @displayedSessions of @totalSessions sessions
+                        Showing @displayedSessions of @totalSessions upcoming sessions
                     </span>
                 </div>
-                <br>
-
             </div>
 
-            @if (viewModel?.UpcomingAndCurrentSessions != null && viewModel.UpcomingAndCurrentSessions.Any())
+            @if (Model?.UpcomingAndCurrentSessions != null && Model.UpcomingAndCurrentSessions.Any())
             {
                 <div class="row">
-                    @foreach (var session in viewModel.UpcomingAndCurrentSessions)
+                    @foreach (var session in Model.UpcomingAndCurrentSessions)
                     {
                         string statusClass = "upcoming";
                         string statusText = "Upcoming";
                         string badgeClass = "bg-secondary";
 
                         bool isToday = session.SessionDate == DateOnly.FromDateTime(DateTime.Now);
-                        bool isInProgress = isToday && 
-                                            DateTime.Now.TimeOfDay >= session.StartTime && 
-                                            DateTime.Now.TimeOfDay <= session.EndTime;
+                        bool isInProgress = isToday &&
+                        DateTime.Now.TimeOfDay >= session.StartTime &&
+                        DateTime.Now.TimeOfDay <= session.EndTime;
                         bool isLaterToday = isToday && DateTime.Now.TimeOfDay < session.StartTime;
-                        
+
                         if (isInProgress)
                         {
                             statusClass = "in-progress";
@@ -104,6 +98,15 @@
                         </div>
                     }
                 </div>
+
+                @if (totalSessions > displayedSessions)
+                {
+                    <div class="text-center mt-3">
+                        <a href="@Url.Action("ViewSchedule")" class="btn btn-outline-primary">
+                            <i class="fas fa-calendar-alt me-1"></i> View Complete Schedule
+                        </a>
+                    </div>
+                }
             }
             else
             {
@@ -112,20 +115,6 @@
                     <p>No classes scheduled for you.</p>
                 </div>
             }
-
-            <!-- Pagination Controls -->
-            <div class="pagination-container d-flex justify-content-center mt-4">
-                @Html.PagedListPager(Model, page => Url.Action("UpcomingClasses", new { page }),
-                new PagedListRenderOptions
-                {
-                    LiElementClasses = new string[] { "page-item" },
-                    PageClasses = new string[] { "page-link" },
-                    UlElementClasses = new string[] { "pagination pagination-sm" },
-                    LinkToNextPageFormat = "&raquo;",
-                    LinkToPreviousPageFormat = "&laquo;",
-                    MaximumPageNumbersToDisplay = 5
-                })
-            </div>
         </div>
     </div>
 </div>

@@ -760,8 +760,6 @@ public class AdminController : Controller
             }
             else
             {
-                // Log validation errors
-                Console.WriteLine("Model validation failed:");
                 foreach (var key in ModelState.Keys)
                 {
                     var state = ModelState[key];
@@ -774,7 +772,6 @@ public class AdminController : Controller
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error saving teacher: {ex.Message}");
             if (ex.InnerException != null)
             {
                 Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
@@ -813,7 +810,6 @@ public class AdminController : Controller
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error saving admin: {ex.Message}");
                 if (ex.InnerException != null)
                 {
                     Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
@@ -1509,7 +1505,7 @@ public IActionResult UpdateClassroom(int classroomId, string gradeCode, int acad
                 {
                     ModelState.AddModelError("TermId", "Selected term not found.");
                     PrepareAddClassScheduleViewModel(model);
-                    return View(model);
+                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
                 // Validate start time (must start at or after 8:00)
@@ -1517,7 +1513,7 @@ public IActionResult UpdateClassroom(int classroomId, string gradeCode, int acad
                 {
                     ModelState.AddModelError("", "Schedule must start at or after 8:00 AM.");
                     PrepareAddClassScheduleViewModel(model);
-                    return View(model);
+                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
                 // Validate end time (must end by 18:00)
@@ -1525,16 +1521,16 @@ public IActionResult UpdateClassroom(int classroomId, string gradeCode, int acad
                 {
                     ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
                     PrepareAddClassScheduleViewModel(model);
-                    return View(model);
+                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
                 // Validate schedule duration (must be more than 30 minutes)
                 TimeSpan duration = model.EndTime - model.StartTime;
                 if (duration.TotalMinutes <= 30)
                 {
-                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
+                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes. Ensure start and end time is valid order");
                     PrepareAddClassScheduleViewModel(model);
-                    return View(model);
+                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
                 // Check for schedule conflicts
@@ -1543,7 +1539,7 @@ public IActionResult UpdateClassroom(int classroomId, string gradeCode, int acad
                 {
                     ModelState.AddModelError("", "There is a scheduling conflict. This time slot is already booked.");
                     PrepareAddClassScheduleViewModel(model);
-                    return View(model);
+                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
                 // Create the class schedule record

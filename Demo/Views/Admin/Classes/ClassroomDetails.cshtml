@@ -12,7 +12,7 @@
 }
 
 <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+    <div class="d-flex justify-content-between align-items-center mb-4 ">
         <div>
             <a asp-controller="Admin" asp-action="ViewClasses" class="btn btn-outline-secondary">
                 <i class="fa fa-arrow-left"></i> Back to Classrooms
@@ -24,16 +24,13 @@
                 <i class="fa fa-calendar-plus"></i> Add Special Class
             </a>
 
-            <button class="btn btn-outline-secondary" data-print="#classroomTimetable" data-print-title="Class Timetable - @Model.GradeCode">
-                <i class="fa fa-print me-1"></i> Print Timetable
-            </button>
         </div>
 
     </div>
 
     @if (TempData["Success"] != null)
     {
-        <div class="info-alert alert alert-success alert-dismissible fade show no-print">
+        <div class="info-alert alert alert-success alert-dismissible fade show">
             <i class="fa fa-check-circle"></i> @TempData["Success"]
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
         </div>
@@ -41,7 +38,7 @@
 
     @if (TempData["Error"] != null)
     {
-        <div class="alert alert-danger alert-dismissible fade show no-print">
+        <div class="alert alert-danger alert-dismissible fade show ">
             <i class="fa fa-exclamation-circle"></i> @TempData["Error"]
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
         </div>
@@ -94,7 +91,7 @@
                     </div>
 
                     <!-- Edit Mode - Initially hidden -->
-                    <div id="classroomEditMode" style="display:none;" class="mt-3 no-print">
+                    <div id="classroomEditMode" style="display:none;" class="mt-3">
                         <form id="editClassroomForm" asp-controller="Admin" asp-action="UpdateClassroom" method="post" class="schedule-form">
                             <input type="hidden" name="ClassroomId" value="@Model.ClassroomId" />
                             <br>
@@ -144,14 +141,16 @@
                 </div>
                 <div id="studentsList" style="display: none;">
                     <div class="card-body p-0">
-                        <partial name="_StudentListReadOnly" model="@Model.EnrolledStudents.Select(s => new StudentSelectVM
-                                                             {
-                                                                 Id = s.Id,
-                                                                 Name = s.Name,
-                                                                 Email = s.Email,
-                                                                 Grade = s.Grade,
-                                                                 EnrollmentDate = s.EnrollmentDate
-                                                             }).ToList()" />
+                        <partial name="_StudentListReadOnly" 
+                         model="@Model.EnrolledStudents.Select(s => 
+                                new StudentSelectVM
+                                {
+                                    Id = s.Id,
+                                    Name = s.Name,
+                                    Email = s.Email,
+                                    Grade = s.Grade,
+                                    EnrollmentDate = s.EnrollmentDate
+                                }).ToList()" />
                     </div>
                 </div>
             </div>
@@ -165,7 +164,7 @@
                     <span id="currentWeekDisplay" class="mx-2">Current Week</span>
                 </div>
                 <div class="card-body">
-                    <div class="mt-2 d-flex justify-content-between align-items-center no-print">
+                    <div class="mt-2 d-flex justify-content-between align-items-center">
                         <div class="week-navigation">
                             <button type="button" class="btn btn-sm btn-outline-primary me-2" id="prevWeekBtn">
                                 <i class="fa fa-chevron-left"></i> Previous Week
@@ -204,7 +203,7 @@
                                             <th>Subject</th>
                                             <th>Teacher</th>
                                             <th>Term</th>
-                                            <th class="no-print">Actions</th>
+                                            <th>Actions</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -216,7 +215,7 @@
                                                 <td>@schedule.SubjectName</td>
                                                 <td>@schedule.TeacherName</td>
                                                 <td>@schedule.TermName</td>
-                                                <td class="no-print">
+                                                <td>
                                                     <div class="d-flex gap-2">
                                                         <a asp-controller="Admin" asp-action="EditClassSchedule" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-primary">
                                                             <i class="fa fa-edit"></i> Edit
@@ -244,7 +243,7 @@
 </div>
 
 <!-- Delete Schedule Modal -->
-<div class="modal fade no-print" id="deleteScheduleModal" tabindex="-1" aria-labelledby="deleteScheduleModalLabel">
+<div class="modal fade" id="deleteScheduleModal" tabindex="-1" aria-labelledby="deleteScheduleModalLabel">
     <div class="modal-dialog" role="document">
         <div class="modal-content">
             <div class="modal-header">
