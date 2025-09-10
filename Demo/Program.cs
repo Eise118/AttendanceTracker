@@ -28,8 +28,15 @@ builder.Services.AddAuthentication()
 
 // Add helper
 builder.Services.AddHttpContextAccessor();
-//builder.Services.AddSingleton<Helper>();
-builder.Services.AddScoped<Helper>();
+
+//builder.Services.AddScoped<Helper>();
+
+// Update the Helper registration to include DB
+builder.Services.AddScoped<Helper>(provider => new Helper(
+    provider.GetRequiredService<IHttpContextAccessor>(),
+    provider.GetRequiredService<IConfiguration>(),
+    provider.GetRequiredService<DB>()
+));
 
 // Add attendance codes dictionary as a singleton service
 builder.Services.AddScoped<AttendanceCodeService>();

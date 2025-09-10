@@ -7,6 +7,16 @@
 @section head {
     <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
+    <style>
+        .time-input {
+            width: 150px;
+        }
+
+        .form-label {
+            display: block; /* ensures spacing applies properly */
+            margin-bottom: 5px;
+        }
+    </style>
 }
 
 <div class="mt-4">
@@ -91,6 +101,7 @@
                             </div>
                         </div>
 
+                        <br>
                         <div class="info-alert">
                             <i class="fa fa-info-circle"></i> Special class sessions are one-time occurrences that don't follow the regular weekly schedule.
                         </div>

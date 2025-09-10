@@ -195,7 +195,7 @@
                         <div class="schedule-list mt-4">
                             <h3>Schedule Details</h3>
                             <div class="table-responsive">
-                                <table class="table table-sm">
+                                <table class="table table-striped table-hover mb-0">
                                     <thead>
                                         <tr>
                                             <th>Day</th>
@@ -206,15 +206,45 @@
                                             <th>Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        @foreach (var schedule in Model.Schedules.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime))
+                                    <tbody id="scheduleDetailsTable">
+                                        @{
+                                            // Calculate current week range
+                                            var today = DateTime.Now;
+                                            var currentWeekStart = today.AddDays(-(int)today.DayOfWeek);
+                                            var currentWeekEnd = currentWeekStart.AddDays(6);
+
+                                            // Filter schedules to show only regular ones and special sessions in current week
+                                            var filteredSchedules = Model.Schedules
+                                            .Where(s => !s.IsSpecialSession ||
+                                            (s.SessionDate.HasValue &&
+                                            s.SessionDate.Value.Date >= currentWeekStart.Date &&
+                                            s.SessionDate.Value.Date <= currentWeekEnd.Date))
+                                            .OrderBy(s => s.DayOfWeek)
+                                            .ThenBy(s => s.StartTime);
+                                        }
+
+                                        @foreach (var schedule in filteredSchedules)
                                         {
-                                            <tr>
-                                                <td>@daysOfWeek[(int)schedule.DayOfWeek]</td>
+                                            <tr data-schedule-id="@schedule.Id"
+                                                data-is-special="@(schedule.IsSpecialSession ? "true" : "false")"
+                                                @(schedule.IsSpecialSession ? $"data-session-date=\"{schedule.SessionDate?.ToString("yyyy-MM-dd")}\"" : "")>
+                                                <td>
+                                                    @daysOfWeek[(int)schedule.DayOfWeek]
+                                                    @if (schedule.IsSpecialSession && schedule.SessionDate.HasValue)
+                                                    {
+                                                        <span class="ms-1 text-primary">(@schedule.SessionDate.Value.ToString("MMM d, yyyy"))</span>
+                                                    }
+                                                </td>
                                                 <td>@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</td>
                                                 <td>@schedule.SubjectName</td>
                                                 <td>@schedule.TeacherName</td>
-                                                <td>@schedule.TermName</td>
+                                                <td>
+                                                    @schedule.TermName
+                                                    @if (schedule.Status == "Special" || schedule.IsSpecialSession)
+                                                    {
+                                                        <span class="badge bg-info ms-1">Special</span>
+                                                    }
+                                                </td>
                                                 <td>
                                                     <div class="d-flex gap-2">
                                                         <a asp-controller="Admin" asp-action="EditClassSchedule" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-primary">

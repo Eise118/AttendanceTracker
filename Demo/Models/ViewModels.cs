@@ -198,6 +198,8 @@ public class ClassScheduleVM
     public string TermName { get; set; } = "";
     public string Status { get; set; } = "Active";
     public string ClassroomGradeCode { get; set; } = "";
+    public DateTime? SessionDate { get; set; } // For special sessions
+    public bool IsSpecialSession { get; set; } = false;
 }
 
 public class UniqueClassSessionVM

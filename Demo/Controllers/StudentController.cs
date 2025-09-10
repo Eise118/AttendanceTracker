@@ -13,11 +13,14 @@ namespace Demo.Controllers;
 public class StudentController : Controller
 {
     private readonly DB db;
+    private readonly Helper hp;
     private readonly AttendanceCodeService _attendanceCodeService;
 
-    public StudentController(DB db, AttendanceCodeService attendanceCodeService)
+
+    public StudentController(DB db, Helper hp, AttendanceCodeService attendanceCodeService)
     {
         this.db = db;
+        this.hp = hp;
         _attendanceCodeService = attendanceCodeService;
     }
 
@@ -370,23 +373,6 @@ public class StudentController : Controller
     {
         try
         {
-            // Parse the week start date from the query parameter
-            if (!DateTime.TryParse(weekStartDate, out DateTime startDate))
-            {
-                // Default to current week's Sunday if invalid date
-                startDate = DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek);
-            }
-
-            // Calculate week end date (Saturday)
-            DateTime endDate = startDate.AddDays(6);
-
-            // Set the week start date for the view to use
-            ViewBag.CurrentDisplayDate = startDate;
-
-            // Convert to DateOnly for database comparison
-            DateOnly weekStartDateOnly = DateOnly.FromDateTime(startDate);
-            DateOnly weekEndDateOnly = DateOnly.FromDateTime(endDate);
-
             // Get currently logged-in student ID if not provided
             if (string.IsNullOrEmpty(studentId))
             {
@@ -397,138 +383,16 @@ public class StudentController : Controller
                 }
             }
 
-            // Get all classrooms the student is enrolled in
-            var classrooms = db.ClassroomStudents
-                .Where(cs => cs.StudentId == studentId)
-                .Select(cs => cs.ClassroomId)
-                .ToList();
+            // Get week range
+            var (startDate, endDate) = hp.GetWeekRange(weekStartDate);
 
-            if (!classrooms.Any())
-            {
-                return PartialView("_ErrorPartial", "You are not enrolled in any classes");
-            }
+            // Get timetable data
+            var schedules = hp.GetTimetableData("student", studentId, startDate, endDate);
 
-            var scheduleVMs = new List<ClassScheduleVM>();
+            // Set the week start date for the view to use
+            ViewBag.CurrentDisplayDate = startDate;
 
-            // 1. First, get all active sessions specifically scheduled for this week for the student's classrooms
-            var weeklySessions = db.ClassSessions
-                .Where(cs => classrooms.Contains(cs.ClassroomId) &&
-                           cs.SessionDate >= weekStartDateOnly &&
-                           cs.SessionDate <= weekEndDateOnly &&
-                           !cs.IsCancelled)
-                .Include(cs => cs.ClassSchedule)
-                    .ThenInclude(cs => cs.Term)
-                .Include(cs => cs.Subject)
-                .Include(cs => cs.Teacher)
-                .Include(cs => cs.Classroom)
-                .ToList();
-
-            // 2. Add sessions to view models, checking for nulls to avoid errors
-            foreach (var session in weeklySessions)
-            {
-                if (session.ClassSchedule != null &&
-                    session.Subject != null &&
-                    session.Teacher != null)
-                {
-                    // Get day of week from session date
-                    var dayOfWeek = session.SessionDate.DayOfWeek;
-
-                    // Check if this is a special session or if it differs from its schedule
-                    bool isSpecial = session.ClassSchedule.Status == "Special" ||
-                                     session.TeacherId != session.ClassSchedule.TeacherId ||
-                                     session.SubjectId != session.ClassSchedule.SubjectId;
-
-                    scheduleVMs.Add(new ClassScheduleVM
-                    {
-                        Id = session.Id,
-                        DayOfWeek = dayOfWeek,
-                        StartTime = session.ClassSchedule.StartTime,
-                        EndTime = session.ClassSchedule.EndTime,
-                        SubjectName = session.Subject.Name ?? "Unknown Subject",
-                        TeacherName = session.Teacher.Name ?? "Unknown Teacher",
-                        TermName = session.ClassSchedule.Term?.Name ?? "Unknown Term",
-                        ClassroomGradeCode = session.Classroom?.GradeCode ?? "Unknown Grade",
-                        Status = isSpecial ? "SpecialSession" : "Active"
-                    });
-                }
-            }
-
-            // 3. Get regular schedules that are active and apply to this week's date range
-            var regularSchedules = db.ClassSchedules
-                .Where(cs => classrooms.Contains(cs.ClassroomId) &&
-                           cs.Status == "Active" &&
-                           cs.Term.StartDate <= weekEndDateOnly &&
-                           cs.Term.EndDate >= weekStartDateOnly)
-                .Include(cs => cs.Subject)
-                .Include(cs => cs.Teacher)
-                .Include(cs => cs.Classroom)
-                .Include(cs => cs.Term)
-                .ToList();
-
-            // 4. For each regular schedule, find the corresponding day in the current week
-            foreach (var schedule in regularSchedules)
-            {
-                // Find the date in this week that matches the schedule's day of week
-                var sessionDate = startDate;
-                while (sessionDate.DayOfWeek != schedule.DayOfWeek && sessionDate <= endDate)
-                {
-                    sessionDate = sessionDate.AddDays(1);
-                }
-
-                // Skip if no matching day in this week
-                if (sessionDate > endDate)
-                    continue;
-
-                // Convert to DateOnly for comparison
-                var sessionDateOnly = DateOnly.FromDateTime(sessionDate);
-
-                // Check if this date falls within the term date range (extra validation)
-                if (sessionDateOnly < schedule.Term.StartDate || sessionDateOnly > schedule.Term.EndDate)
-                    continue;
-
-                // Check if there's already an existing session (cancelled or not) for this date and schedule
-                var existingSession = db.ClassSessions.FirstOrDefault(ws =>
-                    ws.SessionDate == sessionDateOnly &&
-                    ws.ClassScheduleId == schedule.Id);
-
-                // If there's an existing session and it's not cancelled, we've already included it above
-                // If there's an existing session but it's cancelled, we skip it
-                if (existingSession != null)
-                {
-                    // If cancelled, we don't show it (as we're only showing active sessions)
-                    if (existingSession.IsCancelled)
-                        continue;
-
-                    // If not cancelled, it would have been included in weeklySessions already
-                    continue;
-                }
-
-                // If there's no existing session record for this schedule on this date,
-                // add the regular schedule to show what would normally happen
-                if (schedule.Subject != null && schedule.Teacher != null)
-                {
-                    scheduleVMs.Add(new ClassScheduleVM
-                    {
-                        Id = schedule.Id,
-                        DayOfWeek = schedule.DayOfWeek,
-                        StartTime = schedule.StartTime,
-                        EndTime = schedule.EndTime,
-                        SubjectName = schedule.Subject.Name ?? "Unknown Subject",
-                        TeacherName = schedule.Teacher.Name ?? "Unknown Teacher",
-                        TermName = schedule.Term?.Name ?? "Unknown Term",
-                        ClassroomGradeCode = schedule.Classroom?.GradeCode ?? "Unknown Grade",
-                        Status = "Scheduled" // Indicate this is from the schedule, not an actual session yet
-                    });
-                }
-            }
-
-            // Sort the schedules by day of week and then by start time
-            scheduleVMs = scheduleVMs
-                .OrderBy(s => (int)s.DayOfWeek)
-                .ThenBy(s => s.StartTime)
-                .ToList();
-
-            return PartialView("_TimeTablePartial", scheduleVMs);
+            return PartialView("_TimeTablePartial", schedules);
         }
         catch (Exception ex)
         {
@@ -539,6 +403,7 @@ public class StudentController : Controller
             return PartialView("_ErrorPartial", $"Error loading timetable: {ex.Message}");
         }
     }
+
     // GET: Student/GetScheduleDetails
     public IActionResult GetScheduleDetails(string studentId, string weekStartDate)
     {

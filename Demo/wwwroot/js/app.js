@@ -104,222 +104,149 @@ $('[data-alert]').on('click', e => {
     alert(text);
 });
 
-
-/**
- * Print only the timetable section in a popup overlay
- * @param {string} elementSelector - The CSS selector for the element to print
- * @param {string} title - The title for the printed document
- */
-function printElementAsPDF(elementSelector, title) {
-    // Get the element to print
-    const element = document.querySelector(elementSelector);
-    if (!element) {
-        console.error('Element not found:', elementSelector);
-        return;
-    }
-
-    // Clone the element to avoid modifying the original
-    const clonedElement = element.cloneNode(true);
-
-    const scheduleDetails = clonedElement.querySelector('.schedule-list');
-    if (scheduleDetails) {
-        scheduleDetails.remove();
-    }
-
-    // Remove all no-print elements
-    clonedElement.querySelectorAll('.no-print').forEach(el => el.remove());
-
-    // Remove all buttons
-    clonedElement.querySelectorAll('button, .btn').forEach(el => el.remove());
-
-    // Create overlay container
-    const printOverlay = document.createElement('div');
-    printOverlay.id = 'print-overlay';
-    printOverlay.style.position = 'fixed';
-    printOverlay.style.top = '0';
-    printOverlay.style.left = '0';
-    printOverlay.style.width = '100%';
-    printOverlay.style.height = '100%';
-    printOverlay.style.backgroundColor = 'white';
-    printOverlay.style.zIndex = '9999';
-    printOverlay.style.padding = '20px';
-    printOverlay.style.overflow = 'auto';
-    printOverlay.style.boxSizing = 'border-box';
-
-    // Create header
-    const header = document.createElement('div');
-    header.style.textAlign = 'center';
-    header.style.marginBottom = '20px';
-    header.innerHTML = `
-        <h2>${title}</h2>
-        <p>Printed on ${new Date().toLocaleDateString()}</p>
-    `;
-
-    // Create action buttons
-    const btnContainer = document.createElement('div');
-    btnContainer.style.position = 'absolute';
-    btnContainer.style.top = '20px';
-    btnContainer.style.right = '20px';
-
-    const printBtn = document.createElement('button');
-    printBtn.textContent = 'Print';
-    printBtn.className = 'btn btn-primary btn-sm me-2';
-    printBtn.onclick = () => {
-        // Create print-specific styles for the timetable
-        const printStyles = document.createElement('style');
-        printStyles.innerHTML = `
-            @media print {
-                /* Hide buttons during print */
-                #print-overlay-buttons { display: none !important; }
-                
-                /* Ensure proper page layout */
-                body { margin: 0; padding: 0; overflow: visible !important; }
-                #print-overlay { position: static !important; padding: 0 !important; overflow: visible !important; }
-                
-                /* Format timetable to fit on one page */
-                .timetable-container { page-break-inside: avoid; }
-                .timetable { width: 100% !important; }
-                .card { box-shadow: none !important; border: none !important; }
-                .card-header { background-color: #f8f9fa !important; color: #212529 !important; }
-                
-                /* Fix timetable cell heights to be reasonable */
-                .timetable-row { min-height: 50px !important; }
-                
-                /* Ensure colored schedule blocks print with their colors */
-                .timetable-class { 
-                    print-color-adjust: exact !important;
-                    -webkit-print-color-adjust: exact !important;
-                }
-                
-                /* Landscape orientation */
-                @page {
-                    size: landscape;
-                    margin: 0.5cm;
-                }
-            }
-        `;
-        document.head.appendChild(printStyles);
-
-        const timetable = document.querySelector('#print-overlay .timetable');
-        if (timetable) {
-            // Optimize timetable layout for printing
-            timetable.style.width = '100%';
-            
-            // Make sure each period cell has consistent width
-            const periods = timetable.querySelectorAll('.timetable-period');
-            periods.forEach(period => {
-                period.style.width = `${100/periods.length}%`;
-                period.style.boxSizing = 'border-box';
-            });
-            
-            // Fix the class positioning
-            const classes = timetable.querySelectorAll('.timetable-class');
-            classes.forEach(cls => {
-                // Ensure class visibility
-                cls.style.overflow = 'hidden';
-                cls.style.color = '#fff';
-                cls.style.position = 'absolute';
-                cls.style.height = 'calc(100% - 4px)';
-            });
-        }
-
-        window.print();
-        document.head.removeChild(printStyles);
-    };
-
-    const closeBtn = document.createElement('button');
-    closeBtn.textContent = 'Close';
-    closeBtn.className = 'btn btn-secondary btn-sm';
-    closeBtn.onclick = () => {
-        document.body.removeChild(printOverlay);
-        document.body.style.overflow = '';
-    };
-
-    btnContainer.id = 'print-overlay-buttons';
-    btnContainer.appendChild(printBtn);
-    btnContainer.appendChild(closeBtn);
-
-    // Extract only the timetable container - the crucial part
-    const timetableOnly = clonedElement.querySelector('#timetableContainer');
-    
-    // Create content container
-    const content = document.createElement('div');
-    content.style.backgroundColor = 'white';
-    content.style.padding = '15px';
-    content.style.borderRadius = '5px';
-    
-    // If we found the timetable container, use it; otherwise use the whole element
-    if (timetableOnly) {
-        content.appendChild(timetableOnly);
-    } else {
-        content.appendChild(clonedElement);
-    }
-
-    // Add elements to overlay
-    printOverlay.appendChild(header);
-    printOverlay.appendChild(btnContainer);
-    printOverlay.appendChild(content);
-
-    // Prevent scrolling of main page
-    document.body.style.overflow = 'hidden';
-
-    // Add to page
-    document.body.appendChild(printOverlay);
-}
-
-// Bind click handler for print buttons
+// Improved Print functionality that properly handles timetables and schedule details
 $(document).on('click', '[data-print]', function (e) {
     e.preventDefault();
-    const targetSelector = $(this).data('print');
-    const title = $(this).data('print-title') || 'Print Document';
-    printElementAsPDF(targetSelector, title);
-});
 
-// Print functionality - FIXED VERSION (replace both existing [data-print] handlers with this one)
-$(document).on('click', '[data-print]', function(e) {
-    e.preventDefault();
-    const targetSelector = $(this).data('print');
+    // Get the selector(s) from data attribute - could be multiple selectors separated by comma
+    const selectors = $(this).data('print').split(',').map(s => s.trim());
     const printTitle = $(this).data('print-title') || document.title;
-    
-    // Create a new window for printing
+
+    // Create a print window
     const printWindow = window.open('', '_blank', 'height=600,width=800');
-    
-    // Build the print document
-    printWindow.document.write(`
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>${printTitle}</title>
-            <link rel="stylesheet" href="/css/bootstrap.min.css">
-            <link rel="stylesheet" href="/css/TimeTableStyle.css">
-            <style>
-                body { padding: 20px; }
-                @media print {
-                    body { padding: 0; }
-                    .no-print { display: none !important; }
-                    button, .btn { display: none !important; }
+
+    // Build HTML content for the print window
+    let printContent = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>${printTitle}</title>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="stylesheet" href="/css/bootstrap.min.css">
+        <link rel="stylesheet" href="/css/app.css">
+        <link rel="stylesheet" href="/css/TimeTableStyle.css">
+        <style>
+            body {
+                padding: 20px;
+                font-family: Arial, sans-serif;
+            }
+            
+            .print-header {
+                text-align: center;
+                margin-bottom: 30px;
+            }
+            
+            .print-date {
+                font-style: italic;
+                color: #666;
+                margin-top: 5px;
+                font-size: 14px;
+            }
+            
+            @media print {
+                body {
+                    padding: 0;
                 }
-            </style>
-        </head>
-        <body>
-            <h2 class="text-center mb-4">${printTitle}</h2>
-            <div class="container">
-                ${$(targetSelector).clone().find('.no-print, button, .btn').remove().end().html()}
-            </div>
-        </body>
-        </html>
-    `);
-    
+                
+                .no-print, button, .btn {
+                    display: none !important;
+                }
+                
+                /* Force colors to print */
+                * {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                    color-adjust: exact !important;
+                }
+                
+                /* Ensure timetable displays correctly */
+                .timetable-container {
+                    overflow: visible !important;
+                }
+                
+                .timetable {
+                    border: 1px solid #ccc !important;
+                }
+                
+                .timetable-header-cell, .timetable-day-cell {
+                    background-color: #f0f0f0 !important;
+                    border: 1px solid #ccc !important;
+                }
+                
+                .timetable-class {
+                    color: white !important;
+                    box-shadow: none !important;
+                }
+                
+                .timetable-class-subject, 
+                .timetable-class-time,
+                .timetable-class-teacher,
+                .timetable-class-grade {
+                    color: white !important;
+                }
+                
+                /* Schedule details table */
+                .table-striped tbody tr:nth-of-type(odd) {
+                    background-color: rgba(0,0,0,.05) !important;
+                }
+                
+                .table th, .table td {
+                    border: 1px solid #dee2e6 !important;
+                }
+                
+                /* Set page orientation */
+                @page {
+                    size: landscape;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <div class="print-header">
+            <h2>${printTitle}</h2>
+            <div class="print-date">Printed on ${new Date().toLocaleDateString()}</div>
+        </div>
+        <div class="container">
+    `;
+
+    // Add each selected element to the print content
+    selectors.forEach(selector => {
+        const element = $(selector);
+        if (element.length) {
+            // Create a clone to avoid modifying the original
+            const clone = element.clone();
+
+            // Remove elements we don't want to print
+            clone.find('.no-print, button:not([data-print-include]), .btn:not([data-print-include])').remove();
+
+            // Add to content
+            printContent += `<div class="print-section mb-4">${clone.html()}</div>`;
+        }
+    });
+
+    // Close the HTML document
+    printContent += `
+        </div>
+        <script>
+            window.onload = function() {
+                // Give time for styles to load
+                setTimeout(function() {
+                    window.print();
+                    window.onafterprint = function() {
+                        window.close();
+                    };
+                }, 500);
+            };
+        </script>
+    </body>
+    </html>
+    `;
+
+    // Write content to the print window
+    printWindow.document.open();
+    printWindow.document.write(printContent);
     printWindow.document.close();
-    printWindow.focus();
-    
-    // Add small delay to ensure styles are loaded
-    setTimeout(() => {
-        printWindow.print();
-        printWindow.onafterprint = function() {
-            printWindow.close();
-        };
-    }, 250);
-    
+
     return false;
 });

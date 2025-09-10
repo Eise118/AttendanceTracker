@@ -67,12 +67,6 @@
     box-shadow: 0 1px 3px rgba(0,0,0,0.1);
 }
 
-    .timetable-class:hover {
-        box-shadow: 0 3px 6px rgba(0,0,0,0.2);
-        z-index: 10;
-        transform: translateY(-2px);
-    }
-
 .timetable-class-content {
     padding: 5px;
     font-size: 0.85rem;
@@ -105,24 +99,64 @@
 }
 
 @media print {
-    .no-print {
+    .timetable-container {
+        overflow: visible !important;
+        margin-bottom: 20px;
+    }
+
+    .timetable {
+        border: 1px solid #cccccc !important;
+    }
+
+    .timetable-header {
+        background-color: #f0f0f0 !important;
+    }
+
+    .timetable-header-cell {
+        border-right: 1px solid #cccccc !important;
+        background-color: #f0f0f0 !important;
+    }
+
+    .timetable-row {
+        border-bottom: 1px solid #cccccc !important;
+    }
+
+    .timetable-day-cell {
+        background-color: #f0f0f0 !important;
+        border-right: 1px solid #cccccc !important;
+    }
+
+    .timetable-period {
+        border-right: 1px dashed #cccccc !important;
+    }
+
+    .timetable-class {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+    }
+
+    .timetable-class-content {
+        padding: 5px !important;
+    }
+
+    .timetable-class-subject,
+    .timetable-class-time,
+    .timetable-class-teacher,
+    .timetable-class-grade {
+        color: #ffffff !important;
+    }
+
+    /* Hide navigation elements */
+    .week-navigation,
+    .no-print,
+    button:not([data-print-include]),
+    .btn:not([data-print-include]) {
         display: none !important;
     }
-    
-    .slim-container {
+
+    /* Ensure full table width */
+    .table {
         width: 100% !important;
-        max-width: 100% !important;
-        margin: 0 !important;
-        padding: 0 !important;
-    }
-    
-    .card {
-        border: none !important;
-        box-shadow: none !important;
-    }
-    
-    .card-header {
-        background-color: #f8f9fa !important;
-        color: #000 !important;
     }
 }

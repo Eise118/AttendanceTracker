@@ -1,23 +1,41 @@
-@model List<ClassScheduleVM>
+@model IEnumerable<ClassScheduleVM>
 @{
-    var daysOfWeek = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+    var daysOfWeek = ViewBag.DaysOfWeek as string[] ?? new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
 }
 
-@if (!Model.Any())
+@foreach (var schedule in Model)
 {
     <tr>
-        <td colspan="5" class="text-center">No scheduled classes for this week</td>
+        <td>
+            @daysOfWeek[(int)schedule.DayOfWeek]
+            @if (schedule.IsSpecialSession && schedule.SessionDate.HasValue)
+            {
+                <span class="ms-1 text-primary">(@schedule.SessionDate.Value.ToString("MMM d, yyyy"))</span>
+            }
+        </td>
+        <td>@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</td>
+        <td>@schedule.SubjectName</td>
+        <td>@schedule.TeacherName</td>
+        <td>
+            @schedule.TermName
+            @if (schedule.Status == "Special" || schedule.IsSpecialSession)
+            {
+                <span class="badge bg-info ms-1">Special</span>
+            }
+        </td>
+        <td>
+            <div class="d-flex gap-2">
+                <a asp-controller="Admin" asp-action="EditClassSchedule" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-primary">
+                    <i class="fa fa-edit"></i> Edit
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-danger delete-schedule"
+                        data-id="@schedule.Id"
+                        data-classroom-id="@ViewContext.HttpContext.Request.Query["classroomId"]"
+                        data-bs-toggle="modal"
+                        data-bs-target="#deleteScheduleModal">
+                    <i class="fa fa-trash"></i>
+                </button>
+            </div>
+        </td>
     </tr>
-}
-else
-{
-    foreach (var schedule in Model)
-    {
-        <tr>
-            <td>@daysOfWeek[(int)schedule.DayOfWeek]</td>
-            <td>@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</td>
-            <td>@schedule.SubjectName</td>
-            <td>@schedule.ClassroomGradeCode</td>
-        </tr>
-    }
 }
