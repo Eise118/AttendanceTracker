@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Demo.Models;
-using Demo.Services; 
+using Demo.Services;
 using System.Security.Claims;
 using X.PagedList;
 using X.PagedList.Extensions;
@@ -48,7 +48,7 @@ public class StudentController : Controller
                 ClassroomId = c.Id,
                 GradeCode = c.GradeCode,
                 Status = c.Status,
-                
+
                 // Get representative class info from the first session (if any)
                 SubjectId = c.ClassSessions.Any() ? c.ClassSessions.First().SubjectId : 0,
                 SubjectName = c.ClassSessions.Any() ? c.ClassSessions.First().Subject.Name : "Not Assigned",
@@ -60,7 +60,7 @@ public class StudentController : Controller
                 DayOfWeek = c.ClassSessions.Any()
                     ? c.ClassSessions.First().ClassSchedule.DayOfWeek.ToString()
                     : "Not Scheduled",
-                    
+
                 // Get SCHEDULES instead of SESSIONS by joining with ClassSchedule
                 Schedules = db.ClassSchedules
                     .Where(cs => cs.ClassroomId == c.Id && cs.Status == "Active")

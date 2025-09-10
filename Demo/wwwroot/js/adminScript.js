@@ -453,6 +453,7 @@ function initTimetablePagination() {
     // Enable tooltips for timetable classes
     initTimetableTooltips();
 
+
     function updateWeekDisplay(date) {
         const weekStart = getWeekStartDate(date);
         const weekEnd = new Date(weekStart);
@@ -605,6 +606,8 @@ function initTimetablePagination() {
             });
         });
     }
+
+}
 
     // ==================== Classroom Management ====================
 

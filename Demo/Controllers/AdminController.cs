@@ -984,7 +984,7 @@ public class AdminController : Controller
         // Get class schedules for this classroom - include both Active and Special schedules
         var schedules = db.ClassSchedules
             .Where(cs => cs.ClassroomId == id)
-            .Where(cs => cs.Status == "Active" || cs.Status == "Special") 
+            .Where(cs => cs.Status == "Active" || cs.Status == "Special")
             .Include(cs => cs.Subject)
             .Include(cs => cs.Teacher)
             .Include(cs => cs.Term)
@@ -996,7 +996,7 @@ public class AdminController : Controller
         var specialSessions = db.ClassSessions
             .Where(cs => cs.ClassroomId == id &&
                     !cs.IsCancelled &&
-                    cs.SessionDate >= today && 
+                    cs.SessionDate >= today &&
                     cs.SessionDate <= futureDate &&
                     cs.ClassSchedule.Status == "Special")
             .Include(cs => cs.ClassSchedule)
@@ -1015,7 +1015,7 @@ public class AdminController : Controller
             SubjectName = schedules.FirstOrDefault()?.Subject.Name ?? "Not Assigned",
             TeacherId = schedules.FirstOrDefault()?.TeacherId ?? "Not Assigned",
             TeacherName = schedules.FirstOrDefault()?.Teacher.Name ?? "Not Assigned",
-            
+
             // Add regular schedules
             Schedules = schedules.Select(s => new ClassScheduleVM
             {
@@ -1028,7 +1028,7 @@ public class AdminController : Controller
                 TermName = s.Term.Name,
                 Status = s.Status
             }).ToList(),
-            
+
             EnrolledStudents = classroom.Students.Select(s => new StudentVM
             {
                 Id = s.Student.Id,
@@ -1038,7 +1038,7 @@ public class AdminController : Controller
                 EnrollmentDate = s.Student.EnrollmentDate
             }).ToList()
         };
-        
+
         // Add special sessions to the schedules collection
         foreach (var session in specialSessions)
         {
@@ -1066,32 +1066,32 @@ public class AdminController : Controller
 
     // POST: Admin/UpdateClassroom
     [HttpPost]
-public IActionResult UpdateClassroom(int classroomId, string gradeCode, int academicYear, string status)
-{
-    try
+    public IActionResult UpdateClassroom(int classroomId, string gradeCode, int academicYear, string status)
     {
-        var classroom = db.Classrooms.Find(classroomId);
-        if (classroom == null)
+        try
         {
-            return NotFound();
+            var classroom = db.Classrooms.Find(classroomId);
+            if (classroom == null)
+            {
+                return NotFound();
+            }
+
+            // Update properties
+            classroom.GradeCode = gradeCode;
+            classroom.Year = new DateOnly(academicYear, 1, 1);
+            classroom.Status = status;
+
+            db.SaveChanges();
+
+            TempData["Success"] = "Classroom information updated successfully.";
+            return RedirectToAction("ClassroomDetails", new { id = classroomId });
         }
-
-        // Update properties
-        classroom.GradeCode = gradeCode;
-        classroom.Year = new DateOnly(academicYear, 1, 1);
-        classroom.Status = status;
-
-        db.SaveChanges();
-
-        TempData["Success"] = "Classroom information updated successfully.";
-        return RedirectToAction("ClassroomDetails", new { id = classroomId });
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error updating classroom: {ex.Message}";
+            return RedirectToAction("ClassroomDetails", new { id = classroomId });
+        }
     }
-    catch (Exception ex)
-    {
-        TempData["Error"] = $"Error updating classroom: {ex.Message}";
-        return RedirectToAction("ClassroomDetails", new { id = classroomId });
-    }
-}
 
     [HttpGet]
     public IActionResult GetStudentsByGrade(int? grade = null, string gradeCode = null, bool usePartialView = false)

@@ -760,5 +760,4 @@ public class TeacherController : Controller
         }
     }
 
-    // ... other methods remain unchanged
 }

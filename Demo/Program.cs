@@ -20,16 +20,22 @@ builder.Services.AddSqlServer<DB>($@"
 builder.Services.AddAuthentication()
     .AddCookie(options => {
         options.Cookie.HttpOnly = true;
-        options.Cookie.SecurePolicy = CookieSecurePolicy.Always; 
-        options.Cookie.SameSite = SameSiteMode.Strict;      
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+        options.Cookie.SameSite = SameSiteMode.Strict;
+
+        // Session management
+        options.ExpireTimeSpan = TimeSpan.FromHours(2);   
+        options.SlidingExpiration = true;              
+
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/AccessDenied";
+
+        options.Cookie.Name = ".Demo.Authentication";
     });
 
 // Add helper
 builder.Services.AddHttpContextAccessor();
 
-//builder.Services.AddScoped<Helper>();
 
 // Update the Helper registration to include DB
 builder.Services.AddScoped<Helper>(provider => new Helper(
