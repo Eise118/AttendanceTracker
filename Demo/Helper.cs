@@ -473,4 +473,39 @@ public class Helper
 
         SendEmail(mail);
     }
+
+    // Add this method to your Helper class
+    public string GenerateAttendanceQRUrl(int sessionId, string code, HttpRequest request)
+    {
+        // Get the base URL from the current request
+        string baseUrl = $"{request.Scheme}://{request.Host}";
+        
+        // Generate the URL for attendance marking
+        return $"{baseUrl}/Student/MarkAttendanceWithQR?sessionId={sessionId}&code={code}";
+    }
+
+    // Add this method to validate attendance codes
+    public bool IsValidAttendanceCode(int sessionId, string code, out ClassSession session)
+    {
+        session = db.ClassSessions
+            .Include(cs => cs.ClassSchedule)
+            .Include(cs => cs.Classroom)
+            .Include(cs => cs.Subject)
+            .FirstOrDefault(cs => cs.Id == sessionId && cs.AttendanceCode == code);
+            
+        if (session == null)
+            return false;
+            
+        // Check if the session is active (today and within time range)
+        var now = DateTime.Now;
+        var sessionDate = session.SessionDate;
+        var today = DateOnly.FromDateTime(now);
+        
+        bool isSessionToday = sessionDate == today;
+        bool isSessionActive = isSessionToday && 
+                             now.TimeOfDay >= session.ClassSchedule.StartTime && 
+                             now.TimeOfDay <= session.ClassSchedule.EndTime;
+                             
+        return isSessionActive;
+    }
 }

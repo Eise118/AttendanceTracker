@@ -930,6 +930,7 @@ public class AdminController : Controller
 
         return View(model);
     }
+
     // GET: Admin/ViewClasses
     public IActionResult ViewClasses()
     {

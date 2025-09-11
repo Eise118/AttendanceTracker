@@ -287,7 +287,6 @@ public class TeacherController : Controller
             var presentCount = attendanceRecords.Count(ar => ar.Status == "Present");
             var lateCount = attendanceRecords.Count(ar => ar.Status == "Late");
             var absentCount = attendanceRecords.Count(ar => ar.Status == "Absent");
-            var excusedCount = attendanceRecords.Count(ar => ar.Status == "Excused");
 
             var totalStudents = db.ClassroomStudents
                 .Where(cs => cs.ClassroomId == s.ClassroomId)
@@ -444,7 +443,7 @@ public class TeacherController : Controller
                 int presentCount = attendanceRecords.Count(ar => ar.Status == "Present");
                 int lateCount = attendanceRecords.Count(ar => ar.Status == "Late");
                 int absentCount = attendanceRecords.Count(ar => ar.Status == "Absent");
-                
+
                 int totalStudents = db.ClassroomStudents
                     .Count(cs => cs.ClassroomId == s.ClassroomId);
 
@@ -507,7 +506,7 @@ public class TeacherController : Controller
         }
     }
 
-    // GET: Teacher/SessionAttendance/5
+    // GET: Teacher/SessionAttendance/
     public IActionResult SessionAttendance(int id)
     {
         // Get the current teacher's ID from claims
@@ -703,6 +702,125 @@ public class TeacherController : Controller
         }
     }
 
+    // POST: Teacher/UpdateAttendance
+    [HttpPost]
+    public IActionResult UpdateAttendance(int sessionId, string studentId, string status, string? remarks)
+    {
+        // Get the current teacher's ID from claims
+        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(teacherId))
+        {
+            return Json(new { success = false, message = "Authentication required" });
+        }
+
+        // Verify the session belongs to this teacher
+        var session = db.ClassSessions.FirstOrDefault(cs => cs.Id == sessionId && cs.TeacherId == teacherId);
+        if (session == null)
+        {
+            return Json(new { success = false, message = "Session not found or access denied" });
+        }
+
+        try
+        {
+            // Find existing attendance record or create new one
+            var attendanceRecord = db.AttendanceRecords
+                .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == studentId);
+
+            if (attendanceRecord == null)
+            {
+                // Create new record
+                attendanceRecord = new AttendanceRecord
+                {
+                    ClassSessionId = sessionId,
+                    StudentId = studentId,
+                    Date = DateTime.Now,
+                    Status = status,
+                    Reason = remarks
+                };
+                db.AttendanceRecords.Add(attendanceRecord);
+            }
+            else
+            {
+                // Update existing record
+                attendanceRecord.Status = status;
+                attendanceRecord.Reason = remarks;
+                attendanceRecord.Date = DateTime.Now;
+            }
+
+            db.SaveChanges();
+            return Json(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { success = false, message = $"Error: {ex.Message}" });
+        }
+    }
+
+    // POST: Teacher/BulkUpdateAttendance
+    [HttpPost]
+    public IActionResult BulkUpdateAttendance(int sessionId, List<StudentAttendanceVM> students)
+    {
+        // Get the current teacher's ID from claims
+        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        if (string.IsNullOrEmpty(teacherId))
+        {
+            TempData["Error"] = "Authentication required";
+            return RedirectToAction("ManageAttendance");
+        }
+
+        // Verify the session belongs to this teacher
+        var session = db.ClassSessions.FirstOrDefault(cs => cs.Id == sessionId && cs.TeacherId == teacherId);
+        if (session == null)
+        {
+            TempData["Error"] = "Session not found or access denied";
+            return RedirectToAction("ManageAttendance");
+        }
+
+        try
+        {
+            foreach (var student in students)
+            {
+                // Find existing attendance record or create new one
+                var attendanceRecord = db.AttendanceRecords
+                    .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == student.StudentId);
+
+                if (attendanceRecord == null)
+                {
+                    // Create new record
+                    attendanceRecord = new AttendanceRecord
+                    {
+                        ClassSessionId = sessionId,
+                        StudentId = student.StudentId,
+                        Date = DateTime.Now,
+                        Status = student.AttendanceStatus,
+                        Reason = student.Remarks
+                    };
+                    db.AttendanceRecords.Add(attendanceRecord);
+                }
+                else
+                {
+                    // Update existing record
+                    attendanceRecord.Status = student.AttendanceStatus;
+                    attendanceRecord.Reason = student.Remarks;
+                    attendanceRecord.Date = DateTime.Now;
+                }
+            }
+
+            db.SaveChanges();
+            TempData["Success"] = "Attendance records updated successfully";
+            return RedirectToAction("SessionAttendance", new { id = sessionId });
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error updating attendance: {ex.Message}";
+            return RedirectToAction("SessionAttendance", new { id = sessionId });
+        }
+    }
+
+
+
     // POST: Teacher/VerifyAttendanceCode
     [HttpPost]
     public IActionResult VerifyAttendanceCode(int sessionId, string code, string studentId)
@@ -711,15 +829,15 @@ public class TeacherController : Controller
         {
             // Get the session
             var session = db.ClassSessions.FirstOrDefault(cs => cs.Id == sessionId);
-            
+
             if (session == null)
             {
                 return Json(new { success = false, message = "Session not found" });
             }
-            
+
             // Verify the code matches what's stored in the database
-            if (session.AttendanceCode == code && 
-                _attendanceCodeService.TryValidateCode(code, out var sessionInfo) && 
+            if (session.AttendanceCode == code &&
+                _attendanceCodeService.TryValidateCode(code, out var sessionInfo) &&
                 sessionInfo.SessionId == sessionId)
             {
                 // Mark student as present

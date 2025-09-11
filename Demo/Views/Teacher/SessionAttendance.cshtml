@@ -2,6 +2,9 @@
 
 @{
     ViewBag.Title = $"Attendance: {Model.SubjectName} - {Model.GradeCode}";
+    var presentCount = Model.Students.Count(s => s.AttendanceStatus == "Present");
+    var lateCount = Model.Students.Count(s => s.AttendanceStatus == "Late");
+    var absentCount = Model.Students.Count(s => s.AttendanceStatus == "Absent");
 }
 
 @section head {
@@ -34,6 +37,29 @@
 }
 
 <div class="slim-container">
+
+    <!-- Attendance Chart Card -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h4>Session Attendance Chart</h4>
+                </div>
+                <div class="card-body">
+                    <canvas id="sessionAttendanceChart" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Serialize chart data for JS -->
+    <script id="session-attendance-chart-data" type="application/json">
+    {
+        "labels": ["Present", "Late", "Absent"],
+        "data": [@presentCount, @lateCount, @absentCount]
+    }
+    </script>
+
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
             <button type="button" class="btn btn-outline-secondary" data-back="/Teacher/UpcomingClasses">
@@ -82,12 +108,6 @@
         </div>
     </div>
 
-    @{
-        var presentCount = Model.Students.Count(s => s.AttendanceStatus == "Present");
-        var lateCount = Model.Students.Count(s => s.AttendanceStatus == "Late");
-        var absentCount = Model.Students.Count(s => s.AttendanceStatus == "Absent");
-        var excusedCount = Model.Students.Count(s => s.AttendanceStatus == "Excused");
-    }
 
     <div class="attendance-summary">
         <div class="summary-stat">
@@ -108,29 +128,28 @@
     <div class="card-body code-container">
         @if (Model.HasActiveCode && !Model.IsCodeExpired)
         {
-            <p>Students can use this code to mark themselves as present:</p>
-            <div class="code-display" id="codeDisplay">@Model.AttendanceCode</div>
-            <div class="code-expiry">
-                Code expires in <span id="timer" data-expiration-time="@Model.CodeExpirationTime.ToString("yyyy-MM-ddTHH:mm:ss")"></span>
+            <div class="row">
+                <div class="col-md-6">
+                    <p>Students can use this code to mark themselves as present:</p>
+                    <div class="code-display" id="codeDisplay">@Model.AttendanceCode</div>
+                    <div class="code-expiry">
+                        Code expires in <span id="timer" data-expiration-time="@Model.CodeExpirationTime.ToString("yyyy-MM-ddTHH:mm:ss")"></span>
+                    </div>
+                    <div class="mt-3 small">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Share this code with your students to allow them to mark their attendance.
+                    </div>
+                </div>
+                <div class="col-md-6 text-center">
+                    <p>Or scan QR code:</p>
+                    <div id="qrcode" class="mx-auto d-inline-block p-2 bg-white"></div>
+                    <div class="mt-2 small text-muted">
+                        <i class="fas fa-qrcode me-1"></i>
+                        Students can scan this QR code to mark their attendance.
+                    </div>
+                </div>
             </div>
-            <div class="mt-3 small">
-                <i class="fas fa-info-circle me-1"></i>
-                Share this code with your students to allow them to mark their attendance.
-            </div>
-        }
-        else if (Model.HasActiveCode && Model.IsCodeExpired)
-        {
-            <p>The previous code has expired.</p>
-            @if (Model.CanGenerateCode)
-            {
-                <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
-                    <i class="fas fa-sync-alt me-2"></i>Generate New Code
-                </button>
-            }
-            else
-            {
-                <p class="text-muted">New codes can only be generated during the session time.</p>
-            }
+            <input type="hidden" id="generateCodeBtn" data-session-id="@Model.SessionId">
         }
         else if (Model.CanGenerateCode)
         {
@@ -142,6 +161,8 @@
         else
         {
             <p class="text-muted">Attendance codes can only be generated during the session time.</p>
+            <input type="hidden" id="generateCodeBtn" data-session-id="@Model.SessionId">
+
         }
     </div>
 

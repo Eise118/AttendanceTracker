@@ -66,7 +66,7 @@ $(document).on('click', '[data-checkable]', e => {
     $(e.currentTarget)
         .find(':checkbox')
         .prop('checked', (i, v) => !v);
-});
+});   
 
 // Photo preview
 $('.upload input').on('change', e => {
@@ -217,9 +217,6 @@ $(document).on('click', '[data-print]', function (e) {
             // Create a clone to avoid modifying the original
             const clone = element.clone();
 
-            // Remove elements we don't want to print
-            clone.find('.no-print, button:not([data-print-include]), .btn:not([data-print-include])').remove();
-
             // Add to content
             printContent += `<div class="print-section mb-4">${clone.html()}</div>`;
         }
@@ -250,3 +247,4 @@ $(document).on('click', '[data-print]', function (e) {
 
     return false;
 });
+

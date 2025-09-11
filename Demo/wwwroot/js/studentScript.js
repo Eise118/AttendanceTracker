@@ -575,4 +575,48 @@ $(document).ready(function () {
             });
         }
     });
+
+     //Attendance Chart Rendering
+    if ($('#attendanceChart').length) {
+        // Read JSON data from the hidden script tag
+        var chartDataTag = document.getElementById('attendance-chart-data');
+        if (chartDataTag) {
+            var chartData = JSON.parse(chartDataTag.textContent);
+
+            var ctx = document.getElementById('attendanceChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [
+                        {
+                            label: 'Present',
+                            data: chartData.present,
+                            backgroundColor: 'rgba(40, 167, 69, 0.7)'
+                        },
+                        {
+                            label: 'Late',
+                            data: chartData.late,
+                            backgroundColor: 'rgba(255, 193, 7, 0.7)'
+                        },
+                        {
+                            label: 'Absent',
+                            data: chartData.absent,
+                            backgroundColor: 'rgba(220, 53, 69, 0.7)'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: 'Attendance by Class' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+        }
+    }
 });

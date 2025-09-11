@@ -64,6 +64,19 @@
                                         </div>
                                     </div>
 
+                                    <div class="row mb-4">
+                                        <div class="col-12">
+                                            <div class="card">
+                                                <div class="card-header">
+                                                    <h4>Attendance Overview Chart</h4>
+                                                </div>
+                                                <div class="card-body">
+                                                    <canvas id="attendanceChart" width="250" height="60"></canvas>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
                                     <div class="attendance-stats">
                                         <div class="row text-center">
                                             <div class="col">
@@ -239,4 +252,22 @@
 
 @section Scripts {
     <script src="~/js/studentScript.js" asp-append-version="true"></script>
+
+    @if (summaries.Any())
+    {
+        
+        var chartLabels = summaries.Select(s => s.GradeCode).ToList();
+        var presentData = summaries.Select(s => s.PresentCount).ToList();
+        var lateData = summaries.Select(s => s.LateCount).ToList();
+        var absentData = summaries.Select(s => s.AbsentCount).ToList();
+        
+        <script id="attendance-chart-data" type="application/json">
+        {
+            "labels": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels)),
+            "present": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(presentData)),
+            "late": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lateData)),
+            "absent": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(absentData))
+        }
+        </script>
+    }
 }

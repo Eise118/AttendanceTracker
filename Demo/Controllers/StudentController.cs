@@ -15,15 +15,105 @@ public class StudentController : Controller
     private readonly DB db;
     private readonly Helper hp;
     private readonly AttendanceCodeService _attendanceCodeService;
-
-
+    
     public StudentController(DB db, Helper hp, AttendanceCodeService attendanceCodeService)
     {
         this.db = db;
         this.hp = hp;
         _attendanceCodeService = attendanceCodeService;
     }
-
+    
+    // GET: Student/MarkAttendanceWithQR
+    [HttpGet]
+    public IActionResult MarkAttendanceWithQR(int sessionId, string code)
+    {
+        // Store the session ID and code in TempData for post-login redirect
+        TempData["QRSessionId"] = sessionId;
+        TempData["QRCode"] = code;
+        
+        // If user is already authenticated, process attendance
+        if (User.Identity.IsAuthenticated && User.IsInRole("Student"))
+        {
+            return RedirectToAction("ProcessQRAttendance");
+        }
+        
+        // Otherwise redirect to login
+        return RedirectToAction("QRLogin", "Account");
+    }
+    
+    // GET: Student/ProcessQRAttendance
+    [Authorize(Roles = "Student")]
+    public IActionResult ProcessQRAttendance()
+    {
+        // Get session ID and code from TempData
+        if (!TempData.TryGetValue("QRSessionId", out var sessionIdObj) || 
+            !TempData.TryGetValue("QRCode", out var codeObj))
+        {
+            TempData["Error"] = "Missing session information. Please scan the QR code again.";
+            return RedirectToAction("ViewAttendance");
+        }
+        
+        int sessionId = (int)sessionIdObj;
+        string code = (string)codeObj;
+        
+        // Get student ID from claims
+        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        
+        try
+        {
+            // Use Helper method to validate code and get session
+            if (!hp.IsValidAttendanceCode(sessionId, code, out var session))
+            {
+                TempData["Error"] = "Invalid or expired attendance code.";
+                return RedirectToAction("ViewAttendance");
+            }
+            
+            // Check if student is enrolled in this class
+            bool isEnrolled = db.ClassroomStudents
+                .Any(cs => cs.ClassroomId == session.ClassroomId && cs.StudentId == studentId);
+                
+            if (!isEnrolled)
+            {
+                TempData["Error"] = "You are not enrolled in this class.";
+                return RedirectToAction("ViewAttendance");
+            }
+            
+            // Check if attendance is already recorded
+            var existingRecord = db.AttendanceRecords
+                .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == studentId);
+                
+            if (existingRecord != null)
+            {
+                // Update existing record
+                existingRecord.Status = "Present";
+                existingRecord.Date = DateTime.Now;
+                existingRecord.Reason = "Marked via QR code";
+            }
+            else
+            {
+                // Create new record
+                db.AttendanceRecords.Add(new AttendanceRecord
+                {
+                    ClassSessionId = sessionId,
+                    StudentId = studentId,
+                    Date = DateTime.Now,
+                    Status = "Present",
+                    Reason = "Marked via QR code"
+                });
+            }
+            
+            db.SaveChanges();
+            
+            TempData["Success"] = $"Attendance marked successfully for {session.Subject.Name} class.";
+            return RedirectToAction("ViewAttendance");
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error marking attendance: {ex.Message}";
+            return RedirectToAction("ViewAttendance");
+        }
+    }
+    
     public IActionResult ViewClasses()
     {
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);

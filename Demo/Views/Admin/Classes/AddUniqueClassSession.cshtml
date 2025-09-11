@@ -8,7 +8,13 @@
     <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
     <style>
-        .time-input {
+        .time-input
+        {
+            width: 150px;
+        }
+
+        .date-input
+        {
             width: 150px;
         }
 
@@ -59,8 +65,9 @@
                             </div>
                             <div id="teacherSearchResults" class="mt-2"></div>
 
-                            <div id="selectedTeacherInfo" style="display: none;" class="alert alert-info mt-2">
-                                Selected Teacher: <span id="selectedTeacherName"></span><span id="selectedTeacherId_display"></span>
+                            <div id="selectedTeacherInfo" class="info-alert mt-2" style="display: none;">
+                                <i class="fa fa-user-check"></i> Selected Teacher: <span id="selectedTeacherName"></span>
+                                <span id="selectedTeacherId_display"></span>
                             </div>
 
                             <input type="hidden" asp-for="TeacherId" id="selectedTeacherId" />

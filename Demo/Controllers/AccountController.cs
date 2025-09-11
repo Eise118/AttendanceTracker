@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
 
 namespace Demo.Controllers;
 
@@ -136,7 +139,6 @@ public class AccountController : Controller
                 {
                     return RedirectToAction("ViewClasses", "Admin");
                 }
-                return RedirectToAction("Index", "Home");  // fei fei de
             }
             else
             {
@@ -157,9 +159,9 @@ public class AccountController : Controller
 
     public IActionResult AccessDenied()
     {
-        TempData["ErrorMessage"] = "You need admin privileges to access this page. Please log in with an admin account.";
-        
-        return RedirectToAction("Login");
+        // Instead of redirecting to login, show a dedicated access denied page
+        ViewBag.ErrorMessage = "You don't have permission to access this resource.";
+        return View("AccessDenied");
     }
 
     private string GenerateUserIdForAdmin()
@@ -191,5 +193,42 @@ public class AccountController : Controller
         
         // Combine all parts to create the ID
         return $"{yearPrefix}{rolePrefix}{sequenceNumberFormatted}";
+    }
+
+    // GET: Account/QRLogin
+    [AllowAnonymous]
+    public IActionResult QRLogin()
+    {
+        // If already logged in as student, redirect to process attendance
+        if (User.Identity.IsAuthenticated && User.IsInRole("Student"))
+        {
+            return RedirectToAction("ProcessQRAttendance", "Student");
+        }
+        return View();
+    }
+
+    // POST: Account/QRLogin
+    [HttpPost]
+    [AllowAnonymous]
+    [ValidateAntiForgeryToken]
+    public IActionResult QRLogin(UserLoginVM vm)
+    {
+        if (ModelState.IsValid)
+        {
+            var user = db.Students.FirstOrDefault(u => u.Id == vm.Id && u.Status == "Active");
+            
+            if (user != null && hp.VerifyPassword(user.Hash, vm.Password))
+            {
+                // Sign in the user
+                hp.SignIn(user.Id, user.Name, "Student", vm.RememberMe);
+                
+                // Redirect to process attendance
+                return RedirectToAction("ProcessQRAttendance", "Student");
+            }
+            
+            ViewBag.ErrorMessage = "Invalid ID or password.";
+        }
+        
+        return View(vm);
     }
 }

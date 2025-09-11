@@ -159,8 +159,6 @@ function initSessionAttendance() {
             var now = new Date();
             var timeDiff = expiryTime - now;
 
-            console.log("Timer update: ", timeDiff); // Debug line
-
             if (timeDiff <= 0) {
                 clearInterval(timerInterval);
                 $('#timer').text('Expired');
@@ -181,6 +179,41 @@ function initSessionAttendance() {
         // Call immediately and then set interval
         updateTimer();
         timerInterval = setInterval(updateTimer, 1000);
+
+        generateQRCode();
+
+    }
+
+        function generateQRCode() {
+        // Get the code and session ID
+        const code = $('#codeDisplay').text();
+        let sessionId = $('#generateCodeBtn').data('session-id');
+        if (!sessionId) {
+            sessionId = $('input[name="sessionId"]').val();
+        }
+
+        if (!code || !sessionId) {
+            console.error("Missing code or sessionId for QR generation");
+            return;
+        }
+
+        // encode as JSON 
+        const qrData = JSON.stringify({
+            attendanceCode: code,
+            sessionId: sessionId
+        });
+
+        // Clear previous QR code
+        $('#qrcode').empty();
+
+        // Generate QR code as a canvas
+        QRCode.toCanvas(qrData, { width: 180 }, function (error, canvas) {
+            if (error) {
+                console.error(error);
+                return;
+            }
+            document.getElementById("qrcode").appendChild(canvas);
+        });
     }
     
     // Update status color when changed - use on() instead of change()
@@ -225,14 +258,26 @@ function initSessionAttendance() {
                 if (response.success) {
                     // Update the UI with the new code
                     var codeHtml = `
-                        <p>Students can use this code to mark themselves as present:</p>
-                        <div class="code-display" id="codeDisplay">${response.code}</div>
-                        <div class="code-expiry">
-                            Code expires in <span id="timer" data-expiration-time="${response.expirationTime}"></span>
-                        </div>
-                        <div class="mt-3 small">
-                            <i class="fas fa-info-circle me-1"></i>
-                            Share this code with your students to allow them to mark their attendance.
+                        <div class="row">
+                            <div class="col-md-6">
+                                <p>Students can use this code to mark themselves as present:</p>
+                                <div class="code-display" id="codeDisplay">${response.code}</div>
+                                <div class="code-expiry">
+                                    Code expires in <span id="timer" data-expiration-time="${response.expirationTime}"></span>
+                                </div>
+                                <div class="mt-3 small">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    Share this code with your students to allow them to mark their attendance.
+                                </div>
+                            </div>
+                            <div class="col-md-6 text-center">
+                                <p>Or scan QR code:</p>
+                                <div id="qrcode" class="mx-auto d-inline-block p-2 bg-white"></div>
+                                <div class="mt-2 small text-muted">
+                                    <i class="fas fa-qrcode me-1"></i>
+                                    Students can scan this QR code to mark their attendance.
+                                </div>
+                            </div>
                         </div>
                     `;
                     $('.code-container').html(codeHtml);
@@ -241,6 +286,9 @@ function initSessionAttendance() {
                     expiryTime = new Date(response.expirationTime);
                     updateTimer();
                     timerInterval = setInterval(updateTimer, 1000);
+                    
+                    // Generate QR code
+                    generateQRCode();
                 } else {
                     alert('Error generating code: ' + response.message);
                     $('#generateCodeBtn').prop('disabled', false).html('<i class="fas fa-key me-2"></i>Generate Attendance Code');
@@ -658,6 +706,7 @@ $(function () {
     // Initialize session attendance if we're on that page
     if ($('.code-container').length || $('#attendanceForm').length) {
         initSessionAttendance();
+        renderSessionAttendanceChart();
     }
 
     // Initialize check attendance if we're on that page
@@ -681,7 +730,7 @@ function initTermDatesDisplay() {
     $('.term-column').each(function () {
         const termText = $(this).text().trim();
 
-        // Check if the term text matches a pattern like "Fall 2025"
+        // Check if the term text matches a pattern like 
         if (termText && termText.match(/\w+ \d{4}/)) {
             // Add the formatted date display element
             $(this).append('<br><small class="text-muted term-date-format"></small>');
@@ -705,6 +754,43 @@ function initTermDatesDisplay() {
         }
     });
 }
+
+// ==================== Session Attendance Chart ====================
+
+function renderSessionAttendanceChart() {
+    if ($('#sessionAttendanceChart').length) {
+        var chartDataTag = document.getElementById('session-attendance-chart-data');
+        if (chartDataTag) {
+            var chartData = JSON.parse(chartDataTag.textContent);
+
+            var ctx = document.getElementById('sessionAttendanceChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: chartData.labels,
+                    datasets: [{
+                        data: chartData.data,
+                        backgroundColor: [
+                            'rgba(40, 167, 69, 0.7)',   // Present - green
+                            'rgba(255, 193, 7, 0.7)',   // Late - yellow
+                            'rgba(220, 53, 69, 0.7)'    // Absent - red
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: 'Session Attendance Distribution' }
+                    }
+                }
+            });
+        }
+    }
+}
+
+
+
 
 
 

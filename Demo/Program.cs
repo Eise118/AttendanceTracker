@@ -24,8 +24,8 @@ builder.Services.AddAuthentication()
         options.Cookie.SameSite = SameSiteMode.Strict;
 
         // Session management
-        options.ExpireTimeSpan = TimeSpan.FromHours(2);   
-        options.SlidingExpiration = true;              
+        options.ExpireTimeSpan = TimeSpan.FromHours(2);
+        options.SlidingExpiration = true;
 
         options.LoginPath = "/Account/Login";
         options.AccessDeniedPath = "/Account/AccessDenied";
