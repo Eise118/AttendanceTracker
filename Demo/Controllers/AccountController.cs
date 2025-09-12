@@ -241,11 +241,69 @@ public class AccountController : Controller
         return View(vm);
     }
 
-    // GET: Account/UpdatePassword(new)
+    // GET: Account/UpdatePassword
     [Authorize]
     public IActionResult UpdatePassword()
     {
-        return View();
+        var vm = new UpdatePasswordVM();
+
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        if (!string.IsNullOrEmpty(userId))
+        {
+            var user = db.Users.Find(userId);
+        }
+
+        return View(vm);
+    }
+
+    // POST: Account/UpdatePassword
+    [Authorize]
+    [HttpPost]
+    public IActionResult UpdatePassword(UpdatePasswordVM vm)
+    {
+        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var user = userId == null ? null : db.Users.Find(userId);
+
+        // Validate minimum password length
+        if (string.IsNullOrEmpty(vm.New) || vm.New.Length < 6)
+        {
+            ModelState.AddModelError("New", "Password must be at least 6 characters.");
+        }
+
+        // Validate password match
+        if (vm.New != vm.Confirm)
+        {
+            ModelState.AddModelError("Confirm", "The new password and confirmation password do not match.");
+        }
+
+        // If current password not matched
+        if (!hp.VerifyPassword(user.Hash, vm.Current))
+        {
+            ModelState.AddModelError("Current", "Current Password not matched.");
+        }
+
+        if (ModelState.IsValid)
+        {
+            try
+            {
+                Console.WriteLine("User hash about to update: " + user.Hash);
+                user.Hash = hp.HashPassword(vm.New);
+                db.SaveChanges();
+
+                // Send password change notification email
+                SendPasswordChangeEmail(user.Email, user.Name);
+
+                TempData["Info"] = "Password updated successfully. Please log in again.";
+                hp.SignOut();
+                return RedirectToAction("Login", "Account");
+            }
+            catch (Exception ex)
+            {
+                TempData["Error"] = "An error occurred while updating your password: " + ex.Message;
+            }
+        }
+
+        return View(vm);
     }
 
     // GET: Account/ResetPassword(new)
@@ -289,60 +347,25 @@ public class AccountController : Controller
         return View();
     }
 
-    // POST: Account/ForgotPassword
-    [HttpPost]
-    public IActionResult ForgotPassword(string id)
-    {
-        if (string.IsNullOrWhiteSpace(id))
-        {
-            ViewBag.ErrorMessage = "Please enter your User ID.";
-            return View();
-        }
-
-        var user = db.Users.FirstOrDefault(x => x.Id == id);
-        if (user == null)
-        {
-            ViewBag.ErrorMessage = "User ID not found.";
-            return View();
-        }
-
-        // Generate and save new password
-        string newPassword = hp.RandomPassword();
-        user.Hash = hp.HashPassword(newPassword); // Make sure this uses the same logic as login
-        db.SaveChanges();
-
-        // TODO: send newPassword to user.Email via email provider
-
-        TempData["Info"] = $"Password has been reset. New password: <b>{newPassword}</b>";
-        return RedirectToAction("Login", "Account");
-    }
-
 
     // GET: Account/ManageProfile
     [Authorize(Roles = "Student, Teacher, Admin")]
     public IActionResult ManageProfile()
     {
-        // Prefer the NameIdentifier claim (PK = Id). Fallback to Email if claim not present.
+        // Get userId from claims
         var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
         User user = null;
 
         if (!string.IsNullOrEmpty(userId))
+        {
             user = db.Users.Find(userId);
+        }
 
         if (user == null)
         {
-            var userEmail = User.Identity != null ? User.Identity.Name : null;
-            if (userEmail != null)
-                user = db.Users.FirstOrDefault(u => u.Email == userEmail);
+            TempData["Error"] = "User not found. Please log in again.";
+            return RedirectToAction("Login");
         }
-
-        if (!string.IsNullOrEmpty(userId))
-        {
-            user = db.Users.Find(userId);
-            Console.WriteLine($"User found by ID: {(user != null ? "Yes" : "No")}");
-        }
-
-        if (user == null) return RedirectToAction("Login", "Account");
 
         // Create the base view model with common properties
         var vm = new UpdateProfileVM
@@ -350,7 +373,7 @@ public class AccountController : Controller
             Email = user.Email,
             Name = user.Name,
             PhotoURL = user.PhotoPath,
-            Phone = user.Phone  // Add this line to populate the phone number
+            Phone = user.Phone
         };
 
         // Add role-specific properties
@@ -362,6 +385,17 @@ public class AccountController : Controller
                 vm.Grade = student.Grade;
                 vm.ParentPhone = student.ParentPhone;
                 vm.ParentEmail = student.ParentEmail;
+
+                // Get student's classroom if any
+                var classroom = db.ClassroomStudents
+                    .Where(cs => cs.StudentId == userId)
+                    .Select(cs => cs.Classroom.GradeCode)
+                    .FirstOrDefault();
+
+                if (!string.IsNullOrEmpty(classroom))
+                {
+                    vm.ClassroomCode = classroom;
+                }
             }
         }
         else if (User.IsInRole("Teacher"))
@@ -380,6 +414,7 @@ public class AccountController : Controller
     // POST: Account/ManageProfile
     [HttpPost]
     [Authorize(Roles = "Student, Teacher, Admin")]
+    [ValidateAntiForgeryToken]
     public IActionResult ManageProfile(UpdateProfileVM vm)
     {
         try
@@ -400,6 +435,11 @@ public class AccountController : Controller
                 ModelState.AddModelError("Phone", "Invalid Phone Number. Format: 0123456789");
             }
 
+            if (!ModelState.IsValid)
+            {
+                return View(vm);
+            }
+
             // Get user by Id from claims
             var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var user = db.Users.Find(userId);
@@ -410,14 +450,31 @@ public class AccountController : Controller
                 return RedirectToAction("Login");
             }
 
-            // For debugging, log the before and after values
-            Console.WriteLine($"Before update - Phone: {user.Phone}");
-
             // Update common properties
-            user.Name = vm.Name;
-            user.Phone = vm.Phone; // Update the phone for User entity
-            
-            // Process photo if provided...
+            user.Phone = vm.Phone;
+            user.Email = vm.Email;
+
+            // Process photo if provided
+            if (vm.Photo != null)
+            {
+                try
+                {
+                    // Delete old photo if exists and is different than the userId.jpg pattern
+                    // This handles migration from old photo naming to new userId-based naming
+                    if (!string.IsNullOrEmpty(user.PhotoPath) && !user.PhotoPath.Equals($"{userId}.jpg", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hp.DeletePhoto(user.PhotoPath, "images/profile", env);
+                    }
+
+                    // Save new photo using userId as the filename
+                    user.PhotoPath = hp.SavePhoto(vm.Photo, "images/profile", env, userId);
+                }
+                catch (Exception photoEx)
+                {
+                    Console.WriteLine($"Photo processing error: {photoEx.Message}");
+                    // Continue with profile update even if photo processing fails
+                }
+            }
 
             // Update role-specific properties
             if (User.IsInRole("Student"))
@@ -425,8 +482,8 @@ public class AccountController : Controller
                 var student = db.Students.Find(userId);
                 if (student != null)
                 {
-                    student.Phone = vm.Phone; // Update phone in Student entity
-                    // Other student properties...
+                    student.Phone = vm.Phone;
+                    student.Email = vm.Email;
                 }
             }
             else if (User.IsInRole("Teacher"))
@@ -434,8 +491,8 @@ public class AccountController : Controller
                 var teacher = db.Teachers.Find(userId);
                 if (teacher != null)
                 {
-                    teacher.Phone = vm.Phone; // Update phone in Teacher entity
-                    // Other teacher properties...
+                    teacher.Phone = vm.Phone;
+                    teacher.Email = vm.Email;
                 }
             }
             else if (User.IsInRole("Admin"))
@@ -443,85 +500,29 @@ public class AccountController : Controller
                 var admin = db.Admins.Find(userId);
                 if (admin != null)
                 {
-                    admin.Phone = vm.Phone; // Update phone in Admin entity
+                    admin.Phone = vm.Phone;
+                    admin.Email = vm.Email;
                 }
             }
 
             db.SaveChanges();
-
-            Console.WriteLine($"After update - Phone: {user.Phone}");
-            int rowsAffected = db.SaveChanges();
-            Console.WriteLine($"Database update - Rows affected: {rowsAffected}");
 
             TempData["Success"] = "Profile updated successfully!";
             return RedirectToAction("ManageProfile");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Exception updating profile: {ex.Message}");
-            Console.WriteLine($"Stack trace: {ex.StackTrace}");
-            
+
             if (ex.InnerException != null)
             {
                 Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
             }
-            
+
             TempData["Error"] = "An error occurred while updating your profile: " + ex.Message;
             return View(vm);
         }
     }
 
-    // POST: Account/UpdatePassword
-    [Authorize]
-    [HttpPost]
-    public IActionResult UpdatePassword(UpdateProfileVM vm)
-    {
-        // Get user by Id (not email) from claims
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-        var user = userId == null ? null : db.Users.Find(userId);
-        if (user == null) return RedirectToAction("Login", "Account");
-
-        // Validate minimum password length
-        if (string.IsNullOrEmpty(vm.New) || vm.New.Length < 6)
-        {
-            ModelState.AddModelError("New", "Password must be at least 6 characters.");
-        }
-        
-        // Validate password match
-        if (vm.New != vm.Confirm)
-        {
-            ModelState.AddModelError("Confirm", "The new password and confirmation password do not match.");
-        }
-        
-        // If current password not matched
-        if (!hp.VerifyPassword(user.Hash, vm.Current))
-        {
-            ModelState.AddModelError("Current", "Current Password not matched.");
-        }
-
-        if (ModelState.IsValid)
-        {
-            try
-            {
-                // Update user password (hash)
-                user.Hash = hp.HashPassword(vm.New);
-                db.SaveChanges();
-
-                // Send password change notification email
-                SendPasswordChangeEmail(user.Email, user.Name);
-
-                TempData["Info"] = "Password updated successfully. Please log in again.";
-                hp.SignOut();
-                return RedirectToAction("Login", "Account");
-            }
-            catch (Exception ex)
-            {
-                TempData["Error"] = "An error occurred while updating your password: " + ex.Message;
-            }
-        }
-
-        return View(vm);
-    }
 
     // Helper method to send password change notification
     private void SendPasswordChangeEmail(string email, string name)
@@ -597,18 +598,133 @@ public class AccountController : Controller
         catch (Exception ex)
         {
             Console.WriteLine($"Failed to send password change email: {ex.Message}");
-            // Continue execution - email notification is not critical
         }
     }
 
+    // GET: Account/ResetPasswordWithToken
+    [HttpGet]
+    public IActionResult ResetPasswordWithToken(string email, string token)
+    {
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(token))
+        {
+            return RedirectToAction("Login");
+        }
 
-    //[HttpGet]
-    //[Authorize(Roles = "Student, Teacher, Admin")]
-    //public IActionResult Profile()
-    //{
-    //    // Keep the existing UpdateProfile endpoint as the canonical handler.
-    //    // A redirect preserves logic and authorization while making /Account/Profile work.
-    //    return RedirectToAction(nameof(UpdateProfile));
-    //}
+        // Verify token is valid
+        var resetToken = db.PasswordResetTokens
+            .FirstOrDefault(t => t.Email == email && 
+                                t.Token == token && 
+                                !t.IsUsed && 
+                                t.ExpirationDate > DateTime.UtcNow);
+                                
+        if (resetToken == null)
+        {
+            TempData["Error"] = "Invalid or expired password reset link.";
+            return RedirectToAction("Login");
+        }
 
+        var model = new ResetPasswordWithTokenVM
+        {
+            Email = email,
+            Token = token
+        };
+        
+        return View(model);
+    }
+
+    // POST: Account/ResetPasswordWithToken
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult ResetPasswordWithToken(ResetPasswordWithTokenVM model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        // Verify token is valid
+        var resetToken = db.PasswordResetTokens
+            .FirstOrDefault(t => t.Email == model.Email && 
+                                t.Token == model.Token && 
+                                !t.IsUsed && 
+                                t.ExpirationDate > DateTime.UtcNow);
+                                
+        if (resetToken == null)
+        {
+            ModelState.AddModelError("", "Invalid or expired password reset link.");
+            return View(model);
+        }
+
+        // Find user by email
+        var user = db.Users.FirstOrDefault(u => u.Email == model.Email);
+        if (user == null)
+        {
+            ModelState.AddModelError("", "User not found.");
+            return View(model);
+        }
+
+        // Update password
+        user.Hash = hp.HashPassword(model.NewPassword);
+        
+        // Mark token as used
+        resetToken.IsUsed = true;
+        
+        db.SaveChanges();
+        
+        // Send confirmation email
+        hp.SendPasswordResetConfirmationEmail(user.Email, user.Name);
+        
+        TempData["Info"] = "Your password has been reset successfully. You can now log in with your new password.";
+        return RedirectToAction("Login");
+    }
+
+    // POST: Account/ForgotPassword
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public IActionResult ForgotPassword(ForgotPasswordVM model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        // Find user by email
+        var user = db.Users.FirstOrDefault(u => u.Email == model.Email);
+        if (user == null)
+        {
+            // Don't reveal that the user doesn't exist
+            TempData["Info"] = "If your email address exists in our database, you will receive a password recovery link at your email address shortly.";
+            return RedirectToAction("Login");
+        }
+
+        // Generate token
+        string token = hp.GeneratePasswordResetToken();
+        
+        // Store token in database
+        var resetToken = new PasswordResetToken
+        {
+            Token = token,
+            Email = user.Email,
+            ExpirationDate = DateTime.UtcNow.AddHours(24),
+            IsUsed = false
+        };
+        
+        db.PasswordResetTokens.Add(resetToken);
+        db.SaveChanges();
+        
+        // Generate reset link
+        string resetLink = Url.Action("ResetPasswordWithToken", "Account", 
+            new { email = user.Email, token = token }, Request.Scheme);
+        
+        // Send email
+        try
+        {
+            hp.SendPasswordResetEmail(user.Email, user.Name, resetLink);
+            TempData["Info"] = "Password reset link has been sent to your email address.";
+        }
+        catch (Exception ex)
+        {
+            // Log the error
+            Console.WriteLine($"Error sending password reset email: {ex.Message}");
+            TempData["Info"] = "Password reset link has been generated, but there was an issue sending the email. Please try again later.";
+        }
+        
+        return RedirectToAction("Login");
+    }
 }

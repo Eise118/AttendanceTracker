@@ -127,12 +127,17 @@
                                 </div>
                             </div>
                             <div class="col-md-3 mb-2 mb-md-0">
-                            <br>
+                            <div class="col-md-3 mb-2 mb-md-0">
+                                <label for="filterSubject" class="form-label">Subject</label>
                                 <select name="subject" id="filterSubject" class="form-select form-select-sm">
                                     <option value="all">All Subjects</option>
-                                    @foreach (var subject in summaries.Select(s => s.SubjectName).Distinct())
-                                    {
-                                        <option value="@subject" selected="@(subject == selectedSubject)">@subject</option>
+                                    @{
+                                        // Get distinct subjects from the actual attendance records
+                                        var availableSubjects = ViewBag.AvailableSubjects as List<string> ?? new List<string>();
+                                            foreach (var subject in availableSubjects)
+                                            {
+                                                <option value="@subject" selected="@(subject == selectedSubject ? "selected" : null)">@subject</option>
+                                            }
                                     }
                                 </select>
                             </div>

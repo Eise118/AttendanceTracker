@@ -17,9 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="wwwroot\images\profiles\adminPfp\" />
-    <Folder Include="wwwroot\images\profiles\studentPfp\" />
-    <Folder Include="wwwroot\images\profiles\teacherPfp\" />
+    <Folder Include="wwwroot\images\profile\" />
   </ItemGroup>
 
 </Project>

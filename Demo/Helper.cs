@@ -104,22 +104,12 @@ public class Helper
         return "";
     }
 
-    public string SavePhoto(IFormFile f, string folder, IWebHostEnvironment en, string role)
+    public string SavePhoto(IFormFile f, string folder, IWebHostEnvironment en, string userId)
     {
-        // Determine subfolder based on role
-        string subFolder = role switch
-        {
-            "Student" => "studentPfp",
-            "Teacher" => "teacherPfp",
-            "Admin" => "adminPfp",
-            _ => ""
-        };
-
-        // Combine folder and subfolder
-        string targetFolder = string.IsNullOrEmpty(subFolder) ? folder : Path.Combine(folder, subFolder);
-
-        var file = Guid.NewGuid().ToString("n") + ".jpg";
-        var path = Path.Combine(en.WebRootPath, targetFolder, file);
+        // Use userId as the filename instead of a random GUID
+        string filename = $"{userId}.jpg";
+        string targetFolder = Path.Combine(en.WebRootPath, folder);
+        string path = Path.Combine(targetFolder, filename);
 
         // Ensure directory exists
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
@@ -136,7 +126,7 @@ public class Helper
         image.Mutate(x => x.Resize(options));
         image.Save(path);
 
-        return file;
+        return filename;
     }
 
     public void DeletePhoto(string file, string folder, IWebHostEnvironment en)
@@ -208,7 +198,6 @@ public class Helper
         catch (Exception ex)
         {
             Console.WriteLine($"Error getting timetable: {ex.Message}");
-            // Return empty list in case of error
         }
 
         return scheduleVMs;
@@ -614,5 +603,168 @@ public class Helper
                              now.TimeOfDay <= session.ClassSchedule.EndTime;
                              
         return isSessionActive;
+    }
+
+    // Add to the Helper class
+    public string GeneratePasswordResetToken()
+    {
+        // Generate a secure random token (using GUID + timestamp for uniqueness)
+        return Guid.NewGuid().ToString("N") + "-" + DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+    }
+
+    public void SendPasswordResetEmail(string email, string name, string resetLink)
+    {
+        var mail = new MailMessage();
+        mail.To.Add(new MailAddress(email, name));
+        mail.Subject = "Password Reset Request";
+
+        string body = $@"
+        <html>
+        <head>
+            <style>
+                body {{
+                    font-family: Arial, sans-serif;
+                    line-height: 1.6;
+                    color: #333;
+                }}
+                .container {{
+                    max-width: 600px;
+                    margin: 0 auto;
+                    padding: 20px;
+                    border: 1px solid #ddd;
+                    border-radius: 5px;
+                }}
+                .header {{
+                    background-color: #f8f9fa;
+                    padding: 10px;
+                    border-radius: 5px;
+                    margin-bottom: 20px;
+                    border-left: 4px solid #007bff;
+                }}
+                .button {{
+                    display: inline-block;
+                    padding: 10px 20px;
+                    background-color: #007bff;
+                    color: white;
+                    text-decoration: none;
+                    border-radius: 5px;
+                    margin: 15px 0;
+                }}
+                .footer {{
+                    font-size: 12px;
+                    text-align: center;
+                    margin-top: 30px;
+                    color: #6c757d;
+                }}
+                .note {{
+                    padding: 10px 15px;
+                    border-radius: 5px;
+                    background-color: #f8f9fa;
+                    border-left: 4px solid #6c757d;
+                    margin: 15px 0;
+                }}
+            </style>
+        </head>
+        <body>
+            <div class='container'>
+                <div class='header'>
+                    <h2>Password Reset Request</h2>
+                </div>
+                <p>Dear {name},</p>
+                <p>We received a request to reset your password. Click the button below to create a new password:</p>
+                
+                <div style='text-align: center;'>
+                    <a href='{resetLink}' class='button'>Reset Your Password</a>
+                </div>
+                
+                <div class='note'>
+                    <p>This link will expire in 24 hours. If you did not request a password reset, please ignore this email.</p>
+                </div>
+                
+                <p>Thank you,<br>School Administration</p>
+                
+                <div class='footer'>
+                    <p>This is an automated message. Please do not reply to this email.</p>
+                </div>
+            </div>
+        </body>
+        </html>";
+
+        mail.Body = body;
+        mail.IsBodyHtml = true;
+
+        SendEmail(mail);
+    }
+
+    public void SendPasswordResetConfirmationEmail(string email, string name)
+    {
+        var mail = new MailMessage();
+        mail.To.Add(new MailAddress(email, name));
+        mail.Subject = "Your Password Has Been Reset";
+
+        string body = $@"
+        <html>
+        <head>
+            <style>
+                body {{
+                    font-family: Arial, sans-serif;
+                    line-height: 1.6;
+                    color: #333;
+                }}
+                .container {{
+                    max-width: 600px;
+                    margin: 0 auto;
+                    padding: 20px;
+                    border: 1px solid #ddd;
+                    border-radius: 5px;
+                }}
+                .header {{
+                    background-color: #f8f9fa;
+                    padding: 10px;
+                    border-radius: 5px;
+                    margin-bottom: 20px;
+                    border-left: 4px solid #28a745;
+                }}
+                .alert {{
+                    padding: 10px 15px;
+                    border-radius: 5px;
+                    background-color: #f8f9fa;
+                    border-left: 4px solid #dc3545;
+                    margin: 15px 0;
+                }}
+                .footer {{
+                    font-size: 12px;
+                    text-align: center;
+                    margin-top: 30px;
+                    color: #6c757d;
+                }}
+            </style>
+        </head>
+        <body>
+            <div class='container'>
+                <div class='header'>
+                    <h2>Password Reset Successful</h2>
+                </div>
+                <p>Dear {name},</p>
+                <p>Your password has been successfully reset.</p>
+                <p>You can now log in with your new password.</p>
+                
+                <div class='alert'>
+                    <p><strong>Important:</strong> If you did not initiate this password reset, please contact our support team immediately as your account security may have been compromised.</p>
+                </div>
+                
+                <p>Thank you,<br>School Administration</p>
+                
+                <div class='footer'>
+                    <p>This is an automated message. Please do not reply to this email.</p>
+                </div>
+            </div>
+        </body>
+        </html>";
+
+        mail.Body = body;
+        mail.IsBodyHtml = true;
+
+        SendEmail(mail);
     }
 }

@@ -15,14 +15,13 @@
                     <h3 class="mb-0">Your Profile</h3>
                 </div>
                 <div class="card-body text-center">
-                    @if (!string.IsNullOrEmpty(Model.PhotoURL))
-                    {
-                        <img src="/images/profile/@Model.PhotoURL" alt="Profile Photo" class="profile-image mb-3">
+                    @{
+                        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                        var photoUrl = !string.IsNullOrEmpty(Model.PhotoURL) 
+                            ? $"/images/profile/{Model.PhotoURL}" 
+                            : "/images/icon/profile-placeholder.png";
                     }
-                    else
-                    {
-                        <img src="/images/icon/profile-placeholder.png" alt="Default Profile" class="profile-image mb-3">
-                    }
+                    <img src="@photoUrl" alt="Profile Photo" class="profile-image mb-3">
                     <h5 class="mb-1">@Model.Name</h5>
                     <p class="text-muted">
                         <span class="role-badge @($"role-badge-{User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value?.ToLower()}")">
@@ -30,10 +29,10 @@
                         </span>
                     </p>
                     <p class="text-muted mb-1">
-                        <i class="fas fa-envelope me-2"></i>@Model.Email
+                        <i class="fas fa-envelope me-2"></i> @Model.Email
                     </p>
                     <p class="text-muted mb-1">
-                        <i class="fas fa-id-card me-2"></i>@User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                        <i class="fas fa-id-card me-2"></i> @userId
                     </p>
                 </div>
                 <div class="card-footer bg-light">
@@ -54,7 +53,7 @@
                     @if (TempData["Success"] != null)
                     {
                         <div class="alert alert-success alert-dismissible fade show">
-                            <i class="fas fa-check-circle me-2"></i>@TempData["Success"]
+                            <i class="fas fa-check-circle me-2"></i> @TempData["Success"]
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
                         </div>
                     }
@@ -62,7 +61,7 @@
                     @if (TempData["Error"] != null)
                     {
                         <div class="alert alert-danger alert-dismissible fade show">
-                            <i class="fas fa-exclamation-circle me-2"></i>@TempData["Error"]
+                            <i class="fas fa-exclamation-circle me-2"></i> @TempData["Error"]
                             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
                         </div>
                     }
@@ -79,8 +78,12 @@
 
                         <div class="mb-3">
                             <label asp-for="Email" class="form-label">Email</label>
-                            <input asp-for="Email" class="form-control" readonly />
-                            <small class="form-text text-muted">Email cannot be changed. Please contact an administrator if needed.</small>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="fas fa-envelope"></i></span>
+                                <input asp-for="Email" class="form-control" />
+                            </div>
+                            <span asp-validation-for="Email" class="text-danger"></span>
+                            <small class="form-text text-muted">This is your primary contact email.</small>
                         </div>
 
                         <!-- Phone field for all roles -->

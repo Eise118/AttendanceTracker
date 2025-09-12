@@ -20,6 +20,7 @@ public class DB : DbContext
     public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
     public DbSet<Term> Terms { get; set; }
     public DbSet<ClassSchedule> ClassSchedules { get; set; }
+    public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -243,4 +244,17 @@ public class Term
     public DateOnly EndDate { get; set; }
     
     public List<ClassSchedule> ClassSchedules { get; set; } = [];
+}
+
+public class PasswordResetToken
+{
+    [Key]
+    public int Id { get; set; }
+
+    public string Token { get; set; }
+    public string Email { get; set; }
+    public DateTime ExpirationDate { get; set; }
+    public bool IsUsed { get; set; } = false;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

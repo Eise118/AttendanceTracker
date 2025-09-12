@@ -562,6 +562,18 @@ public class StudentController : Controller
             })
             .ToPagedList(page, pageSize);
 
+        // Get all distinct subjects for this student's attendance records
+        var availableSubjects = db.AttendanceRecords
+            .Where(ar => ar.StudentId == studentId)
+            .Include(ar => ar.ClassSession)
+            .ThenInclude(cs => cs.Subject)
+            .Select(ar => ar.ClassSession.Subject.Name)
+            .Distinct()
+            .OrderBy(s => s)
+            .ToList();
+
+        ViewBag.AvailableSubjects = availableSubjects;
+
         // Store attendance summaries in ViewBag
         ViewBag.AttendanceSummaries = attendanceSummaries;
 

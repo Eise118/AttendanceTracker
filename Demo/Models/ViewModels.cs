@@ -129,7 +129,25 @@ public class ResetPasswordVM
 }
 
 // View model for Update Profile
-// View model for Update Profile
+public class UpdatePasswordVM
+{
+    [Required]
+    [DataType(DataType.Password)]
+    [Display(Name = "Current Password")]
+    public string Current { get; set; }
+    [Required]
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "New Password")]
+    public string New { get; set; }
+    [Required]
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [Compare("New", ErrorMessage = "New password and confirmation password do not match.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Confirm Password")]
+    public string Confirm { get; set; }
+}
+
 public class UpdateProfileVM
 {
     public string Email { get; set; }
@@ -141,23 +159,6 @@ public class UpdateProfileVM
     public IFormFile? Photo { get; set; }
     public string? PhotoURL { get; set; }
 
-    // Password fields for updating password
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
-    [DataType(DataType.Password)]
-    [Display(Name = "Current Password")]
-    public string Current { get; set; }
-
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
-    [DataType(DataType.Password)]
-    [Display(Name = "New Password")]
-    public string New { get; set; }
-
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
-    [Compare("New", ErrorMessage = "New password and confirmation password do not match.")]
-    [DataType(DataType.Password)]
-    [Display(Name = "Confirm Password")]
-    public string Confirm { get; set; }
-
     // Student-specific fields
     public int? Grade { get; set; }
 
@@ -165,15 +166,42 @@ public class UpdateProfileVM
     public string Phone { get; set; }
 
     [RegularExpression(@"^01\d{8}$", ErrorMessage = "Invalid Parent Phone Number. Format: 0123456789")]
-    public string ParentPhone { get; set; }
+    public string? ParentPhone { get; set; }
 
     [EmailAddress(ErrorMessage = "Invalid Parent Email Address.")]
-    public string ParentEmail { get; set; }
+    public string? ParentEmail { get; set; }
 
     // Teacher-specific fields
-    public string Department { get; set; }
-    public string Qualifications { get; set; }
-    public string ClassroomCode { get; set; }
+    public string? Department { get; set; }
+    public string? Qualifications { get; set; }
+    public string? ClassroomCode { get; set; }
+}
+
+public class ForgotPasswordVM
+{
+    [Required(ErrorMessage = "Email address is required")]
+    [EmailAddress(ErrorMessage = "Please enter a valid email address")]
+    public string Email { get; set; }
+}
+
+public class ResetPasswordWithTokenVM
+{
+    [Required]
+    public string Token { get; set; }
+
+    [Required]
+    [EmailAddress]
+    public string Email { get; set; }
+
+    [Required]
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters")]
+    [DataType(DataType.Password)]
+    public string NewPassword { get; set; }
+
+    [Required]
+    [DataType(DataType.Password)]
+    [Compare("NewPassword", ErrorMessage = "Passwords do not match")]
+    public string ConfirmPassword { get; set; }
 }
 
 // ==================== USER MANAGEMENT ====================

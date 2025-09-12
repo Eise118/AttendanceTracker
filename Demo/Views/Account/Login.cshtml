@@ -10,6 +10,15 @@
     </div>
 }
 
+@if (TempData["Info"] != null)
+{
+    <div class="alert alert-info alert-dismissible fade show">
+        @Html.Raw(TempData["Info"])
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
+    </div>
+    <br     >
+}
+
 <form class="form" method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
@@ -27,13 +36,12 @@
     </label>
     <br>
 
+    <div class="forgot-password">
+        <a href="@Url.Action("ForgotPassword", "Account")">Forgot your password?</a>
+    </div>
+
     <section>
         <button>Login</button>
         <button type="reset">Reset</button>
     </section>
 </form>
-
-@* @{
-    var url = Url.ActionLink("MarkAttendanceWithQR", "Student", new { sessionId = 1, code = 2 }, "https");
-}
-<img src="https://zxing.org/w/chart?cht=qr&chs=350x350&chld=L&choe=UTF-8&chl=@url"> *@
