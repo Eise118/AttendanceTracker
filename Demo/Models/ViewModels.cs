@@ -120,6 +120,62 @@ public class UserLoginVM
     public bool RememberMe { get; set; } = false;
 }
 
+// View model for Reset Password(new)
+public class ResetPasswordVM
+{
+    [StringLength(100)]
+    [EmailAddress]
+    public string Email { get; set; } = "";
+}
+
+// View model for Update Profile
+// View model for Update Profile
+public class UpdateProfileVM
+{
+    public string Email { get; set; }
+
+    [Required(ErrorMessage = "Name is required.")]
+    [StringLength(50, MinimumLength = 3, ErrorMessage = "Name must be between 3 and 50 characters.")]
+    public string Name { get; set; }
+
+    public IFormFile? Photo { get; set; }
+    public string? PhotoURL { get; set; }
+
+    // Password fields for updating password
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Current Password")]
+    public string Current { get; set; }
+
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "New Password")]
+    public string New { get; set; }
+
+    [StringLength(100, MinimumLength = 6, ErrorMessage = "Password must be at least 6 characters.")]
+    [Compare("New", ErrorMessage = "New password and confirmation password do not match.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Confirm Password")]
+    public string Confirm { get; set; }
+
+    // Student-specific fields
+    public int? Grade { get; set; }
+
+    [RegularExpression(@"^01\d{8}$", ErrorMessage = "Invalid Phone Number. Format: 0123456789")]
+    public string Phone { get; set; }
+
+    [RegularExpression(@"^01\d{8}$", ErrorMessage = "Invalid Parent Phone Number. Format: 0123456789")]
+    public string ParentPhone { get; set; }
+
+    [EmailAddress(ErrorMessage = "Invalid Parent Email Address.")]
+    public string ParentEmail { get; set; }
+
+    // Teacher-specific fields
+    public string Department { get; set; }
+    public string Qualifications { get; set; }
+    public string ClassroomCode { get; set; }
+}
+
 // ==================== USER MANAGEMENT ====================
 
 public class UserManagementVM

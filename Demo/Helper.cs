@@ -2,9 +2,15 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
-using System.Net.Mail;
 using System.Net;
+using System.Net.Mail;
+using System.Security.Claims;
+using System.Text.RegularExpressions;
+using static System.Net.Mime.MediaTypeNames;
+using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.Processing;
+
+
 
 namespace Demo;
 
@@ -50,7 +56,7 @@ public class Helper
 
     private PasswordHasher<object> ph = new();
 
-    public string HassPassword(string password)
+    public string HashPassword(string password)
     {
         return ph.HashPassword(0, password);
     }
@@ -59,6 +65,107 @@ public class Helper
     {
         return ph.VerifyHashedPassword(0, hash, password)
                == PasswordVerificationResult.Success;
+    }
+
+    // Generate a random 10-character password with uppercase, lowercase letters and digits(new)
+    public string RandomPassword()
+    {
+        string s = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        string password = "";
+
+        Random r = new();
+
+        for (int i = 1; i <= 10; i++)
+        {
+            password += s[r.Next(s.Length)];
+        }
+
+        return password;
+    }
+
+    // ------------------------------------------------------------------------
+    // Photo Upload
+    // ------------------------------------------------------------------------
+
+    public string ValidatePhoto(IFormFile f)
+    {
+        var reType = new Regex(@"^image\/(jpeg|png)$", RegexOptions.IgnoreCase);
+        var reName = new Regex(@"^.+\.(jpeg|jpg|png)$", RegexOptions.IgnoreCase);
+
+        if (!reType.IsMatch(f.ContentType) || !reName.IsMatch(f.FileName))
+        {
+            return "Only JPG and PNG photo is allowed.";
+        }
+        else if (f.Length > 1 * 1024 * 1024)
+        {
+            return "Photo size cannot more than 1MB.";
+        }
+
+        return "";
+    }
+
+    public string SavePhoto(IFormFile f, string folder, IWebHostEnvironment en, string role)
+    {
+        // Determine subfolder based on role
+        string subFolder = role switch
+        {
+            "Student" => "studentPfp",
+            "Teacher" => "teacherPfp",
+            "Admin" => "adminPfp",
+            _ => ""
+        };
+
+        // Combine folder and subfolder
+        string targetFolder = string.IsNullOrEmpty(subFolder) ? folder : Path.Combine(folder, subFolder);
+
+        var file = Guid.NewGuid().ToString("n") + ".jpg";
+        var path = Path.Combine(en.WebRootPath, targetFolder, file);
+
+        // Ensure directory exists
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        var options = new ResizeOptions
+        {
+            Size = new Size(200, 200),
+            Mode = ResizeMode.Crop,
+            Position = AnchorPositionMode.Center
+        };
+
+        using var stream = f.OpenReadStream();
+        using var image = SixLabors.ImageSharp.Image.Load(stream);
+        image.Mutate(x => x.Resize(options));
+        image.Save(path);
+
+        return file;
+    }
+
+    public void DeletePhoto(string file, string folder, IWebHostEnvironment en)
+    {
+        try
+        {
+            file = Path.GetFileName(file);
+            var path = Path.Combine(en.WebRootPath, folder, file);
+
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+                Console.WriteLine($"Deleted file: {path}");
+            }
+            else
+            {
+                Console.WriteLine($"File not found, cannot delete: {path}");
+            }
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            Console.WriteLine($"Error deleting file: {ex.Message}");
+            throw new Exception("The application does not have permission to delete the file. Please check folder permissions.");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Unexpected error deleting file: {ex.Message}");
+            throw;
+        }
     }
 
     // Universal method for getting timetable data across all roles

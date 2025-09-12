@@ -25,11 +25,17 @@ public class StudentController : Controller
     
     // GET: Student/MarkAttendanceWithQR
     [HttpGet]
-    public IActionResult MarkAttendanceWithQR(int sessionId, string code)
+    public IActionResult MarkAttendanceWithQR(int? sessionId, string code, string data)
     {
-        // Store the session ID and code in TempData for post-login redirect
-        TempData["QRSessionId"] = sessionId;
-        TempData["QRCode"] = code;
+        // Store parameters in TempData for post-login redirect
+        if (sessionId.HasValue)
+            TempData["QRSessionId"] = sessionId.Value;
+        
+        if (!string.IsNullOrEmpty(code))
+            TempData["QRCode"] = code;
+            
+        if (!string.IsNullOrEmpty(data))
+            TempData["QRData"] = data;
         
         // If user is already authenticated, process attendance
         if (User.Identity.IsAuthenticated && User.IsInRole("Student"))
@@ -45,29 +51,134 @@ public class StudentController : Controller
     [Authorize(Roles = "Student")]
     public IActionResult ProcessQRAttendance()
     {
-        // Get session ID and code from TempData
-        if (!TempData.TryGetValue("QRSessionId", out var sessionIdObj) || 
-            !TempData.TryGetValue("QRCode", out var codeObj))
+        int? sessionId = null;
+        string code = null;
+        string rawData = null;
+        
+        // Get session ID and code from TempData (multiple formats supported)
+        if (TempData.TryGetValue("QRSessionId", out var sessionIdObj))
+            sessionId = (int)sessionIdObj;
+        
+        if (TempData.TryGetValue("QRCode", out var codeObj))
+            code = (string)codeObj;
+            
+        if (TempData.TryGetValue("QRData", out var dataObj))
+            rawData = (string)dataObj;
+        
+        // If we have raw data but no structured data, try parsing
+        if (string.IsNullOrEmpty(code) && !string.IsNullOrEmpty(rawData))
         {
-            TempData["Error"] = "Missing session information. Please scan the QR code again.";
-            return RedirectToAction("ViewAttendance");
+            try
+            {
+                // Try to parse as JSON
+                var dataDict = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, string>>(rawData);
+                if (dataDict != null)
+                {
+                    if (dataDict.TryGetValue("code", out var jsonCode) || 
+                        dataDict.TryGetValue("attendanceCode", out jsonCode))
+                    {
+                        code = jsonCode;
+                    }
+                    
+                    if (dataDict.TryGetValue("sessionId", out var jsonSessionId) || 
+                        dataDict.TryGetValue("session", out jsonSessionId))
+                    {
+                        if (int.TryParse(jsonSessionId, out var sid))
+                            sessionId = sid;
+                    }
+                }
+            }
+            catch
+            {
+                // Not valid JSON, try URL parameters
+                try
+                {
+                    if (rawData.Contains("?") && rawData.Contains("="))
+                    {
+                        var query = rawData.Split('?')[1];
+                        var pairs = query.Split('&');
+                        foreach (var pair in pairs)
+                        {
+                            var parts = pair.Split('=');
+                            if (parts.Length == 2)
+                            {
+                                if (parts[0].ToLower() == "sessionid" && int.TryParse(parts[1], out var sid))
+                                    sessionId = sid;
+                                else if (parts[0].ToLower() == "code")
+                                    code = parts[1];
+                            }
+                        }
+                    }
+                }
+                catch
+                {
+                    // Not URL format either
+                }
+            }
         }
         
-        int sessionId = (int)sessionIdObj;
-        string code = (string)codeObj;
+        // Verify we have at least one piece of information
+        if (!sessionId.HasValue && string.IsNullOrEmpty(code))
+        {
+            TempData["Error"] = "Missing session information. Please scan a valid QR code again.";
+            return RedirectToAction("MarkAttendance");
+        }
         
         // Get student ID from claims
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         
         try
         {
-            // Use Helper method to validate code and get session
-            if (!hp.IsValidAttendanceCode(sessionId, code, out var session))
+            // Try to find session either by ID or by code
+            ClassSession session = null;
+            
+            if (sessionId.HasValue && !string.IsNullOrEmpty(code))
             {
-                TempData["Error"] = "Invalid or expired attendance code.";
-                return RedirectToAction("ViewAttendance");
+                // We have both, validate with helper
+                if (!hp.IsValidAttendanceCode(sessionId.Value, code, out session))
+                {
+                    TempData["Error"] = "Invalid or expired attendance code.";
+                    return RedirectToAction("MarkAttendance");
+                }
+            }
+            else if (sessionId.HasValue)
+            {
+                // We only have session ID, find it
+                session = db.ClassSessions
+                    .Include(cs => cs.Classroom)
+                    .Include(cs => cs.Subject)
+                    .FirstOrDefault(cs => cs.Id == sessionId.Value);
+                    
+                if (session == null)
+                {
+                    TempData["Error"] = "Invalid session.";
+                    return RedirectToAction("MarkAttendance");
+                }
+            }
+            else if (!string.IsNullOrEmpty(code))
+            {
+                // We only have code, find sessions with this code
+                session = db.ClassSessions
+                    .Include(cs => cs.Classroom)
+                    .Include(cs => cs.Subject)
+                    .FirstOrDefault(cs => cs.AttendanceCode == code);
+                    
+                if (session == null)
+                {
+                    TempData["Error"] = "Invalid attendance code.";
+                    return RedirectToAction("MarkAttendance");
+                }
             }
             
+            // Check if the code is expired or session is invalid
+            if (session == null || 
+                !_attendanceCodeService.TryValidateCode(code, out var sessionInfo) ||
+                sessionInfo.Expiration <= DateTime.Now)
+            {
+                TempData["Error"] = "Invalid or expired attendance code.";
+                return RedirectToAction("MarkAttendance");
+            }
+                
             // Check if student is enrolled in this class
             bool isEnrolled = db.ClassroomStudents
                 .Any(cs => cs.ClassroomId == session.ClassroomId && cs.StudentId == studentId);
@@ -75,12 +186,12 @@ public class StudentController : Controller
             if (!isEnrolled)
             {
                 TempData["Error"] = "You are not enrolled in this class.";
-                return RedirectToAction("ViewAttendance");
+                return RedirectToAction("MarkAttendance");
             }
             
             // Check if attendance is already recorded
             var existingRecord = db.AttendanceRecords
-                .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == studentId);
+                .FirstOrDefault(ar => ar.ClassSessionId == session.Id && ar.StudentId == studentId);
                 
             if (existingRecord != null)
             {
@@ -94,7 +205,7 @@ public class StudentController : Controller
                 // Create new record
                 db.AttendanceRecords.Add(new AttendanceRecord
                 {
-                    ClassSessionId = sessionId,
+                    ClassSessionId = session.Id,
                     StudentId = studentId,
                     Date = DateTime.Now,
                     Status = "Present",
@@ -110,7 +221,7 @@ public class StudentController : Controller
         catch (Exception ex)
         {
             TempData["Error"] = $"Error marking attendance: {ex.Message}";
-            return RedirectToAction("ViewAttendance");
+            return RedirectToAction("MarkAttendance");
         }
     }
     

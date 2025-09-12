@@ -683,7 +683,7 @@ public class AdminController : Controller
                     Id = vm.Id,
                     Name = vm.Name,
                     Email = vm.Email,
-                    Hash = hp.HassPassword(vm.Password),
+                    Hash = hp.HashPassword(vm.Password),
                     Age = vm.Age,
                     Phone = vm.Phone ?? "",
                     Gender = vm.Gender,
@@ -740,7 +740,7 @@ public class AdminController : Controller
                     Id = vm.Id,
                     Name = vm.Name,
                     Email = vm.Email,
-                    Hash = hp.HassPassword(vm.Password),
+                    Hash = hp.HashPassword(vm.Password),
                     Phone = vm.Phone ?? "",
                     Age = vm.Age,
                     Gender = vm.Gender,
@@ -796,7 +796,7 @@ public class AdminController : Controller
                     Id = vm.Id,
                     Name = vm.Name,
                     Email = vm.Email,
-                    Hash = hp.HassPassword(vm.Password),
+                    Hash = hp.HashPassword(vm.Password),
                     Age = vm.Age,
                     Phone = vm.Phone ?? "",
                     Gender = vm.Gender,
@@ -1558,12 +1558,12 @@ public class AdminController : Controller
                 }
 
                 // Validate end time (must end by 18:00)
-                if (model.EndTime > new TimeSpan(18, 0, 0))
-                {
-                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-                    PrepareAddClassScheduleViewModel(model);
-                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
-                }
+                //if (model.EndTime > new TimeSpan(18, 0, 0))
+                //{
+                //    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
+                //    PrepareAddClassScheduleViewModel(model);
+                //    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
+                //}
 
                 // Validate schedule duration (must be more than 30 minutes)
                 TimeSpan duration = model.EndTime - model.StartTime;
@@ -1700,12 +1700,12 @@ public class AdminController : Controller
                 }
 
                 // Validate end time (must end by 18:00)
-                if (model.EndTime > new TimeSpan(18, 0, 0))
-                {
-                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-                    PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
-                }
+                //if (model.EndTime > new TimeSpan(18, 0, 0))
+                //{
+                //    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
+                //    PrepareUniqueClassSessionViewModel(model);
+                //    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                //}
 
                 // Validate schedule duration (must be more than 30 minutes)
                 TimeSpan duration = model.EndTime - model.StartTime;

@@ -38,13 +38,25 @@
                             <small class="form-text text-muted">Enter the 6-digit code provided by your teacher</small>
                         </div>
 
-                        <br>
-                        <div class="d-grid">
+                        <div class="d-grid mb-4">
                             <button type="submit" class="btn btn-primary btn-lg">
                                 <i class="fas fa-check-circle me-2"></i>Mark Attendance
                             </button>
                         </div>
                     </form>
+
+                    @* haven do yet *@
+                    <div class="text-center my-4">
+                        <p>Or scan QR code provided by your teacher:</p>
+                        <button id="startScannerBtn" class="btn btn-outline-primary me-2">
+                            <i class="fas fa-camera me-1"></i>Scan QR Code
+                        </button>
+                        <button id="stopScannerBtn" class="btn btn-outline-secondary d-none">
+                            <i class="fas fa-stop me-1"></i>Stop Scanner
+                        </button>
+                    </div>
+                    <div id="scanStatus" class="text-center mt-2 small text-muted d-none"></div>
+                    <div id="reader" class="mx-auto" style="width:100%; max-width:400px; display:none;"></div>
                 </div>
                 <div class="card-footer bg-light">
                     <div class="small text-muted">

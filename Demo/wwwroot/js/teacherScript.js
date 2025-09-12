@@ -184,37 +184,65 @@ function initSessionAttendance() {
 
     }
 
-        function generateQRCode() {
+    function generateQRCode() {
         // Get the code and session ID
-        const code = $('#codeDisplay').text();
+        const code = $('#codeDisplay').text().trim();
         let sessionId = $('#generateCodeBtn').data('session-id');
-        if (!sessionId) {
-            sessionId = $('input[name="sessionId"]').val();
-        }
+
+        console.log("Generating QR code with:", { code, sessionId });
 
         if (!code || !sessionId) {
             console.error("Missing code or sessionId for QR generation");
             return;
         }
 
-        // encode as JSON 
-        const qrData = JSON.stringify({
-            attendanceCode: code,
-            sessionId: sessionId
-        });
-
         // Clear previous QR code
         $('#qrcode').empty();
 
-        // Generate QR code as a canvas
-        QRCode.toCanvas(qrData, { width: 180 }, function (error, canvas) {
-            if (error) {
-                console.error(error);
-                return;
+        // Generate a direct URL for the QR code 
+        const qrUrl = `${window.location.origin}/Account/QRLogin?sessionId=${sessionId}&code=${code}`;
+
+        try {
+            // Option 1: Use createCanvas method (recommended)
+            const canvas = document.createElement('canvas');
+            canvas.width = 180;
+            canvas.height = 180;
+            $('#qrcode').append(canvas);
+
+            QRCode.toCanvas(canvas, qrUrl, {
+                width: 180,
+                margin: 1,
+                color: {
+                    dark: "#000000",
+                    light: "#ffffff"
+                }
+            }, function (error) {
+                if (error) {
+                    console.error("QR code generation error:", error);
+                } else {
+                    console.log("QR code generated successfully");
+                }
+            });
+
+        } catch (error) {
+            console.error("QR code generation error:", error);
+
+            // Fallback to constructor method if functional API fails
+            try {
+                new QRCode(document.getElementById("qrcode"), {
+                    text: qrUrl,
+                    width: 180,
+                    height: 180,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff"
+                });
+                console.log("QR code generated successfully (using constructor)");
+            } catch (fallbackError) {
+                console.error("Fallback QR code generation failed:", fallbackError);
             }
-            document.getElementById("qrcode").appendChild(canvas);
-        });
+        }
     }
+    
     
     // Update status color when changed - use on() instead of change()
     $(document).on('change', '.attendance-status', function () {
