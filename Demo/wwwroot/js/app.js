@@ -111,6 +111,8 @@ $(document).on('click', '[data-print]', function (e) {
     // Get the selector(s) from data attribute - could be multiple selectors separated by comma
     const selectors = $(this).data('print').split(',').map(s => s.trim());
     const printTitle = $(this).data('print-title') || document.title;
+    // Check if schedule details should be excluded
+    const excludeScheduleDetails = $(this).data('print-exclude-details') === true;
 
     // Create a print window
     const printWindow = window.open('', '_blank', 'height=600,width=800');
@@ -214,9 +216,14 @@ $(document).on('click', '[data-print]', function (e) {
     selectors.forEach(selector => {
         const element = $(selector);
         if (element.length) {
+            // If this is scheduleDetailsTable and we're excluding details, skip it
+            if (excludeScheduleDetails && selector.includes('scheduleDetailsTable')) {
+                return;
+            }
+            
             // Create a clone to avoid modifying the original
             const clone = element.clone();
-
+            
             // Add to content
             printContent += `<div class="print-section mb-4">${clone.html()}</div>`;
         }

@@ -678,7 +678,7 @@ public class Helper
                 </div>
                 
                 <div class='note'>
-                    <p>This link will expire in 24 hours. If you did not request a password reset, please ignore this email.</p>
+                    <p>This link will expire in 15 minutes. If you did not request a password reset, please ignore this email.</p>
                 </div>
                 
                 <p>Thank you,<br>School Administration</p>

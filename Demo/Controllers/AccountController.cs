@@ -701,7 +701,7 @@ public class AccountController : Controller
         {
             Token = token,
             Email = user.Email,
-            ExpirationDate = DateTime.UtcNow.AddHours(24),
+            ExpirationDate = DateTime.UtcNow.AddMinutes(15),
             IsUsed = false
         };
         
