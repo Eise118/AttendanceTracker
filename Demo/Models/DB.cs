@@ -106,6 +106,8 @@ public class User
 
     public string? PhotoPath { get; set; }
     public string Status { get; set; } = "Active";
+    public int FailedAttempts { get; set; } = 0;
+    public DateTime? LockoutEnd { get; set; }
 }
 
 public class Student : User

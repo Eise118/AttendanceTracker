@@ -111,35 +111,54 @@ public class AccountController : Controller
         {
             if (!db.Users.Any(u => u.Id == vm.Id))
             {
-                ModelState.AddModelError("Id", "ID not found. Please ensure you in this institution");
+                ModelState.AddModelError("Id", "ID not found. Please ensure you are in this institution");
                 return View(vm);
             }
 
-            // Get t user from the database
+            // Get the user from the database
             var user = db.Users.FirstOrDefault(u => u.Id == vm.Id);
 
-            if (user != null && hp.VerifyPassword(user.Hash, vm.Password))
+            if (user != null)
             {
-                string role = user.Role;
-
-                // Debug the role
-                Console.WriteLine($"User role sign in is {role}");
-
-                hp.SignIn(user.Id, user.Name, role, vm.RememberMe);
-
-
-                // Redirect based on Role
-                if (role == "Student")
+                // Check if user is locked out
+                if (CheckUserLockout(user, out string lockoutMessage))
                 {
-                    return RedirectToAction("ViewAttendance", "Student");
+                    ModelState.AddModelError("", lockoutMessage);
+                    return View(vm);
                 }
-                else if (role == "Teacher")
+
+                // Verify password
+                if (hp.VerifyPassword(user.Hash, vm.Password))
                 {
-                    return RedirectToAction("ViewSchedule", "Teacher");
+                    // Reset failed attempts on successful login
+                    ResetFailedAttempts(user);
+
+                    string role = user.Role;
+
+                    // Debug the role
+                    Console.WriteLine($"User role sign in is {role}");
+
+                    hp.SignIn(user.Id, user.Name, role, vm.RememberMe);
+
+                    // Redirect based on Role
+                    if (role == "Student")
+                    {
+                        return RedirectToAction("ViewAttendance", "Student");
+                    }
+                    else if (role == "Teacher")
+                    {
+                        return RedirectToAction("ViewSchedule", "Teacher");
+                    }
+                    else if (role == "Admin")
+                    {
+                        return RedirectToAction("ViewClasses", "Admin");
+                    }
                 }
-                else if (role == "Admin")
+                else
                 {
-                    return RedirectToAction("ViewClasses", "Admin");
+                    // Handle failed login attempt
+                    HandleFailedLogin(user, out string failedMessage);
+                    ModelState.AddModelError("", failedMessage);
                 }
             }
             else
@@ -149,6 +168,54 @@ public class AccountController : Controller
         }
 
         return View(vm);
+    }
+
+    private bool CheckUserLockout(User user, out string message)
+    {
+        message = string.Empty;
+
+        // If the account is locked
+        if (user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTime.Now)
+        {
+            var remaining = user.LockoutEnd.Value - DateTime.Now;
+            message = $"Your account is locked. Please wait {remaining.Minutes} minute(s) and {remaining.Seconds} second(s).";
+            return true;
+        }
+
+        return false;
+    }
+
+    // Blocking 3 times if password incorrect 
+    private void HandleFailedLogin(User user, out string message)
+    {
+        message = string.Empty;
+        user.FailedAttempts++;
+
+        // Lock user out after 3 failed attempts
+        if (user.FailedAttempts >= 3)
+        {
+            // Lock the account for 1 minute
+            user.LockoutEnd = DateTime.Now.AddMinutes(1);
+            user.FailedAttempts = 0; // Reset failed attempts after lockout
+            db.SaveChanges();
+            message = "Too many failed attempts. Your account is locked for 1 minute.";
+        }
+        else
+        {
+            db.SaveChanges();
+            int attemptsLeft = 3 - user.FailedAttempts;
+            message = $"Invalid password. You have {attemptsLeft} attempt(s) left.";
+        }
+    }
+
+    private void ResetFailedAttempts(User user)
+    {
+        if (user.FailedAttempts > 0 || user.LockoutEnd.HasValue)
+        {
+            user.FailedAttempts = 0;
+            user.LockoutEnd = null;
+            db.SaveChanges();
+        }
     }
 
 
@@ -195,50 +262,6 @@ public class AccountController : Controller
 
         // Combine all parts to create the ID
         return $"{yearPrefix}{rolePrefix}{sequenceNumberFormatted}";
-    }
-
-    // GET: Account/QRLogin
-    [AllowAnonymous]
-    public IActionResult QRLogin(int? sessionId = null, string code = null)
-    {
-        // Store the session ID and code in TempData for post-login redirect
-        if (sessionId.HasValue && !string.IsNullOrEmpty(code))
-        {
-            TempData["QRSessionId"] = sessionId.Value;
-            TempData["QRCode"] = code;
-        }
-
-        // If already logged in as student, redirect to process attendance
-        if (User.Identity.IsAuthenticated && User.IsInRole("Student"))
-        {
-            return RedirectToAction("ProcessQRAttendance", "Student");
-        }
-        return View();
-    }
-
-    // POST: Account/QRLogin
-    [HttpPost]
-    [AllowAnonymous]
-    [ValidateAntiForgeryToken]
-    public IActionResult QRLogin(UserLoginVM vm)
-    {
-        if (ModelState.IsValid)
-        {
-            var user = db.Students.FirstOrDefault(u => u.Id == vm.Id && u.Status == "Active");
-
-            if (user != null && hp.VerifyPassword(user.Hash, vm.Password))
-            {
-                // Sign in the user
-                hp.SignIn(user.Id, user.Name, "Student", vm.RememberMe);
-
-                // Redirect to process attendance
-                return RedirectToAction("ProcessQRAttendance", "Student");
-            }
-
-            ViewBag.ErrorMessage = "Invalid ID or password.";
-        }
-
-        return View(vm);
     }
 
     // GET: Account/UpdatePassword
@@ -727,4 +750,50 @@ public class AccountController : Controller
         
         return RedirectToAction("Login");
     }
+
+    //// POST: Account/QRLogin
+    //[HttpPost]
+    //[AllowAnonymous]
+    //[ValidateAntiForgeryToken]
+    //public IActionResult QRLogin(UserLoginVM vm)
+    //{
+    //    if (ModelState.IsValid)
+    //    {
+    //        var user = db.Students.FirstOrDefault(u => u.Id == vm.Id && u.Status == "Active");
+
+    //        if (user != null)
+    //        {
+    //            // Check if user is locked out
+    //            if (CheckUserLockout(user, out string lockoutMessage))
+    //            {
+    //                ViewBag.ErrorMessage = lockoutMessage;
+    //                return View(vm);
+    //            }
+
+    //            if (hp.VerifyPassword(user.Hash, vm.Password))
+    //            {
+    //                // Reset failed attempts on successful login
+    //                ResetFailedAttempts(user);
+
+    //                // Sign in the user
+    //                hp.SignIn(user.Id, user.Name, "Student", vm.RememberMe);
+
+    //                // Redirect to process attendance
+    //                return RedirectToAction("ProcessQRAttendance", "Student");
+    //            }
+    //            else
+    //            {
+    //                // Handle failed login attempt
+    //                HandleFailedLogin(user, out string failedMessage);
+    //                ViewBag.ErrorMessage = failedMessage;
+    //            }
+    //        }
+    //        else
+    //        {
+    //            ViewBag.ErrorMessage = "Invalid ID or password.";
+    //        }
+    //    }
+
+    //    return View(vm);
+    //}
 }

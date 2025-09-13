@@ -44,7 +44,7 @@ public class StudentController : Controller
         }
         
         // Otherwise redirect to login
-        return RedirectToAction("QRLogin", "Account");
+        return RedirectToAction("Login", "Account");
     }
     
     // GET: Student/ProcessQRAttendance

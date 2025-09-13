@@ -1,115 +1,374 @@
-$(document).ready(function () {
+/**
+ * Student Features JavaScript
+ * Handles attendance, timetables, and filtering
+ */
+$(function() {
     console.log('Student features loaded');
 
-    // Attendance code formatting and validation
-    $('#AttendanceCode').on('input', function () {
-        // Keep only numbers
-        $(this).val($(this).val().replace(/[^0-9]/g, ''));
+    // Check if the QrScanner library is available
+    const isQrScannerAvailable = typeof QrScanner !== 'undefined';
+    
+    if (!isQrScannerAvailable) {
+        console.warn('QrScanner library not found. QR scanner will be disabled.');
+    }
 
-        // Limit to 6 digits
-        if ($(this).val().length > 6) {
-            $(this).val($(this).val().substring(0, 6));
-        }
-    });
+    // Initialize all components
+    initAttendanceCode();
+    initAttendanceFilters();
+    initReasonToggle();
+    initTimetable();
+    initClassroomFilter();
+    initAttendancePagination();
+    initAttendanceChart();
+    if (isQrScannerAvailable) {
+        initQRScanner();
+    } else {
+        disableQRScanner();
+    }
 
-    $('#markAttendanceForm').on('submit', function (e) {
-        const code = $('#AttendanceCode').val().trim();
-
-        // Check if code is exactly 6 digits
-        if (code.length !== 6 || !/^\d{6}$/.test(code)) {
+    /**
+     * Disable QR scanner with a message
+     */
+    function disableQRScanner() {
+        const $scannerToggleBtn = $('#toggle-qr-scanner');
+        const $qrScannerContainer = $('#qr-scanner-container');
+        
+        if (!$scannerToggleBtn.length) return;
+        
+        $scannerToggleBtn.prop('disabled', true)
+            .attr('title', 'QR scanner is currently unavailable')
+            .append(' <small>(unavailable)</small>');
+            
+        $scannerToggleBtn.on('click', function(e) {
             e.preventDefault();
-            alert('Please enter a 6-digit attendance code');
-            return false;
-        }
+            
+            if ($qrScannerContainer.length) {
+                $qrScannerContainer.html(`
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        QR scanner is not available in your browser. Please use the code input method instead.
+                    </div>
+                `).show();
+                
+                setTimeout(() => {
+                    $qrScannerContainer.fadeOut(500);
+                }, 3000);
+            }
+        });
+    }
 
-        // Form is valid, let the server handle the rest
-        return true;
-    });
+    /**
+     * QR Code Scanner for attendance using QrScanner library
+     */
+    function initQRScanner() {
+        const $qrScannerContainer = $('#qr-scanner-container');
+        const $scannerToggleBtn = $('#toggle-qr-scanner');
+        
+        if (!$qrScannerContainer.length) return;
 
-    // Attendance history filter for status
-    $('#filterStatus').on('change', function () {
-        filterAttendanceRecords();
-    });
+        let qrScanner;
+        let isScanning = false;
+        let videoElement;
 
-    // Attendance history filter for subject
-    $('#filterSubject').on('change', function () {
-        filterAttendanceRecords();
-    });
-
-    // Combined filtering function
-    function filterAttendanceRecords() {
-        const statusFilter = $('#filterStatus').val();
-        const subjectFilter = $('#filterSubject').val();
-        let visibleCount = 0;
-
-        $('.attendance-record').each(function () {
-            const statusMatch = statusFilter === 'all' || $(this).data('status') === statusFilter;
-            const subjectMatch = subjectFilter === 'all' || $(this).data('subject') === subjectFilter;
-
-            if (statusMatch && subjectMatch) {
-                $(this).show();
-                visibleCount++;
+        // Toggle QR scanner
+        $scannerToggleBtn.on('click', function() {
+            if (isScanning) {
+                stopScanner();
             } else {
-                $(this).hide();
+                startScanner();
             }
         });
 
-        // Show or hide "no records" message
-        if (visibleCount === 0) {
-            $('#noRecordsMessage').removeClass('d-none');
-        } else {
-            $('#noRecordsMessage').addClass('d-none');
+        function startScanner() {
+            if (isScanning) return;
+            
+            // Clear container and create video element
+            $qrScannerContainer.empty();
+            $qrScannerContainer.show();
+            
+            // Create video element
+            videoElement = document.createElement('video');
+            videoElement.style.width = '100%';
+            videoElement.style.height = '300px';
+            videoElement.style.objectFit = 'cover';
+            $qrScannerContainer.append(videoElement);
+            
+            try {
+                // Update button text
+                $scannerToggleBtn.html('<i class="fas fa-times"></i> Close Scanner');
+                $scannerToggleBtn.removeClass('btn-primary').addClass('btn-danger');
+                
+                // Create QR scanner instance
+                qrScanner = new QrScanner(
+                    videoElement,
+                    result => onScanSuccess(result.data),
+                    {
+                        returnDetailedScanResult: true,
+                        highlightScanRegion: true,
+                        highlightCodeOutline: true,
+                    }
+                );
+                
+                // Start scanning
+                qrScanner.start()
+                .then(() => {
+                    isScanning = true;
+                    console.log("QR Scanner started");
+                })
+                .catch(err => {
+                    console.error("Error starting scanner:", err);
+                    showScanError("Could not access camera. Please check camera permissions and try again.");
+                });
+                
+            } catch (err) {
+                console.error("Error initializing scanner:", err);
+                showScanError("Could not initialize QR scanner. Please make sure your browser supports camera access.");
+                resetButton();
+            }
+        }
+
+        function stopScanner() {
+            if (qrScanner && isScanning) {
+                qrScanner.stop();
+                qrScanner.destroy();
+                qrScanner = null;
+                isScanning = false;
+                console.log("QR Scanner stopped");
+                $qrScannerContainer.hide();
+                resetButton();
+            }
+        }
+
+        function resetButton() {
+            $scannerToggleBtn.html('<i class="fas fa-qrcode"></i> Scan QR Code');
+            $scannerToggleBtn.removeClass('btn-danger').addClass('btn-primary');
+        }
+
+        function onScanSuccess(decodedText) {
+            console.log("QR Code scanned successfully:", decodedText);
+            processQRCode(decodedText);
+            
+            // Stop scanner after successful scan
+            stopScanner();
+        }
+
+        function showScanError(message) {
+            const errorHtml = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i> ${message}
+                </div>
+            `;
+            $qrScannerContainer.html(errorHtml);
+            resetButton();
+        }
+
+        function processQRCode(qrData) {
+            try {
+                // First, try to parse as URL
+                if (qrData.includes('sessionId=') && qrData.includes('code=')) {
+                    // URL format
+                    const url = new URL(qrData);
+                    const sessionId = url.searchParams.get('sessionId');
+                    const code = url.searchParams.get('code');
+                    
+                    if (sessionId && code) {
+                        submitAttendance(sessionId, code);
+                        return;
+                    }
+                }
+                
+                // Try to parse as JSON
+                try {
+                    const jsonData = JSON.parse(qrData);
+                    if (jsonData.sessionId && jsonData.code) {
+                        submitAttendance(jsonData.sessionId, jsonData.code);
+                        return;
+                    }
+                } catch (jsonErr) {
+                    // Not JSON, continue to other formats
+                }
+                
+                // Try direct URL parameters
+                if (qrData.includes('?')) {
+                    const params = new URLSearchParams(qrData.split('?')[1]);
+                    const sessionId = params.get('sessionId');
+                    const code = params.get('code');
+                    
+                    if (sessionId && code) {
+                        submitAttendance(sessionId, code);
+                        return;
+                    }
+                }
+                
+                // None of the above formats matched
+                showScanError("Invalid QR code format. Please scan a valid attendance QR code.");
+                
+            } catch (error) {
+                console.error("Error processing QR code:", error);
+                showScanError("Error processing QR code. Please try again.");
+            }
+        }
+
+        function submitAttendance(sessionId, code) {
+            // Show loading overlay
+            showLoadingOverlay("Marking attendance...");
+            
+            // Redirect to the attendance processing endpoint
+            window.location.href = `/Student/MarkAttendanceWithQR?sessionId=${sessionId}&code=${code}`;
+        }
+
+        function showLoadingOverlay(message) {
+            const overlay = $('<div>').addClass('loading-overlay')
+                .css({
+                    'position': 'fixed',
+                    'top': 0,
+                    'left': 0,
+                    'right': 0,
+                    'bottom': 0,
+                    'background': 'rgba(0,0,0,0.7)',
+                    'color': '#fff',
+                    'display': 'flex',
+                    'flex-direction': 'column',
+                    'justify-content': 'center',
+                    'align-items': 'center',
+                    'z-index': 9999
+                });
+                
+            const spinner = $('<div>').addClass('spinner-border text-light').attr('role', 'status')
+                .append($('<span>').addClass('visually-hidden').text('Loading...'));
+                
+            const messageEl = $('<p>').addClass('mt-3').text(message);
+            
+            overlay.append(spinner, messageEl);
+            $('body').append(overlay);
         }
     }
 
-    // Calendar view for attendance history
-    if ($('#attendanceCalendar').length) {
-        initializeAttendanceCalendar();
+    /**
+     * Attendance code input and validation
+     */
+    function initAttendanceCode() {
+        const $codeInput = $('#AttendanceCode');
+        const $form = $('#markAttendanceForm');
+
+        if (!$codeInput.length) return;
+
+        // Format input as numbers only
+        $codeInput.on('input', function () {
+            const $this = $(this);
+            // Keep only numbers
+            let value = $this.val().replace(/[^0-9]/g, '');
+
+            // Limit to 6 digits
+            if (value.length > 6) {
+                value = value.substring(0, 6);
+            }
+
+            $this.val(value);
+        });
+
+        // Validate form on submit
+        $form.on('submit', function (e) {
+            const code = $codeInput.val().trim();
+
+            // Check if code is exactly 6 digits
+            if (code.length !== 6 || !/^\d{6}$/.test(code)) {
+                e.preventDefault();
+
+                // Use Bootstrap alert if available, otherwise use alert()
+                if ($.fn.toast) {
+                    $.toast({
+                        heading: 'Invalid Code',
+                        text: 'Please enter a 6-digit attendance code',
+                        icon: 'error',
+                        position: 'top-right'
+                    });
+                } else {
+                    alert('Please enter a 6-digit attendance code');
+                }
+
+                return false;
+            }
+
+            return true;
+        });
     }
 
-    // Toggle reason field based on status
-    $('input[name="status"]').on('change', function () {
-        const status = $(this).val();
-        const $reasonField = $('#reasonField');
+    /**
+     * Attendance filtering
+     */
+    function initAttendanceFilters() {
+        // Set up filter event handlers
+        $('#filterStatus, #filterSubject').on('change', function () {
+            filterAttendanceRecords();
+        });
 
-        if (status === 'Absent' || status === 'Late') {
-            $reasonField.show();
-            $('#reason').attr('required', true);
-        } else {
-            $reasonField.hide();
-            $('#reason').attr('required', false);
+        // Run initial filtering
+        filterAttendanceRecords();
+
+        // Filter attendance records based on selected values
+        function filterAttendanceRecords() {
+            const statusFilter = $('#filterStatus').val();
+            const subjectFilter = $('#filterSubject').val();
+            let visibleCount = 0;
+
+            $('.attendance-record').each(function () {
+                const $record = $(this);
+                const statusMatch = statusFilter === 'all' || $record.data('status') === statusFilter;
+                const subjectMatch = subjectFilter === 'all' || $record.data('subject') === subjectFilter;
+
+                if (statusMatch && subjectMatch) {
+                    $record.show();
+                    visibleCount++;
+                } else {
+                    $record.hide();
+                }
+            });
+
+            // Show or hide "no records" message
+            $('#noRecordsMessage').toggleClass('d-none', visibleCount > 0);
         }
-    });
-
-    // Initialize status field (in case of page reload)
-    $('input[name="status"]:checked').trigger('change');
-
-    // Run initial filtering in case there are pre-selected values
-    filterAttendanceRecords();
-
-    // ==========================================
-    // TIMETABLE FUNCTIONALITY FROM VIEWCLASSES.CSHTML
-    // ==========================================
-    
-    // Initialize timetable if the timetable container exists
-    if ($('#timetableContainer').length) {
-        initializeTimetable();
     }
 
-    function initializeTimetable() {
-        // Variables to track week navigation
+    /**
+     * Toggle reason field based on attendance status
+     */
+    function initReasonToggle() {
+        const $statusInputs = $('input[name="status"]');
+
+        if (!$statusInputs.length) return;
+
+        $statusInputs.on('change', function () {
+            const status = $(this).val();
+            const $reasonField = $('#reasonField');
+            const $reasonInput = $('#reason');
+
+            const needsReason = (status === 'Absent' || status === 'Late');
+            $reasonField.toggle(needsReason);
+            $reasonInput.prop('required', needsReason);
+        });
+
+        // Initialize status field (in case of page reload)
+        $statusInputs.filter(':checked').trigger('change');
+    }
+
+    /**
+     * Timetable functionality
+     */
+    function initTimetable() {
+        const $timetableContainer = $('#timetableContainer');
+
+        if (!$timetableContainer.length) return;
+
         let currentDisplayDate = new Date();
-        const studentId = $('#timetableContainer').data('student-id');
+        const studentId = $timetableContainer.data('student-id');
 
         // Initialize with current week
         const today = new Date();
         currentDisplayDate = new Date(today);
         currentDisplayDate.setDate(today.getDate() - today.getDay()); // Get Sunday
 
-        // Load timetable when page loads to ensure special sessions are shown
-        updateTimetable(currentDisplayDate);
-
-        // Button event handlers
+        // Set up week navigation buttons
         $('#prevWeekBtn').on('click', function () {
             currentDisplayDate.setDate(currentDisplayDate.getDate() - 7);
             updateTimetable(currentDisplayDate);
@@ -126,447 +385,382 @@ $(document).ready(function () {
             currentDisplayDate.setDate(today.getDate() - today.getDay()); // Get Sunday
             updateTimetable(currentDisplayDate);
         });
-    }
 
-    // Function to update timetable for a given week
-    function updateTimetable(weekStartDate) {
-        const studentId = $('#timetableContainer').data('student-id');
-        const dateStr = formatDateForApi(weekStartDate);
+        // Load initial timetable
+        updateTimetable(currentDisplayDate);
 
-        // Show loading indicator
-        $('#timetableContainer').html('<div class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading timetable...</p></div>');
+        // Update timetable for the given week
+        function updateTimetable(weekStartDate) {
+            const dateStr = formatDateForApi(weekStartDate);
 
-        // Make AJAX request to get timetable
-        $.ajax({
-            url: '/Student/GetTimetableForWeek',
-            type: 'GET',
-            data: {
-                studentId: studentId,
-                weekStartDate: dateStr
-            },
-            success: function(html) {
-                $('#timetableContainer').html(html);
+            // Show loading indicator
+            $timetableContainer.html(`
+                <div class="text-center py-5">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <p class="mt-2">Loading timetable...</p>
+                </div>
+            `);
 
-                // Show reset button if not on current week
-                const today = new Date();
-                const currentWeekStart = new Date(today);
-                currentWeekStart.setDate(today.getDate() - today.getDay()); // Get Sunday
+            // Make AJAX request to get timetable
+            $.ajax({
+                url: '/Student/GetTimetableForWeek',
+                type: 'GET',
+                data: {
+                    studentId: studentId,
+                    weekStartDate: dateStr
+                },
+                success: function (html) {
+                    $timetableContainer.html(html);
 
-                const isCurrentWeek = 
-                    weekStartDate.getFullYear() === currentWeekStart.getFullYear() && 
-                    weekStartDate.getMonth() === currentWeekStart.getMonth() && 
-                    weekStartDate.getDate() === currentWeekStart.getDate();
+                    // Update UI elements
+                    updateUIForWeek(weekStartDate);
 
-                $('#resetWeekBtn').toggleClass('d-none', isCurrentWeek);
-
-                // Update week display
-                const weekEndDate = new Date(weekStartDate);
-                weekEndDate.setDate(weekStartDate.getDate() + 6);
-
-                const options = { month: 'short', day: 'numeric' };
-                const weekDisplayText = `${weekStartDate.toLocaleDateString('en-US', options)} - ${weekEndDate.toLocaleDateString('en-US', options)}`;
-                $('#currentWeekDisplay').text(weekDisplayText);
-
-                // Update schedule details table to include special sessions
-                updateScheduleDetails(dateStr);
-            },
-            error: function(xhr, status, error) {
-                $('#timetableContainer').html(`<div class="alert alert-danger">Error loading timetable: ${error}</div>`);
-            }
-        });
-    }
-
-    // Function to update schedule details
-    function updateScheduleDetails(weekStartDate) {
-        const studentId = $('#timetableContainer').data('student-id');
-        
-        // Make AJAX request to get schedule details (including special sessions)
-        $.ajax({
-            url: '/Student/GetScheduleDetails',
-            type: 'GET',
-            data: {
-                studentId: studentId,
-                weekStartDate: weekStartDate
-            },
-            success: function(html) {
-                $('#scheduleDetailsTable').html(html);
-            },
-            error: function(xhr, status, error) {
-                console.error('Error updating schedule details:', error);
-            }
-        });
-    }
-
-    // Variables to track week navigation
-    let currentWeekStart = new Date();
-    currentWeekStart.setDate(currentWeekStart.getDate() - currentWeekStart.getDay()); // Set to Sunday
-    currentWeekStart.setHours(0, 0, 0, 0); // Reset time part
-
-    // Handle previous week button
-    $('#prevWeekBtn').on('click', function () {
-        navigateWeek(-7);
-    });
-
-    // Handle next week button
-    $('#nextWeekBtn').on('click', function () {
-        navigateWeek(7);
-    });
-
-    // Handle reset to current week button
-    $('#resetWeekBtn').on('click', function () {
-        resetToCurrentWeek();
-    });
-
-    // Handle class item selection
-    $('.class-item').on('click', function (e) {
-        e.preventDefault();
-        $('.class-item').removeClass('active');
-        $(this).addClass('active');
-    });
-
-    // Function to navigate between weeks
-    function navigateWeek(dayOffset) {
-        const studentId = $('#timetableContainer').data('student-id');
-        const newWeekStart = new Date(currentWeekStart);
-        newWeekStart.setDate(newWeekStart.getDate() + dayOffset);
-
-        // Update current week start date
-        currentWeekStart = newWeekStart;
-
-        // Format date for API call
-        const formattedDate = formatDateForApi(newWeekStart);
-
-        // Show loading indicator
-        $('#timetableContainer').html('<div class="text-center py-4"><div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div></div>');
-
-        // Make AJAX call to get timetable for new week
-        $.ajax({
-            url: '/Student/GetTimetableForWeek',
-            type: 'GET',
-            data: {
-                studentId: studentId,
-                weekStartDate: formattedDate
-            },
-            success: function (response) {
-                $('#timetableContainer').html(response);
-
-                // Update the week display
-                updateWeekDisplay(newWeekStart);
-
-                // Show reset button if not on current week
-                const today = new Date();
-                const currentWeekStartForComparison = new Date(today);
-                currentWeekStartForComparison.setDate(today.getDate() - today.getDay());
-                currentWeekStartForComparison.setHours(0, 0, 0, 0);
-
-                if (currentWeekStart.getTime() !== currentWeekStartForComparison.getTime()) {
-                    $('#resetWeekBtn').removeClass('d-none');
-                } else {
-                    $('#resetWeekBtn').addClass('d-none');
+                    // Update schedule details
+                    updateScheduleDetails(dateStr);
+                },
+                error: function (xhr, status, error) {
+                    $timetableContainer.html(`
+                        <div class="alert alert-danger">
+                            <i class="fas fa-exclamation-circle me-2"></i>
+                            Error loading timetable: ${error}
+                        </div>
+                    `);
                 }
+            });
+        }
 
-                // Update schedule details to include special sessions
-                updateScheduleDetails(formattedDate);
+        // Update UI to reflect the currently displayed week
+        function updateUIForWeek(weekStartDate) {
+            // Get current week start for comparison
+            const today = new Date();
+            const currentWeekStart = new Date(today);
+            currentWeekStart.setDate(today.getDate() - today.getDay());
+            currentWeekStart.setHours(0, 0, 0, 0);
 
-                // Initialize tooltips
-                $('[data-bs-toggle="tooltip"]').tooltip();
-            },
-            error: function (xhr, status, error) {
-                $('#timetableContainer').html('<div class="alert alert-danger">Error loading timetable: ' + error + '</div>');
-            }
-        });
-    }
+            // Check if displayed week is current week
+            const isCurrentWeek =
+                weekStartDate.getFullYear() === currentWeekStart.getFullYear() &&
+                weekStartDate.getMonth() === currentWeekStart.getMonth() &&
+                weekStartDate.getDate() === currentWeekStart.getDate();
 
-    // Function to reset to current week
-    function resetToCurrentWeek() {
-        const today = new Date();
-        const currentWeekStartDate = new Date(today);
-        currentWeekStartDate.setDate(today.getDate() - today.getDay());
-        currentWeekStartDate.setHours(0, 0, 0, 0);
+            // Toggle reset button visibility
+            $('#resetWeekBtn').toggleClass('d-none', isCurrentWeek);
 
-        // Calculate days difference
-        const daysDiff = Math.floor((currentWeekStartDate - currentWeekStart) / (1000 * 60 * 60 * 24));
-        navigateWeek(daysDiff);
+            // Update week display text
+            const weekEndDate = new Date(weekStartDate);
+            weekEndDate.setDate(weekStartDate.getDate() + 6);
 
-        // Hide reset button
-        $('#resetWeekBtn').addClass('d-none');
-    }
+            const options = { month: 'short', day: 'numeric' };
+            const weekEndOptions = { month: 'short', day: 'numeric', year: 'numeric' };
 
-    // Function to update week display
-    function updateWeekDisplay(weekStart) {
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekStart.getDate() + 6);
+            const weekStartStr = weekStartDate.toLocaleDateString('en-US', options);
+            const weekEndStr = weekEndDate.toLocaleDateString('en-US', weekEndOptions);
+            const weekRangeStr = `${weekStartStr} - ${weekEndStr}`;
 
-        const options = { month: 'short', day: 'numeric' };
-        const weekStartStr = weekStart.toLocaleDateString('en-US', options);
+            // Update display text based on whether it's current week
+            $('#currentWeekDisplay').text(isCurrentWeek ? 'Current Week' : weekRangeStr);
+        }
 
-        const weekEndOptions = { month: 'short', day: 'numeric', year: 'numeric' };
-        const weekEndStr = weekEnd.toLocaleDateString('en-US', weekEndOptions);
+        // Update schedule details table
+        function updateScheduleDetails(weekStartDate) {
+            $.ajax({
+                url: '/Student/GetScheduleDetails',
+                type: 'GET',
+                data: {
+                    studentId: studentId,
+                    weekStartDate: weekStartDate
+                },
+                success: function (html) {
+                    $('#scheduleDetailsTable').html(html);
 
-        const weekRangeStr = `${weekStartStr} - ${weekEndStr}`;
-        $('#weekRangeDisplay').text(weekRangeStr);
-
-        // Update current week display
-        const today = new Date();
-        const currentWeekStartDate = new Date(today);
-        currentWeekStartDate.setDate(today.getDate() - today.getDay());
-        currentWeekStartDate.setHours(0, 0, 0, 0);
-
-        if (weekStart.getTime() === currentWeekStartDate.getTime()) {
-            $('#currentWeekDisplay').text('Current Week');
-        } else {
-            $('#currentWeekDisplay').text(weekRangeStr);
+                    // Re-initialize tooltips
+                    initializeTooltips();
+                },
+                error: function (xhr, status, error) {
+                    console.error('Error updating schedule details:', error);
+                }
+            });
         }
     }
 
-    // Helper function to format date for API
-    function formatDateForApi(date) {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    }
+    /**
+     * Classroom filter functionality
+     */
+    function initClassroomFilter() {
+        const $classroomFilter = $('#classroomFilter');
 
-    // Class filtering in ViewClasses.cshtml
-    // Initial setup - show only the first classroom's schedules
-    if ($('#classroomFilter').length) {
+        if (!$classroomFilter.length) return;
+
+        // Initial setup - show only the first classroom's schedules
         const firstClassroomId = $('.class-item.active').data('classroom-id');
         if (firstClassroomId) {
             filterScheduleRows(firstClassroomId);
         }
-    }
 
-    // Handle classroom filter dropdown change
-    $('#classroomFilter').on('change', function () {
-        const selectedClassroomId = $(this).val();
+        // Handle classroom filter dropdown change
+        $classroomFilter.on('change', function () {
+            const selectedClassroomId = $(this).val();
 
-        // Update active class in the list
-        $('.class-item').removeClass('active');
-        if (selectedClassroomId !== 'all') {
-            $(`.class-item[data-classroom-id="${selectedClassroomId}"]`).addClass('active');
-        }
+            // Update active class in the list
+            $('.class-item').removeClass('active');
+            if (selectedClassroomId !== 'all') {
+                $(`.class-item[data-classroom-id="${selectedClassroomId}"]`).addClass('active');
+            }
 
-        filterScheduleRows(selectedClassroomId);
-    });
+            filterScheduleRows(selectedClassroomId);
+        });
 
-    // Handle class item click
-    $('.class-item').on('click', function () {
-        // Update active class
-        $('.class-item').removeClass('active');
-        $(this).addClass('active');
+        // Handle class item click
+        $('.class-item').on('click', function (e) {
+            e.preventDefault();
 
-        // Get classroom ID
-        const classroomId = $(this).data('classroom-id');
+            // Update active class
+            $('.class-item').removeClass('active');
+            $(this).addClass('active');
 
-        // Update dropdown
-        $('#classroomFilter').val(classroomId);
+            // Get classroom ID
+            const classroomId = $(this).data('classroom-id');
 
-        // Filter rows
-        filterScheduleRows(classroomId);
-    });
+            // Update dropdown
+            $classroomFilter.val(classroomId);
 
-    // Function to filter schedule rows
-    function filterScheduleRows(classroomId) {
-        if (classroomId === 'all') {
-            // Show all schedules
-            $('.schedule-row').show();
-        } else {
-            // Show only selected classroom schedules
-            $('.schedule-row').hide();
-            $(`.schedule-row[data-classroom-id="${classroomId}"]`).show();
+            // Filter rows
+            filterScheduleRows(classroomId);
+        });
 
-            // Show message if no schedules
-            if ($(`.schedule-row[data-classroom-id="${classroomId}"]`).length === 0) {
-                if ($('#noSchedulesMessage').length === 0) {
-                    $('#scheduleDetailsTable').append('<tr id="noSchedulesMessage"><td colspan="5" class="text-center py-3">No schedule details available for this class.</td></tr>');
-                }
-            } else {
+        // Filter schedule rows
+        function filterScheduleRows(classroomId) {
+            if (classroomId === 'all') {
+                // Show all schedules
+                $('.schedule-row').show();
                 $('#noSchedulesMessage').remove();
+            } else {
+                // Show only selected classroom schedules
+                $('.schedule-row').hide();
+                const $matchingRows = $(`.schedule-row[data-classroom-id="${classroomId}"]`);
+                $matchingRows.show();
+
+                // Show message if no schedules
+                if ($matchingRows.length === 0) {
+                    if ($('#noSchedulesMessage').length === 0) {
+                        $('#scheduleDetailsTable').append(`
+                            <tr id="noSchedulesMessage">
+                                <td colspan="5" class="text-center py-3">
+                                    No schedule details available for this class.
+                                </td>
+                            </tr>
+                        `);
+                    }
+                } else {
+                    $('#noSchedulesMessage').remove();
+                }
             }
         }
     }
 
-    // Initialize tooltips
-    $('[data-bs-toggle="tooltip"]').tooltip();
+    /**
+     * Attendance pagination functionality
+     */
+    function initAttendancePagination() {
+        if (!$('#attendanceRecordsTable').length) return;
 
-    // Attendance Record Filtering and Pagination
-    $(document).ready(function() {
         // Settings
         const recordsPerPage = 10;
         let currentPage = 1;
         let filteredRecords = [];
-        
+
         // Initialize date and filters
         initializeAttendanceFilters();
-        
+
         function initializeAttendanceFilters() {
-            if ($('#attendanceRecordsTable').length) {
-                // Set today's date by default
-                const today = new Date();
-                const formattedDate = formatDateForInput(today);
-                $('#dateFilter').val(formattedDate);
-                
-                // Apply initial filtering
+            // Set today's date by default
+            const today = new Date();
+            const formattedDate = formatDateForInput(today);
+            $('#dateFilter').val(formattedDate);
+
+            // Apply initial filtering
+            applyAttendanceFilters();
+
+            // Set up event handlers for filters
+            $('#dateFilter, #filterSubject, #filterStatus').on('change', function () {
+                currentPage = 1; // Reset to first page when filters change
                 applyAttendanceFilters();
-                
-                // Set up event handlers for filters
-                $('#dateFilter, #filterSubject, #filterStatus').on('change', function() {
-                    currentPage = 1; // Reset to first page when filters change
-                    applyAttendanceFilters();
-                });
-                
-                // Clear date filter
-                $('#clearDateFilter').on('click', function() {
-                    $('#dateFilter').val('');
-                    applyAttendanceFilters();
-                });
-            }
+            });
+
+            // Clear date filter
+            $('#clearDateFilter').on('click', function () {
+                $('#dateFilter').val('');
+                applyAttendanceFilters();
+            });
         }
-        
-        function formatDateForInput(date) {
-            const year = date.getFullYear();
-            const month = String(date.getMonth() + 1).padStart(2, '0');
-            const day = String(date.getDate()).padStart(2, '0');
-            return `${year}-${month}-${day}`;
-        }
-        
+
         function applyAttendanceFilters() {
             const dateFilter = $('#dateFilter').val();
             const subjectFilter = $('#filterSubject').val();
             const statusFilter = $('#filterStatus').val();
-            
+
             // Get all attendance records
-            const allRecords = $('.attendance-record');
-            
+            const $allRecords = $('.attendance-record');
+
             // Apply filters
-            filteredRecords = allRecords.filter(function() {
-                const recordDate = $(this).data('date');
-                const recordSubject = $(this).data('subject');
-                const recordStatus = $(this).data('status');
-                
+            filteredRecords = $allRecords.filter(function () {
+                const $record = $(this);
+                const recordDate = $record.data('date');
+                const recordSubject = $record.data('subject');
+                const recordStatus = $record.data('status');
+
                 // Apply date filter if selected
                 const dateMatch = !dateFilter || recordDate === dateFilter;
-                
+
                 // Apply subject filter
                 const subjectMatch = subjectFilter === 'all' || recordSubject === subjectFilter;
-                
+
                 // Apply status filter
                 const statusMatch = statusFilter === 'all' || recordStatus === statusFilter;
-                
+
                 // Record matches if it passes all active filters
                 return dateMatch && subjectMatch && statusMatch;
-            });
-            
+            }).get(); // Convert to array
+
             // Display message if no records found
-            if (filteredRecords.length === 0) {
-                $('#noRecordsMessage').removeClass('d-none');
-            } else {
-                $('#noRecordsMessage').addClass('d-none');
-            }
-            
+            $('#noRecordsMessage').toggleClass('d-none', filteredRecords.length > 0);
+
             // Apply pagination to filtered records
             updatePagination();
         }
-        
+
         function updatePagination() {
             // Hide all records first
             $('.attendance-record').hide();
-            
+
             // Calculate pages
             const totalPages = Math.ceil(filteredRecords.length / recordsPerPage);
-            
+
             // Ensure current page is valid
             if (currentPage > totalPages) {
                 currentPage = totalPages > 0 ? totalPages : 1;
             }
-            
+
             // Calculate which records to show
             const startIdx = (currentPage - 1) * recordsPerPage;
             const endIdx = Math.min(startIdx + recordsPerPage, filteredRecords.length);
-            
+
             // Show only records for current page
-            filteredRecords.slice(startIdx, endIdx).show();
-            
+            $(filteredRecords.slice(startIdx, endIdx)).show();
+
             // Update pagination UI
             renderPaginationControls(totalPages);
         }
-        
+
         function renderPaginationControls(totalPages) {
             // Don't show pagination if only one page or no pages
             if (totalPages <= 1) {
                 $('#paginationContainer').empty();
                 return;
             }
-            
-            // Create pagination HTML
-            let paginationHTML = '<nav aria-label="Attendance records pagination"><ul class="pagination pagination-sm justify-content-center mb-0">';
-            
+
+            const $pagination = $('<nav>', {
+                'aria-label': 'Attendance records pagination'
+            }).append(
+                $('<ul>', {
+                    class: 'pagination pagination-sm justify-content-center mb-0'
+                })
+            );
+
             // Previous button
-            paginationHTML += `
-                <li class="page-item ${currentPage === 1 ? 'disabled' : ''}">
-                    <a class="page-link" href="#" data-page="${currentPage - 1}" aria-label="Previous">
-                        <span aria-hidden="true">&laquo;</span>
-                    </a>
-                </li>
-            `;
-            
-            // Show at most 5 page numbers, with ellipses if needed
+            $pagination.find('ul').append(
+                $('<li>', {
+                    class: `page-item ${currentPage === 1 ? 'disabled' : ''}`
+                }).append(
+                    $('<a>', {
+                        class: 'page-link',
+                        href: '#',
+                        'data-page': currentPage - 1,
+                        'aria-label': 'Previous',
+                        html: '<span aria-hidden="true">&laquo;</span>'
+                    })
+                )
+            );
+
+            // Calculate page range to display
             const maxPages = 5;
             let startPage = Math.max(1, currentPage - Math.floor(maxPages / 2));
             let endPage = Math.min(totalPages, startPage + maxPages - 1);
-            
+
             // Adjust if we're showing fewer than maxPages
             if (endPage - startPage + 1 < maxPages) {
                 startPage = Math.max(1, endPage - maxPages + 1);
             }
-            
+
             // First page and ellipsis if needed
             if (startPage > 1) {
-                paginationHTML += `<li class="page-item"><a class="page-link" href="#" data-page="1">1</a></li>`;
+                $pagination.find('ul').append(
+                    $('<li>', { class: 'page-item' }).append(
+                        $('<a>', { class: 'page-link', href: '#', 'data-page': 1, text: '1' })
+                    )
+                );
+
                 if (startPage > 2) {
-                    paginationHTML += `<li class="page-item disabled"><a class="page-link" href="#">...</a></li>`;
+                    $pagination.find('ul').append(
+                        $('<li>', { class: 'page-item disabled' }).append(
+                            $('<a>', { class: 'page-link', href: '#', text: '...' })
+                        )
+                    );
                 }
             }
-            
+
             // Page numbers
             for (let i = startPage; i <= endPage; i++) {
-                paginationHTML += `
-                    <li class="page-item ${i === currentPage ? 'active' : ''}">
-                        <a class="page-link" href="#" data-page="${i}">${i}</a>
-                    </li>
-                `;
+                $pagination.find('ul').append(
+                    $('<li>', { class: `page-item ${i === currentPage ? 'active' : ''}` }).append(
+                        $('<a>', { class: 'page-link', href: '#', 'data-page': i, text: i })
+                    )
+                );
             }
-            
+
             // Last page and ellipsis if needed
             if (endPage < totalPages) {
                 if (endPage < totalPages - 1) {
-                    paginationHTML += `<li class="page-item disabled"><a class="page-link" href="#">...</a></li>`;
+                    $pagination.find('ul').append(
+                        $('<li>', { class: 'page-item disabled' }).append(
+                            $('<a>', { class: 'page-link', href: '#', text: '...' })
+                        )
+                    );
                 }
-                paginationHTML += `<li class="page-item"><a class="page-link" href="#" data-page="${totalPages}">${totalPages}</a></li>`;
+
+                $pagination.find('ul').append(
+                    $('<li>', { class: 'page-item' }).append(
+                        $('<a>', { class: 'page-link', href: '#', 'data-page': totalPages, text: totalPages })
+                    )
+                );
             }
-            
+
             // Next button
-            paginationHTML += `
-                <li class="page-item ${currentPage === totalPages ? 'disabled' : ''}">
-                    <a class="page-link" href="#" data-page="${currentPage + 1}" aria-label="Next">
-                        <span aria-hidden="true">&raquo;</span>
-                    </a>
-                </li>
-            `;
-            
-            paginationHTML += '</ul></nav>';
-            
+            $pagination.find('ul').append(
+                $('<li>', {
+                    class: `page-item ${currentPage === totalPages ? 'disabled' : ''}`
+                }).append(
+                    $('<a>', {
+                        class: 'page-link',
+                        href: '#',
+                        'data-page': currentPage + 1,
+                        'aria-label': 'Next',
+                        html: '<span aria-hidden="true">&raquo;</span>'
+                    })
+                )
+            );
+
             // Add to DOM
-            $('#paginationContainer').html(paginationHTML);
-            
+            $('#paginationContainer').html($pagination);
+
             // Add event listeners to pagination controls
-            $('.page-link').on('click', function(e) {
+            $('.page-link').on('click', function (e) {
                 e.preventDefault();
                 const page = $(this).data('page');
                 if (page && page !== currentPage) {
                     currentPage = page;
                     updatePagination();
-                    
+
                     // Scroll to top of table
                     $('html, body').animate({
                         scrollTop: $("#attendanceRecordsTable").offset().top - 100
@@ -574,16 +768,21 @@ $(document).ready(function () {
                 }
             });
         }
-    });
+    }
 
-     //Attendance Chart Rendering
-    if ($('#attendanceChart').length) {
-        // Read JSON data from the hidden script tag
-        var chartDataTag = document.getElementById('attendance-chart-data');
-        if (chartDataTag) {
-            var chartData = JSON.parse(chartDataTag.textContent);
+    /**
+     * Initialize attendance chart
+     */
+    function initAttendanceChart() {
+        if (!$('#attendanceChart').length) return;
 
-            var ctx = document.getElementById('attendanceChart').getContext('2d');
+        const $chartDataTag = $('#attendance-chart-data');
+        if (!$chartDataTag.length) return;
+
+        try {
+            const chartData = JSON.parse($chartDataTag.text());
+            const ctx = $('#attendanceChart')[0].getContext('2d');
+
             new Chart(ctx, {
                 type: 'bar',
                 data: {
@@ -617,6 +816,41 @@ $(document).ready(function () {
                     }
                 }
             });
+        } catch (e) {
+            console.error('Error initializing attendance chart:', e);
         }
+    }
+
+    /**
+     * Initialize Bootstrap tooltips
+     */
+    function initializeTooltips() {
+        if ($.fn.tooltip) {
+            $('[data-bs-toggle="tooltip"]').tooltip();
+        }
+    }
+
+    /**
+     * Helper function to format date for API calls
+     */
+    function formatDateForApi(date) {
+        return $.map([
+            date.getFullYear(),
+            date.getMonth() + 1,
+            date.getDate()
+        ], function (val, i) {
+            return i > 0 ? String(val).padStart(2, '0') : val;
+        }).join('-');
+    }
+
+    /**
+     * Helper function to format date for input fields
+     */
+    function formatDateForInput(date) {
+        return [
+            date.getFullYear(),
+            String(date.getMonth() + 1).padStart(2, '0'),
+            String(date.getDate()).padStart(2, '0')
+        ].join('-');
     }
 });

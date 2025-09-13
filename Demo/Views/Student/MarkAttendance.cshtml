@@ -3,65 +3,64 @@
     ViewData["Title"] = "Mark Attendance";
 }
 
-@section head {
+@section head{
     <link rel="stylesheet" href="~/css/Student/MarkAttendanceStyle.css" asp-append-version="true">
 }
 
-<div class="container py-5">
-    <div class="row justify-content-center">
-        <div class="col-md-8 col-lg-6">
-            <div class="card shadow">
-                <div class="card-body">
-                    @if (TempData["Error"] != null)
-                    {
-                        <div class="alert alert-danger alert-dismissible fade show">
-                            @TempData["Error"]
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    }
-
-                    <form id="markAttendanceForm" method="post" asp-action="MarkAttendance">
-                        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-                        <div class="mb-4">
-                            <p>Enter the attendance code provided by your teacher to mark yourself present for today's class.</p>
-                        </div>
-
-                        <div class="mb-4">
-                            <label asp-for="AttendanceCode" class="form-label">Attendance Code</label>
-                            <div class="input-group">
-                                <input asp-for="AttendanceCode" class="form-control form-control-lg text-center"
-                                       placeholder="Enter 6-digit code" maxlength="6" inputmode="numeric" pattern="[0-9]{6}"
-                                       autocomplete="off">
-                            </div>
-                            <span asp-validation-for="AttendanceCode" class="text-danger"></span>
-                            <small class="form-text text-muted">Enter the 6-digit code provided by your teacher</small>
-                        </div>
-
-                        <div class="d-grid mb-4">
-                            <button type="submit" class="btn btn-primary btn-lg">
-                                <i class="fas fa-check-circle me-2"></i>Mark Attendance
-                            </button>
-                        </div>
-                    </form>
-
-                    @* haven do yet *@
-                    <div class="text-center my-4">
-                        <p>Or scan QR code provided by your teacher:</p>
-                        <button id="startScannerBtn" class="btn btn-outline-primary me-2">
-                            <i class="fas fa-camera me-1"></i>Scan QR Code
-                        </button>
-                        <button id="stopScannerBtn" class="btn btn-outline-secondary d-none">
-                            <i class="fas fa-stop me-1"></i>Stop Scanner
-                        </button>
-                    </div>
-                    <div id="scanStatus" class="text-center mt-2 small text-muted d-none"></div>
-                    <div id="reader" class="mx-auto" style="width:100%; max-width:400px; display:none;"></div>
+<div class="container py-4">
+    <div class="row">
+        <div class="col-md-6 mx-auto">
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    @TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
-                <div class="card-footer bg-light">
-                    <div class="small text-muted">
-                        <p class="mb-1"><i class="fas fa-info-circle me-1"></i> The attendance code will be provided by your teacher during class.</p>
-                        <p class="mb-0"><i class="fas fa-clock me-1"></i> Codes expire after a short period, so enter the code promptly.</p>
+            }
+
+            <div class="card">
+
+                <div class="card-body">
+                    <div class="mb-4">
+                        <h3>Scan QR Code</h3>
+                        <p class="text-muted small">Use your device's camera to scan the QR code displayed by your teacher.</p>
+
+                        <button id="toggle-qr-scanner" class="btn btn-primary mb-3">
+                            <i class="fas fa-qrcode"></i> Scan QR Code
+                        </button>
+
+                        <div id="qr-scanner-container" class="mb-3" style="width: 100%; max-width: 500px; height: 300px; display: none;"></div>
+                    </div>
+
+                    <div class="divider my-4">
+                        <span>OR</span>
+                    </div>
+
+                    <div>
+                        <h3>Enter Attendance Code</h3>
+                        <p class="text-muted small">Enter the 6-digit code provided by your teacher.</p>
+
+                        <form id="markAttendanceForm" method="post" asp-action="MarkAttendance">
+                            <div class="mb-3">
+                                <div class="code-input-wrapper">
+                                    <input asp-for="AttendanceCode" id="AttendanceCode" class="form-control form-control-lg text-center" 
+                                           placeholder="Enter 6-digit code" maxlength="6" autocomplete="off">
+                                    <label asp-for="AttendanceCode" class="form-label"></label>
+                                </div>
+                                <span asp-validation-for="AttendanceCode" class="text-danger"></span>
+                            </div>
+                            <br>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success btn-lg">Mark Attendance</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="text-center text-muted small">
+                        <i class="fas fa-info-circle me-1"></i>
+                        You can only mark attendance for ongoing classes you are enrolled in.
                     </div>
                 </div>
             </div>
@@ -69,6 +68,37 @@
     </div>
 </div>
 
+<style>
+    .divider {
+        display: flex;
+        align-items: center;
+        text-align: center;
+        color: #6c757d;
+    }
+
+    .divider::before,
+    .divider::after {
+        content: '';
+        flex: 1;
+        border-bottom: 1px solid #dee2e6;
+    }
+
+    .divider span {
+        padding: 0 1rem;
+    }
+
+    .code-input-wrapper {
+        position: relative;
+    }
+
+    #AttendanceCode {
+        font-size: 2rem;
+        letter-spacing: 0.5rem;
+        font-weight: bold;
+    }
+</style>
+
 @section Scripts {
+
     <script src="~/js/studentScript.js" asp-append-version="true"></script>
 }

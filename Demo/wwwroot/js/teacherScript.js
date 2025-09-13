@@ -150,38 +150,41 @@ function initSessionAttendance() {
 
     console.log("Session data:", sessionData); // Add this line to debug
 
+    // Declare these variables in the function scope so they're accessible everywhere
+    var expiryTime;
+    var timerInterval;
+    
+    // Define updateTimer function at function scope
+    function updateTimer() {
+        var now = new Date();
+        var timeDiff = expiryTime - now;
+
+        if (timeDiff <= 0) {
+            clearInterval(timerInterval);
+            $('#timer').text('Expired');
+            $('#codeDisplay').text('EXPIRED');
+            $('#generateCodeBtn').show().text('Generate New Code');
+            return;
+        }
+
+        var minutes = Math.floor(timeDiff / (1000 * 60));
+        var seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
+
+        minutes = minutes < 10 ? '0' + minutes : minutes;
+        seconds = seconds < 10 ? '0' + seconds : seconds;
+
+        $('#timer').text(minutes + ':' + seconds);
+    }
+
     // Set up expiration timer
     if (sessionData.hasActiveCode && !sessionData.isCodeExpired) {
-        var expiryTime = new Date(sessionData.codeExpirationTime);
-        var timerInterval;
-        
-        function updateTimer() {
-            var now = new Date();
-            var timeDiff = expiryTime - now;
-
-            if (timeDiff <= 0) {
-                clearInterval(timerInterval);
-                $('#timer').text('Expired');
-                $('#codeDisplay').text('EXPIRED');
-                $('#generateCodeBtn').show().text('Generate New Code');
-                return;
-            }
-
-            var minutes = Math.floor(timeDiff / (1000 * 60));
-            var seconds = Math.floor((timeDiff % (1000 * 60)) / 1000);
-
-            minutes = minutes < 10 ? '0' + minutes : minutes;
-            seconds = seconds < 10 ? '0' + seconds : seconds;
-
-            $('#timer').text(minutes + ':' + seconds);
-        }
+        expiryTime = new Date(sessionData.codeExpirationTime);
         
         // Call immediately and then set interval
         updateTimer();
         timerInterval = setInterval(updateTimer, 1000);
 
         generateQRCode();
-
     }
 
     function generateQRCode() {
@@ -200,7 +203,7 @@ function initSessionAttendance() {
         $('#qrcode').empty();
 
         // Generate a direct URL for the QR code 
-        const qrUrl = `${window.location.origin}/Account/QRLogin?sessionId=${sessionId}&code=${code}`;
+        const qrUrl = `${window.location.origin}/Student/MarkAttendanceWithQR?sessionId=${sessionId}&code=${code}`;
 
         try {
             // Option 1: Use createCanvas method (recommended)
@@ -242,7 +245,6 @@ function initSessionAttendance() {
             }
         }
     }
-    
     
     // Update status color when changed - use on() instead of change()
     $(document).on('change', '.attendance-status', function () {
