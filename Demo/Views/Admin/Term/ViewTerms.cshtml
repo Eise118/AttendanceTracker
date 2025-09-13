@@ -1,0 +1,90 @@
+@model List<TermVM>
+
+@{
+    ViewData["Title"] = "Academic Terms";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/TermStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
+}
+
+<div class="container mt-4">
+    <div class="admin-header d-flex justify-content-between align-items-center mb-4">
+
+        <div class="admin-actions">
+            <a asp-action="AddTerm" class="admin-btn admin-btn-primary">
+                <i class="fa fa-plus"></i> Add Term
+            </a>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+        </div><br>
+    }
+    
+    <div class="admin-search mb-4">
+        <input type="text" id="termSearch" placeholder="Search terms...">
+    </div>
+
+    <div class="row" id="termsList">
+        @foreach (var term in Model)
+        {
+            <div class="col-md-6 col-lg-4 term-item" data-name="@term.Name.ToLower()">
+                <div class="card term-card">
+                    <div class="card-header term-header">
+                        <h5 class="term-title">@term.Name</h5>
+                    </div>
+                    <div class="card-body term-details">
+                        <div class="term-date">
+                            <i class="fas fa-calendar-day"></i>
+                            <span><strong>Start:</strong> @term.StartDate.ToString("MMM d, yyyy")</span>
+                        </div>
+                        <div class="term-date">
+                            <i class="fas fa-calendar-check"></i>
+                            <span><strong>End:</strong> @term.EndDate.ToString("MMM d, yyyy")</span>
+                        </div>
+                        <div class="term-classes">
+                            <i class="fas fa-chalkboard"></i>
+                            <span><strong>Classes Schedule:</strong> @term.ClassScheduleCount</span>
+                        </div>
+                    </div>
+                    <div class="card-footer term-actions">
+                        <a asp-action="TermDetails" asp-route-id="@term.Id" class="btn btn-details">
+                            <i class="fas fa-eye"></i> Details
+                        </a>
+
+                    </div>
+                </div>
+            </div>
+        }
+
+        @if (!Model.Any())
+        {
+            <div class="col-12">
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    No academic terms found. Click the "Add Term" button to create your first term.
+                </div>
+            </div>
+        }
+    </div>
+
+    <div id="filteredCount" class="text-muted mt-2"></div>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+}

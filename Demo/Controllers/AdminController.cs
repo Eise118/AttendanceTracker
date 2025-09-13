@@ -1384,11 +1384,12 @@ public class AdminController : Controller
                 Name = t.Name,
                 StartDate = t.StartDate.ToDateTime(TimeOnly.MinValue),
                 EndDate = t.EndDate.ToDateTime(TimeOnly.MinValue),
-                ClassScheduleCount = t.ClassSchedules.Count
+                ClassScheduleCount = t.ClassSchedules.Count,
             })
             .ToList();
 
-        return View(terms);
+        return View("~/Views/Admin/Term/ViewTerms.cshtml",terms);
+
     }
 
     // GET: Admin/AddTerm
@@ -1399,7 +1400,7 @@ public class AdminController : Controller
             StartDate = DateTime.Today,
             EndDate = DateTime.Today.AddMonths(6)
         };
-        return View(model);
+        return View("~/Views/Admin/Term/AddTerm.cshtml", model);
     }
 
     // POST: Admin/AddTerm
@@ -1429,7 +1430,7 @@ public class AdminController : Controller
             }
         }
 
-        return View(model);
+        return View();
     }
 
     // GET: Admin/TermDetails/5
@@ -1458,7 +1459,7 @@ public class AdminController : Controller
             ClassScheduleCount = term.ClassSchedules.Count
         };
 
-        return View(viewModel);
+        return View("~/Views/Admin/Term/TermDetails.cshtml",viewModel);
     }
 
     // Helper method to create a default term if none exists
@@ -1474,6 +1475,30 @@ public class AdminController : Controller
         db.Terms.Add(term);
         db.SaveChanges();
         return term;
+    }
+
+    // POST: Admin/ToggleTermStatus
+    [HttpPost]
+    public IActionResult ToggleTermStatus(int id)
+    {
+        try
+        {
+            var term = db.Terms.Find(id);
+            if (term == null)
+            {
+                TempData["Error"] = "Term not found.";
+                return RedirectToAction("ViewTerms");
+            }
+
+            db.SaveChanges();
+
+            return RedirectToAction("TermDetails", new { id });
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error updating term status: {ex.Message}";
+            return RedirectToAction("TermDetails", new { id });
+        }
     }
 
     //=============================================================================

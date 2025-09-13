@@ -387,6 +387,7 @@ public class AddStudentsToClassroomVM
 
 // ==================== TERM ====================
 
+// Add IsActive property to TermVM in ViewModels.cs
 public class TermVM
 {
     public int Id { get; set; }
@@ -403,11 +404,13 @@ public class TermVM
     public DateTime EndDate { get; set; }
 
     public int ClassScheduleCount { get; set; }
+
 }
 
 public class CreateTermVM
 {
     [Required]
+    [RegularExpression(@"^.+\s\d{4}$", ErrorMessage = "Term name must end with a 4-digit year (e.g., 'Semester 1 2025').")]
     public string Name { get; set; }
 
     [Required]

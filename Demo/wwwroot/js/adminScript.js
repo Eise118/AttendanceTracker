@@ -1291,6 +1291,30 @@ function initTimetablePagination() {
         }
     }
 
+function initTermSearch() {
+    if (!$('#termSearch').length) return;
+
+    $('#termSearch').on('input', function () {
+        const searchTerm = $(this).val().toLowerCase();
+        const $termItems = $('.term-item');
+
+        // Filter terms based on search term
+        $termItems.each(function () {
+            const termName = $(this).data('name');
+            $(this).toggle(termName.includes(searchTerm));
+        });
+
+        // Update filtered count
+        const visibleCount = $('.term-item:visible').length;
+        const totalCount = $termItems.length;
+        $('#filteredCount').text(`Showing ${visibleCount} of ${totalCount} terms`);
+    });
+
+    // Initialize count
+    const totalCount = $('.term-item').length;
+    $('#filteredCount').text(`Showing ${totalCount} of ${totalCount} terms`);
+}
+
     // ==================== Document Ready ====================
     $(function () {
         console.log("Admin features initialising...");
@@ -1304,6 +1328,7 @@ function initTimetablePagination() {
         initAddStudentsPage();
         initClassroomPage();
         initTeacherSearch();
+        initTermSearch();
 
         // Initialize EditClassSchedule page if we're on that page
         if ($('#editScheduleForm').length) {

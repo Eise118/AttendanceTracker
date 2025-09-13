@@ -140,16 +140,7 @@
                         Share this code with your students to allow them to mark their attendance.
                     </div>
                 </div>
-                <div class="col-md-6 text-center">
-                    <p>Or scan QR code:</p>
-                    <div id="qrcode" class="mx-auto d-inline-block p-2 bg-white"></div>
-                    <div class="mt-2 small text-muted">
-                        <i class="fas fa-qrcode me-1"></i>
-                        Students can scan this QR code to mark their attendance.
-                    </div>
-                </div>
             </div>
-            <input type="hidden" id="generateCodeBtn" data-session-id="@Model.SessionId">
         }
         else if (Model.CanGenerateCode)
         {

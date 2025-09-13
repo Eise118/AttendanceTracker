@@ -15,33 +15,20 @@
                 <div class="alert alert-danger alert-dismissible fade show">
                     <i class="fas fa-exclamation-circle me-2"></i>
                     @TempData["Error"]
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
                 </div>
             }
 
             <div class="card">
-
                 <div class="card-body">
-                    <div class="mb-4">
-                        <h3>Scan QR Code</h3>
-                        <p class="text-muted small">Use your device's camera to scan the QR code displayed by your teacher.</p>
 
-                        <button id="toggle-qr-scanner" class="btn btn-primary mb-3">
-                            <i class="fas fa-qrcode"></i> Scan QR Code
-                        </button>
-
-                        <div id="qr-scanner-container" class="mb-3" style="width: 100%; max-width: 500px; height: 300px; display: none;"></div>
-                    </div>
-
-                    <div class="divider my-4">
-                        <span>OR</span>
-                    </div>
-
+                    <!-- Manual Code Entry -->
                     <div>
                         <h3>Enter Attendance Code</h3>
                         <p class="text-muted small">Enter the 6-digit code provided by your teacher.</p>
 
                         <form id="markAttendanceForm" method="post" asp-action="MarkAttendance">
+                            @Html.AntiForgeryToken()
                             <div class="mb-3">
                                 <div class="code-input-wrapper">
                                     <input asp-for="AttendanceCode" id="AttendanceCode" class="form-control form-control-lg text-center" 
@@ -68,37 +55,7 @@
     </div>
 </div>
 
-<style>
-    .divider {
-        display: flex;
-        align-items: center;
-        text-align: center;
-        color: #6c757d;
-    }
-
-    .divider::before,
-    .divider::after {
-        content: '';
-        flex: 1;
-        border-bottom: 1px solid #dee2e6;
-    }
-
-    .divider span {
-        padding: 0 1rem;
-    }
-
-    .code-input-wrapper {
-        position: relative;
-    }
-
-    #AttendanceCode {
-        font-size: 2rem;
-        letter-spacing: 0.5rem;
-        font-weight: bold;
-    }
-</style>
 
 @section Scripts {
-
     <script src="~/js/studentScript.js" asp-append-version="true"></script>
 }

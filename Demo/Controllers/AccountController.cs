@@ -751,49 +751,4 @@ public class AccountController : Controller
         return RedirectToAction("Login");
     }
 
-    //// POST: Account/QRLogin
-    //[HttpPost]
-    //[AllowAnonymous]
-    //[ValidateAntiForgeryToken]
-    //public IActionResult QRLogin(UserLoginVM vm)
-    //{
-    //    if (ModelState.IsValid)
-    //    {
-    //        var user = db.Students.FirstOrDefault(u => u.Id == vm.Id && u.Status == "Active");
-
-    //        if (user != null)
-    //        {
-    //            // Check if user is locked out
-    //            if (CheckUserLockout(user, out string lockoutMessage))
-    //            {
-    //                ViewBag.ErrorMessage = lockoutMessage;
-    //                return View(vm);
-    //            }
-
-    //            if (hp.VerifyPassword(user.Hash, vm.Password))
-    //            {
-    //                // Reset failed attempts on successful login
-    //                ResetFailedAttempts(user);
-
-    //                // Sign in the user
-    //                hp.SignIn(user.Id, user.Name, "Student", vm.RememberMe);
-
-    //                // Redirect to process attendance
-    //                return RedirectToAction("ProcessQRAttendance", "Student");
-    //            }
-    //            else
-    //            {
-    //                // Handle failed login attempt
-    //                HandleFailedLogin(user, out string failedMessage);
-    //                ViewBag.ErrorMessage = failedMessage;
-    //            }
-    //        }
-    //        else
-    //        {
-    //            ViewBag.ErrorMessage = "Invalid ID or password.";
-    //        }
-    //    }
-
-    //    return View(vm);
-    //}
 }

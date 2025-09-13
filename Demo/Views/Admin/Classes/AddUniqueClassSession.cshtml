@@ -13,7 +13,7 @@
             width: 150px;
         }
 
-        .date-input
+        #SessionDate
         {
             width: 150px;
         }
@@ -85,7 +85,7 @@
                     <div class="card-body">
                         <div class="mb-3">
                             <label asp-for="SessionDate" class="form-label">Session Date</label>
-                            <input asp-for="SessionDate" class="form-control" type="date" />
+                            <input asp-for="SessionDate" class="form-control" type="date" id="SessionDate"/>
                             <span asp-validation-for="SessionDate" class="text-danger validation-error"></span>
                         </div>
 
