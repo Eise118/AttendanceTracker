@@ -197,6 +197,23 @@ namespace Demo.Migrations
                     b.ToTable("ClassroomStudents");
                 });
 
+            modelBuilder.Entity("Demo.Models.Department", b =>
+                {
+                    b.Property<int>("DepartmentId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("DepartmentId"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("DepartmentId");
+
+                    b.ToTable("Departments");
+                });
+
             modelBuilder.Entity("Demo.Models.PasswordResetToken", b =>
                 {
                     b.Property<int>("Id")
@@ -235,19 +252,16 @@ namespace Demo.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("SubjectId"));
 
-                    b.Property<string>("Department")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int>("DepartmentId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("SubjectCode")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.HasKey("SubjectId");
+
+                    b.HasIndex("DepartmentId");
 
                     b.ToTable("Subjects");
                 });
@@ -369,12 +383,14 @@ namespace Demo.Migrations
                 {
                     b.HasBaseType("Demo.Models.User");
 
-                    b.Property<string>("Department")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
 
                     b.Property<string>("Qualification")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.HasIndex("DepartmentId");
 
                     b.HasDiscriminator().HasValue("Teacher");
                 });
@@ -487,6 +503,27 @@ namespace Demo.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("Demo.Models.Subject", b =>
+                {
+                    b.HasOne("Demo.Models.Department", "Department")
+                        .WithMany("Subjects")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("Demo.Models.Teacher", b =>
+                {
+                    b.HasOne("Demo.Models.Department", "Department")
+                        .WithMany("Teachers")
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Department");
+                });
+
             modelBuilder.Entity("Demo.Models.ClassSchedule", b =>
                 {
                     b.Navigation("ClassSessions");
@@ -497,6 +534,13 @@ namespace Demo.Migrations
                     b.Navigation("ClassSessions");
 
                     b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("Demo.Models.Department", b =>
+                {
+                    b.Navigation("Subjects");
+
+                    b.Navigation("Teachers");
                 });
 
             modelBuilder.Entity("Demo.Models.Term", b =>

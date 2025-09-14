@@ -426,7 +426,7 @@ public class AccountController : Controller
             var teacher = db.Teachers.Find(userId);
             if (teacher != null)
             {
-                vm.Department = teacher.Department;
+                vm.Department = teacher.Department.Name;
                 vm.Qualifications = teacher.Qualification;
             }
         }

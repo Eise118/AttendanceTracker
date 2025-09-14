@@ -19,12 +19,27 @@ public class DB : DbContext
     public DbSet<ClassroomStudent> ClassroomStudents { get; set; } 
     public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
     public DbSet<Term> Terms { get; set; }
+    public DbSet<Department> Departments { get; set; } // Add this line
+
     public DbSet<ClassSchedule> ClassSchedules { get; set; }
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        // Fix the Teacher to Department relationship
+        modelBuilder.Entity<Teacher>()
+            .HasOne(t => t.Department)
+            .WithMany(d => d.Teachers)  // Reference the Teachers collection in Department
+            .HasForeignKey(t => t.DepartmentId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<Subject>()
+            .HasOne(s => s.Department)
+            .WithMany(d => d.Subjects)
+            .HasForeignKey(s => s.DepartmentId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         modelBuilder.Entity<ClassroomStudent>()
             .HasOne(cs => cs.Student)
@@ -123,8 +138,8 @@ public class Student : User
 public class Teacher : User
 {
     public string Qualification { get; set; }
-    public string? Department { get; set; }
-
+    public int? DepartmentId { get; set; }
+    public Department? Department { get; set; }
     public List<ClassSession> ClassSessions { get; set; } = [];
 
     [NotMapped]
@@ -142,8 +157,20 @@ public class Subject
     [Key]
     public int SubjectId { get; set; }
     public string Name { get; set; }
-    public string SubjectCode { get; set; }
-    public string Department { get; set; }
+    public int DepartmentId { get; set; }
+    public Department Department { get; set; }
+
+}
+
+public class Department
+{
+    [Key]
+    public int DepartmentId { get; set; }
+    public string Name { get; set; }
+
+    // Navigation properties
+    public List<Subject> Subjects { get; set; } = [];
+    public List<Teacher> Teachers { get; set; } = []; 
 }
 
 public class Classroom

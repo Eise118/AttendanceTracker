@@ -29,27 +29,71 @@
     <div class="row">
         <div class="col-md-8">
             <div class="card term-card">
+                <div class="card-header term-header">
+                    <div id="termViewMode">
+                        <h3 class="term-title">@Model.Name</h3>
+                    </div>
+                    <div id="termEditMode" style="display:none">
+                        <form asp-action="UpdateTerm" method="post" id="editTermForm">
+                            <input type="hidden" asp-for="Id" />
+                            <input type="text" asp-for="Name" class="form-control" />
+                        </form>
+                    </div>
+                    @if (Model.ClassScheduleCount == 0)
+                    {
+                        <button type="button" id="toggleEditTerm" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-edit"></i> Edit
+                        </button>
+                    }
+                </div>
                 <div class="card-body term-details">
-                    <div class="row mb-4">
-                        <div class="col-md-6">
-                            <div class="term-date">
-                                <i class="fas fa-calendar-day"></i>
-                                <span><strong>Start Date:</strong> @Model.StartDate.ToString("MMMM d, yyyy")</span>
+                    <div id="termDetailsViewMode">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="term-date">
+                                    <i class="fas fa-calendar-day"></i>
+                                    <span><strong>Start Date:</strong> @Model.StartDate.ToString("MMMM d, yyyy")</span>
+                                </div>
+                                <div class="term-date">
+                                    <i class="fas fa-calendar-check"></i>
+                                    <span><strong>End Date:</strong> @Model.EndDate.ToString("MMMM d, yyyy")</span>
+                                </div>
                             </div>
-                            <div class="term-date">
-                                <i class="fas fa-calendar-check"></i>
-                                <span><strong>End Date:</strong> @Model.EndDate.ToString("MMMM d, yyyy")</span>
+                            <div class="col-md-6">
+                                <div class="term-classes">
+                                    <i class="fas fa-chalkboard"></i>
+                                    <span><strong>Class Schedules:</strong> @Model.ClassScheduleCount</span>
+                                </div>
+                                <div class="term-classes">
+                                    <i class="fas fa-clock"></i>
+                                    <span><strong>Duration:</strong> @((Model.EndDate - Model.StartDate).Days) days</span>
+                                </div>
                             </div>
                         </div>
-                        <div class="col-md-6">
-                            <div class="term-classes">
-                                <i class="fas fa-chalkboard"></i>
-                                <span><strong>Class Schedules:</strong> @Model.ClassScheduleCount</span>
+                    </div>
+
+                    <div id="termDetailsEditMode" style="display:none">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label asp-for="StartDate" class="form-label">Start Date</label>
+                                    <input type="date" asp-for="StartDate" class="form-control" form="editTermForm" />
+                                </div>
                             </div>
-                            <div class="term-classes">
-                                <i class="fas fa-clock"></i>
-                                <span><strong>Duration:</strong> @((Model.EndDate - Model.StartDate).Days) days</span>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label asp-for="EndDate" class="form-label">End Date</label>
+                                    <input type="date" asp-for="EndDate" class="form-control" form="editTermForm" />
+                                </div>
                             </div>
+                        </div>
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="submit" class="btn btn-primary" form="editTermForm">
+                                <i class="fas fa-save"></i> Save Changes
+                            </button>
+                            <button type="button" id="cancelEditTerm" class="btn btn-outline-secondary">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
                         </div>
                     </div>
 
@@ -71,10 +115,14 @@
                             This term doesn't have any class schedules yet.
                         </div>
                     }
-
                 </div>
                 <div class="card-footer term-actions">
- 
+                    @if (Model.ClassScheduleCount == 0)
+                    {
+                        <a asp-action="DeleteTerm" asp-route-id="@Model.Id" class="btn btn-outline-danger">
+                            <i class="fas fa-trash me-1"></i> Delete
+                        </a>
+                    }
                     <a asp-action="ViewTerms" class="btn btn-outline-secondary">
                         <i class="fas fa-arrow-left me-1"></i> Back to List
                     </a>

@@ -225,7 +225,7 @@ public class AdminController : Controller
                     // Apply department filter if specified
                     if (!string.IsNullOrEmpty(department))
                     {
-                        teacherQuery = teacherQuery.Where(t => t.Department == department);
+                        teacherQuery = teacherQuery.Where(t => t.Department != null && t.Department.Name == department);
                     }
 
                     users = teacherQuery.Select(t => new UserSummaryVM
@@ -236,7 +236,7 @@ public class AdminController : Controller
                         Role = t.Role,
                         Status = t.Status,
                         Age = t.Age,
-                        Department = t.Department,
+                        Department = t.Department.Name,
                         Qualifications = t.Qualification
                     }).ToList();
                     break;
@@ -363,8 +363,8 @@ public class AdminController : Controller
             case "teacher":
                 // Get departments for filtering
                 viewModel.Departments = db.Teachers
-                    .Where(t => !string.IsNullOrEmpty(t.Department))
-                    .Select(t => t.Department)
+                    .Where(t => t.Department != null && !string.IsNullOrEmpty(t.Department.Name))
+                    .Select(t => t.Department.Name)
                     .Distinct()
                     .OrderBy(d => d)
                     .ToList();
@@ -419,7 +419,7 @@ public class AdminController : Controller
                         Phone = teacher.Phone,
                         Gender = teacher.Gender,
                         PhotoPath = teacher.PhotoPath,
-                        Department = teacher.Department,
+                        Department = teacher.Department?.Name,
                         Qualifications = teacher.Qualification
                     };
                     return View("~/Views/Admin/User/UserDetails.cshtml", userDetails);
@@ -495,6 +495,8 @@ public class AdminController : Controller
 
                 case "teacher":
                     var teacher = db.Teachers.FirstOrDefault(t => t.Id == id);
+                    var departmentName = teacher.Department?.Name;
+
                     if (teacher == null)
                         return NotFound();
 
@@ -508,7 +510,7 @@ public class AdminController : Controller
                         Age = teacher.Age,
                         Phone = teacher.Phone,
                         Gender = teacher.Gender,
-                        Department = teacher.Department,
+                        Department = teacher.Department?.Name,
                         Qualifications = teacher.Qualification
                     };
                     break;
@@ -587,6 +589,7 @@ public class AdminController : Controller
                     var teacher = db.Teachers.FirstOrDefault(t => t.Id == model.Id);
                     if (teacher == null)
                         return NotFound();
+                    var department = db.Departments.FirstOrDefault(d => d.Name == model.Department);
 
                     teacher.Name = model.Name;
                     teacher.Email = model.Email;
@@ -594,7 +597,7 @@ public class AdminController : Controller
                     teacher.Phone = model.Phone;
                     teacher.Gender = model.Gender;
                     teacher.Status = model.Status;
-                    teacher.Department = model.Department;
+                    teacher.Department = department;
                     teacher.Qualification = model.Qualifications;
 
                     // Process photo if uploaded
@@ -735,6 +738,8 @@ public class AdminController : Controller
 
             if (ModelState.IsValid)
             {
+
+                var department = db.Departments.FirstOrDefault(d => d.Name == vm.Department);
                 var teacher = new Teacher
                 {
                     Id = vm.Id,
@@ -747,7 +752,7 @@ public class AdminController : Controller
                     Role = "Teacher",
                     Status = "Active",
                     Qualification = vm.Qualification,
-                    Department = vm.Department
+                    Department = department
                 };
 
                 Console.WriteLine($"Creating teacher: {teacher.Id}, {teacher.Name}, {teacher.Email}");
@@ -845,6 +850,10 @@ public class AdminController : Controller
 
         return Json(teachers);
     }
+
+    //=============================================================================
+    // Subject MANAGEMENT
+    //=============================================================================
 
     //=============================================================================
     // CLASSROOM MANAGEMENT
@@ -1462,7 +1471,7 @@ public class AdminController : Controller
         return View("~/Views/Admin/Term/TermDetails.cshtml",viewModel);
     }
 
-    // Helper method to create a default term if none exists
+    //// Helper method to create a default term if none exists
     private Term CreateDefaultTerm()
     {
         var term = new Term
@@ -1500,6 +1509,365 @@ public class AdminController : Controller
             return RedirectToAction("TermDetails", new { id });
         }
     }
+
+    // Add to AdminController.cs
+
+    // POST: Admin/UpdateTerm
+    [HttpPost]
+    public IActionResult UpdateTerm(TermVM model)
+    {
+        if (!ModelState.IsValid)
+        {
+            TempData["Error"] = "Please check the form for errors.";
+            return RedirectToAction("TermDetails", new { id = model.Id });
+        }
+
+        try
+        {
+            var term = db.Terms.Find(model.Id);
+            if (term == null)
+            {
+                TempData["Error"] = "Term not found.";
+                return RedirectToAction("ViewTerms");
+            }
+
+            // Check if term has schedules - don't allow editing if it does
+            bool hasSchedules = db.ClassSchedules.Any(cs => cs.TermId == term.Id);
+            if (hasSchedules)
+            {
+                TempData["Error"] = "Cannot update term that has class schedules.";
+                return RedirectToAction("TermDetails", new { id = model.Id });
+            }
+
+            // Update term properties
+            term.Name = model.Name;
+            term.StartDate = DateOnly.FromDateTime(model.StartDate);
+            term.EndDate = DateOnly.FromDateTime(model.EndDate);
+
+            db.SaveChanges();
+
+            TempData["Success"] = "Term updated successfully.";
+            return RedirectToAction("TermDetails", new { id = model.Id });
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error updating term: {ex.Message}";
+            return RedirectToAction("TermDetails", new { id = model.Id });
+        }
+    }
+
+    // GET: Admin/DeleteTerm/
+    public IActionResult DeleteTerm(int id)
+    {
+        try
+        {
+            var term = db.Terms
+                .Include(t => t.ClassSchedules)
+                .FirstOrDefault(t => t.Id == id);
+
+            if (term == null)
+            {
+                TempData["Error"] = "Term not found.";
+                return RedirectToAction("ViewTerms");
+            }
+
+            if (term.ClassSchedules.Any())
+            {
+                TempData["Error"] = "Cannot delete term that has class schedules.";
+                return RedirectToAction("TermDetails", new { id });
+            }
+
+            var viewModel = new TermVM
+            {
+                Id = term.Id,
+                Name = term.Name,
+                StartDate = term.StartDate.ToDateTime(TimeOnly.MinValue),
+                EndDate = term.EndDate.ToDateTime(TimeOnly.MinValue),
+                ClassScheduleCount = term.ClassSchedules.Count
+            };
+
+            return View("~/Views/Admin/Term/DeleteTerm.cshtml", viewModel);
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error retrieving term: {ex.Message}";
+            return RedirectToAction("ViewTerms");
+        }
+    }
+
+
+    //=============================================================================
+    // SUBJECT MANAGEMENT
+    //=============================================================================
+
+    // GET: Admin/ViewSubject
+    public IActionResult ViewSubject()
+    {
+        try
+        {
+            // Get all departments for the form dropdowns and department list
+            var departments = db.Departments
+                .Select(d => new DepartmentVM
+                {
+                    DepartmentId = d.DepartmentId,
+                    Name = d.Name,
+                    SubjectCount = d.Subjects.Count
+                })
+                .OrderBy(d => d.Name)
+                .ToList();
+
+            ViewBag.Departments = departments;
+
+            // Get all subjects with department names
+            var subjects = db.Subjects
+                .Include(s => s.Department)
+                .Select(s => new SubjectVM
+                {
+                    SubjectId = s.SubjectId,
+                    Name = s.Name,
+                    DepartmentId = s.DepartmentId,
+                    DepartmentName = s.Department.Name,
+                })
+                .OrderBy(s => s.Name)
+                .ToList();
+
+            return View("~/Views/Admin/Subject/ViewSubject.cshtml", subjects);
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error loading subjects: {ex.Message}";
+            return View("~/Views/Admin/Subject/ViewSubject.cshtml", new List<SubjectVM>());
+        }
+    }
+
+    // POST: Admin/AddSubject
+    [HttpPost]
+    public IActionResult AddSubject(SubjectVM model)
+    {
+        try
+        {
+            // Manual validation since we're using a List<SubjectVM> in the view
+            if (string.IsNullOrEmpty(model.Name) || model.Name.Length < 3)
+            {
+                return Json(new { Name = "Subject name must be at least 3 characters" });
+            }
+
+            if (model.DepartmentId <= 0)
+            {
+                return Json(new { DepartmentId = "Please select a department" });
+            }
+
+            // Validate department exists
+            var departmentExists = db.Departments.Any(d => d.DepartmentId == model.DepartmentId);
+            if (!departmentExists)
+            {
+                return Json(new { DepartmentId = "Selected department does not exist" });
+            }
+
+            // Create new subject
+            var subject = new Subject
+            {
+                Name = model.Name,
+                DepartmentId = model.DepartmentId
+            };
+
+            db.Subjects.Add(subject);
+            db.SaveChanges();
+
+            TempData["Success"] = $"Subject '{model.Name}' added successfully.";
+            return Json(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { error = $"Error adding subject: {ex.Message}" });
+        }
+    }
+
+    // POST: Admin/UpdateSubject
+    [HttpPost]
+    public IActionResult UpdateSubject(SubjectVM model)
+    {
+        try
+        {
+            // Manual validation
+            if (string.IsNullOrEmpty(model.Name) || model.Name.Length < 3)
+            {
+                return Json(new { Name = "Subject name must be at least 3 characters" });
+            }
+
+            if (model.DepartmentId <= 0)
+            {
+                return Json(new { DepartmentId = "Please select a department" });
+            }
+
+            // Find subject
+            var subject = db.Subjects.Find(model.SubjectId);
+            if (subject == null)
+            {
+                return Json(new { error = "Subject not found" });
+            }
+
+            // Validate department exists
+            var departmentExists = db.Departments.Any(d => d.DepartmentId == model.DepartmentId);
+            if (!departmentExists)
+            {
+                return Json(new { DepartmentId = "Selected department does not exist" });
+            }
+
+            // Update subject
+            subject.Name = model.Name;
+            subject.DepartmentId = model.DepartmentId;
+
+            db.SaveChanges();
+
+            TempData["Success"] = $"Subject '{model.Name}' updated successfully.";
+            return Json(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { error = $"Error updating subject: {ex.Message}" });
+        }
+    }
+
+    // POST: Admin/DeleteSubject
+    [HttpPost]
+    public IActionResult DeleteSubject(int id)
+    {
+        try
+        {
+            // Find subject
+            var subject = db.Subjects.Find(id);
+            if (subject == null)
+            {
+                TempData["Error"] = "Subject not found.";
+                return RedirectToAction("ViewSubject");
+            }
+
+            // Check if subject is used in any class schedules
+            bool isUsed = db.ClassSchedules.Any(cs => cs.SubjectId == id);
+            if (isUsed)
+            {
+                TempData["Error"] = "Cannot delete subject that is used in class schedules.";
+                return RedirectToAction("ViewSubject");
+            }
+
+            // Delete subject
+            db.Subjects.Remove(subject);
+            db.SaveChanges();
+
+            TempData["Success"] = "Subject deleted successfully.";
+            return RedirectToAction("ViewSubject");
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error deleting subject: {ex.Message}";
+            return RedirectToAction("ViewSubject");
+        }
+    }
+
+    //// POST: Admin/AddDepartment
+    //[HttpPost]
+    //public IActionResult AddDepartment(DepartmentVM model)
+    //{
+    //    if (!ModelState.IsValid)
+    //    {
+    //        TempData["Error"] = "Please check the form for errors.";
+    //        return RedirectToAction("Subject");
+    //    }
+
+    //    try
+    //    {
+    //        // Create new department
+    //        var department = new Department
+    //        {
+    //            Name = model.Name,
+    //        };
+
+    //        db.Departments.Add(department);
+    //        db.SaveChanges();
+
+    //        TempData["Success"] = $"Department '{model.Name}' added successfully.";
+    //        return RedirectToAction("Subject");
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        TempData["Error"] = $"Error adding department: {ex.Message}";
+    //        return RedirectToAction("Subject");
+    //    }
+    //}
+
+    //// POST: Admin/UpdateDepartment
+    //[HttpPost]
+    //public IActionResult UpdateDepartment(DepartmentVM model)
+    //{
+    //    if (!ModelState.IsValid)
+    //    {
+    //        TempData["Error"] = "Please check the form for errors.";
+    //        return RedirectToAction("Subject");
+    //    }
+
+    //    try
+    //    {
+    //        // Find department
+    //        var department = db.Departments.Find(model.DepartmentId);
+    //        if (department == null)
+    //        {
+    //            TempData["Error"] = "Department not found.";
+    //            return RedirectToAction("Subject");
+    //        }
+
+    //        // Update department
+    //        department.Name = model.Name;
+
+    //        db.SaveChanges();
+
+    //        TempData["Success"] = $"Department '{model.Name}' updated successfully.";
+    //        return RedirectToAction("Subject");
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        TempData["Error"] = $"Error updating department: {ex.Message}";
+    //        return RedirectToAction("Subject");
+    //    }
+    //}
+
+    //// POST: Admin/DeleteDepartment
+    //[HttpPost]
+    //public IActionResult DeleteDepartment(int id)
+    //{
+    //    try
+    //    {
+    //        // Find department with subjects
+    //        var department = db.Departments
+    //            .Include(d => d.Subjects)
+    //            .FirstOrDefault(d => d.DepartmentId == id);
+
+    //        if (department == null)
+    //        {
+    //            TempData["Error"] = "Department not found.";
+    //            return RedirectToAction("Subject");
+    //        }
+
+    //        // Check if department has subjects
+    //        if (department.Subjects.Any())
+    //        {
+    //            TempData["Error"] = "Cannot delete department that has subjects.";
+    //            return RedirectToAction("Subject");
+    //        }
+
+    //        // Delete department
+    //        db.Departments.Remove(department);
+    //        db.SaveChanges();
+
+    //        TempData["Success"] = "Department deleted successfully.";
+    //        return RedirectToAction("Subject");
+    //    }
+    //    catch (Exception ex)
+    //    {
+    //        TempData["Error"] = $"Error deleting department: {ex.Message}";
+    //        return RedirectToAction("Subject");
+    //    }
+    //}
 
     //=============================================================================
     // SCHEDULE MANAGEMENT
@@ -1540,7 +1908,7 @@ public class AdminController : Controller
                 .Select(s => new SelectListItem
                 {
                     Value = s.SubjectId.ToString(),
-                    Text = $"{s.Name} ({s.SubjectCode})"
+                    Text = $"{s.Name}"
                 })
                 .ToList(),
 
@@ -1691,7 +2059,7 @@ public class AdminController : Controller
                 .Select(s => new SelectListItem
                 {
                     Value = s.SubjectId.ToString(),
-                    Text = $"{s.Name} ({s.SubjectCode})"
+                    Text = $"{s.Name}"
                 })
                 .ToList(),
 
@@ -1725,12 +2093,12 @@ public class AdminController : Controller
                 }
 
                 // Validate end time (must end by 18:00)
-                //if (model.EndTime > new TimeSpan(18, 0, 0))
-                //{
-                //    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-                //    PrepareUniqueClassSessionViewModel(model);
-                //    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
-                //}
+                if (model.EndTime > new TimeSpan(18, 0, 0))
+                {
+                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
+                    PrepareUniqueClassSessionViewModel(model);
+                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                }
 
                 // Validate schedule duration (must be more than 30 minutes)
                 TimeSpan duration = model.EndTime - model.StartTime;
@@ -1842,7 +2210,7 @@ public class AdminController : Controller
                 .Select(s => new SelectListItem
                 {
                     Value = s.SubjectId.ToString(),
-                    Text = $"{s.Name} ({s.SubjectCode})",
+                    Text = $"{s.Name}",
                     Selected = s.SubjectId == schedule.SubjectId
                 })
                 .ToList(),
@@ -2012,7 +2380,7 @@ public class AdminController : Controller
             .Select(s => new SelectListItem
             {
                 Value = s.SubjectId.ToString(),
-                Text = $"{s.Name} ({s.SubjectCode})",
+                Text = $"{s.Name}",
                 Selected = s.SubjectId == model.SubjectId
             })
             .ToList();
@@ -2044,7 +2412,7 @@ public class AdminController : Controller
             .Select(s => new SelectListItem
             {
                 Value = s.SubjectId.ToString(),
-                Text = $"{s.Name} ({s.SubjectCode})",
+                Text = $"{s.Name}",
                 Selected = s.SubjectId == model.SubjectId
             })
             .ToList();
@@ -2077,7 +2445,7 @@ public class AdminController : Controller
             .Select(s => new SelectListItem
             {
                 Value = s.SubjectId.ToString(),
-                Text = $"{s.Name} ({s.SubjectCode})",
+                Text = $"{s.Name}",
                 Selected = s.SubjectId == model.SubjectId
             })
             .ToList();
@@ -2315,7 +2683,7 @@ public class AdminController : Controller
             session.IsCancelled = true;
             session.CancellationReason = string.IsNullOrWhiteSpace(model.CancellationReason)
                 ? "Session cancelled by administrator"
-                : model.CancellationReason;
+                : model.CancellationReason.Trim();
 
             db.SaveChanges();
 
@@ -2347,7 +2715,7 @@ public class AdminController : Controller
         }
     }
 
-    // GET: Admin/ManageSession/5
+    // GET: Admin/ManageSession/
     public IActionResult ManageSession(int id)
     {
         var session = db.ClassSessions

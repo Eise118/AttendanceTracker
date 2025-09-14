@@ -505,15 +505,29 @@ public class SubjectVM
 {
     public int SubjectId { get; set; }
 
-    [Required]
+    [Required(ErrorMessage = "Subject name is required")]
+    [StringLength(100, MinimumLength = 3, ErrorMessage = "Subject name must be between 3 and 100 characters")]
     public string Name { get; set; }
 
-    [Required]
-    public string SubjectCode { get; set; }
+    [Required(ErrorMessage = "Department is required")]
+    public int DepartmentId { get; set; }
 
-    [Required]
-    public string Department { get; set; }
+    public string DepartmentName { get; set; } = "";
+
+    public bool IsActive { get; set; } = true;
 }
+
+public class DepartmentVM
+{
+    public int DepartmentId { get; set; }
+
+    [Required(ErrorMessage = "Department name is required")]
+    [StringLength(100, MinimumLength = 3, ErrorMessage = "Department name must be between 3 and 100 characters")]
+    public string Name { get; set; }
+
+    public int SubjectCount { get; set; }
+}
+
 
 // ==================== SESSION MANAGEMENT ====================
 
