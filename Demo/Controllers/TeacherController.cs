@@ -672,14 +672,13 @@ public class TeacherController : Controller
             }
 
             // Determine expiration time - either session end time or 15 minutes, whichever comes first
-            var sessionEndTime = new DateTime(
-                DateTime.Now.Year, DateTime.Now.Month, DateTime.Now.Day,
+            var endTime = new DateTime(
+                today.Year, today.Month, today.Day,
                 session.ClassSchedule.EndTime.Hours,
                 session.ClassSchedule.EndTime.Minutes,
-                session.ClassSchedule.EndTime.Seconds);
-
-            var fifteenMinutesFromNow = DateTime.Now.AddMinutes(15);
-            var expirationTime = sessionEndTime < fifteenMinutesFromNow ? sessionEndTime : fifteenMinutesFromNow;
+                session.ClassSchedule.EndTime.Seconds
+            );
+            var expirationTime = endTime;
 
             // Generate and store code using service
             string code = _attendanceCodeService.GenerateCodeForSession(sessionId, expirationTime);

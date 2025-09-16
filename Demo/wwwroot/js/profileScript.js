@@ -163,10 +163,13 @@ $(document).ready(function () {
                 return;
             }
 
-            // Create preview
+            // Create preview with cache-busting
             const reader = new FileReader();
             reader.onload = function (e) {
-                $previewArea.find('img').attr('src', e.target.result);
+                const timestamp = new Date().getTime();
+                const imgSrc = e.target.result;
+                // For data URLs from FileReader, we don't need to add cache-busting
+                $previewArea.find('img').attr('src', imgSrc);
                 $previewArea.show();
                 $dropArea.hide();
             };
@@ -181,9 +184,15 @@ $(document).ready(function () {
             $photoInput.trigger('change');
         }
 
-        // Check if there's already a photo (when editing)
+        // Add cache-busting to existing photo preview
         if ($photoInput.data('current-photo')) {
-            $previewArea.find('img').attr('src', $photoInput.data('current-photo'));
+            const currentPhoto = $photoInput.data('current-photo');
+            const timestamp = new Date().getTime();
+            // Add cache-busting parameter to URL
+            const photoWithCacheBusting = currentPhoto.includes('?') 
+                ? currentPhoto.split('?')[0] + '?v=' + timestamp
+                : currentPhoto + '?v=' + timestamp;
+            $previewArea.find('img').attr('src', photoWithCacheBusting);
             $previewArea.show();
             $dropArea.hide();
         }

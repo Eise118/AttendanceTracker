@@ -423,7 +423,9 @@ public class AccountController : Controller
         }
         else if (User.IsInRole("Teacher"))
         {
-            var teacher = db.Teachers.Find(userId);
+            var teacher = db.Teachers
+                .Include(t => t.Department)
+                .FirstOrDefault(t => t.Id == userId);
             if (teacher != null)
             {
                 vm.Department = teacher.Department.Name;

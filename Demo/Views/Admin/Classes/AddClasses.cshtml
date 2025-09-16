@@ -28,7 +28,7 @@
                             <span asp-validation-for="GradeCode" class="text-danger validation-error"></span>
                             <small class="form-text">Format: Grade number followed by section letter (A-G)</small>
                         </div>
-
+                        <br>
                         <div class="mb-3">
                             <label asp-for="AcademicYear" class="form-label">Academic Year</label>
                             <select asp-for="AcademicYear" asp-items="Model.AvailableYears" class="form-select">
@@ -36,10 +36,7 @@
                             </select>
                             <span asp-validation-for="AcademicYear" class="text-danger validation-error"></span>
                         </div>
-
-                        <div class="info-alert">
-                            <i class="fa fa-info-circle"></i> Enter a grade code (like 7A) to find students in that grade.
-                        </div>
+    
                     </div>
                 </div>
             </div>

@@ -851,9 +851,7 @@ public class AdminController : Controller
         return Json(teachers);
     }
 
-    //=============================================================================
-    // Subject MANAGEMENT
-    //=============================================================================
+
 
     //=============================================================================
     // CLASSROOM MANAGEMENT
@@ -901,23 +899,7 @@ public class AdminController : Controller
                 db.Classrooms.Add(classroom);
                 db.SaveChanges(); // Save first to get the classroom ID
 
-                // Add students if selected
-                if (selectedStudentIds != null && selectedStudentIds.Any())
-                {
-                    foreach (var studentId in selectedStudentIds)
-                    {
-                        db.ClassroomStudents.Add(new ClassroomStudent
-                        {
-                            ClassroomId = classroom.Id,
-                            StudentId = studentId
-                        });
-                    }
-
-                    db.SaveChanges();
-                }
-
-                TempData["Success"] = $"Class '{model.GradeCode}' created successfully" +
-                    (selectedStudentIds?.Length > 0 ? $" with {selectedStudentIds.Length} students." : ".");
+                TempData["Success"] = $"Class '{model.GradeCode}' created successfully."; 
 
                 return RedirectToAction("ViewClasses");
             }
@@ -1611,15 +1593,16 @@ public class AdminController : Controller
                 {
                     DepartmentId = d.DepartmentId,
                     Name = d.Name,
-                    SubjectCount = d.Subjects.Count
+                    SubjectCount = d.Subjects.Count(s => s.IsActive) // Only count active subjects
                 })
                 .OrderBy(d => d.Name)
                 .ToList();
 
             ViewBag.Departments = departments;
 
-            // Get all subjects with department names
+            // Get only active subjects with department names
             var subjects = db.Subjects
+                .Where(s => s.IsActive) 
                 .Include(s => s.Department)
                 .Select(s => new SubjectVM
                 {
@@ -1627,6 +1610,7 @@ public class AdminController : Controller
                     Name = s.Name,
                     DepartmentId = s.DepartmentId,
                     DepartmentName = s.Department.Name,
+                    IsActive = s.IsActive
                 })
                 .OrderBy(s => s.Name)
                 .ToList();
@@ -1649,37 +1633,42 @@ public class AdminController : Controller
             // Manual validation since we're using a List<SubjectVM> in the view
             if (string.IsNullOrEmpty(model.Name) || model.Name.Length < 3)
             {
-                return Json(new { Name = "Subject name must be at least 3 characters" });
+                TempData["Error"] = "Subject name must be at least 3 characters";
+                return RedirectToAction("ViewSubject");
             }
 
             if (model.DepartmentId <= 0)
             {
-                return Json(new { DepartmentId = "Please select a department" });
+                TempData["Error"] = "Please select a department";
+                return RedirectToAction("ViewSubject");
             }
 
             // Validate department exists
             var departmentExists = db.Departments.Any(d => d.DepartmentId == model.DepartmentId);
             if (!departmentExists)
             {
-                return Json(new { DepartmentId = "Selected department does not exist" });
+                TempData["Error"] = "Selected department does not exist";
+                return RedirectToAction("ViewSubject");
             }
 
             // Create new subject
             var subject = new Subject
             {
                 Name = model.Name,
-                DepartmentId = model.DepartmentId
+                DepartmentId = model.DepartmentId,
+                IsActive = model.IsActive
             };
 
             db.Subjects.Add(subject);
             db.SaveChanges();
 
             TempData["Success"] = $"Subject '{model.Name}' added successfully.";
-            return Json(new { success = true });
+            return RedirectToAction("ViewSubject");
         }
         catch (Exception ex)
         {
-            return Json(new { error = $"Error adding subject: {ex.Message}" });
+            TempData["Error"] = $"Error adding subject: {ex.Message}";
+            return RedirectToAction("ViewSubject");
         }
     }
 
@@ -1692,40 +1681,46 @@ public class AdminController : Controller
             // Manual validation
             if (string.IsNullOrEmpty(model.Name) || model.Name.Length < 3)
             {
-                return Json(new { Name = "Subject name must be at least 3 characters" });
+                TempData["Error"] = "Subject name must be at least 3 characters.";
+                return RedirectToAction("ViewSubject"); 
             }
 
             if (model.DepartmentId <= 0)
             {
-                return Json(new { DepartmentId = "Please select a department" });
+                TempData["Error"] = "Please select a department.";
+                return RedirectToAction("ViewSubject");  
             }
 
             // Find subject
             var subject = db.Subjects.Find(model.SubjectId);
             if (subject == null)
             {
-                return Json(new { error = "Subject not found" });
+                TempData["Error"] = "Subject not found.";
+                return RedirectToAction("ViewSubject"); 
             }
 
             // Validate department exists
             var departmentExists = db.Departments.Any(d => d.DepartmentId == model.DepartmentId);
             if (!departmentExists)
             {
-                return Json(new { DepartmentId = "Selected department does not exist" });
+                TempData["Error"] = "Selected department does not exist.";
+                return RedirectToAction("ViewSubject");  
             }
 
             // Update subject
             subject.Name = model.Name;
             subject.DepartmentId = model.DepartmentId;
+            subject.IsActive = model.IsActive;
 
             db.SaveChanges();
 
             TempData["Success"] = $"Subject '{model.Name}' updated successfully.";
-            return Json(new { success = true });
+            return RedirectToAction("ViewSubject");  
         }
         catch (Exception ex)
         {
-            return Json(new { error = $"Error updating subject: {ex.Message}" });
+            TempData["Error"] = $"Error updating subject: {ex.Message}";
+            return RedirectToAction("ViewSubject");  
         }
     }
 
@@ -1743,24 +1738,17 @@ public class AdminController : Controller
                 return RedirectToAction("ViewSubject");
             }
 
-            // Check if subject is used in any class schedules
-            bool isUsed = db.ClassSchedules.Any(cs => cs.SubjectId == id);
-            if (isUsed)
-            {
-                TempData["Error"] = "Cannot delete subject that is used in class schedules.";
-                return RedirectToAction("ViewSubject");
-            }
+            // Soft-delete: mark subject inactive instead of removing from DB
+            subject.IsActive = false;
 
-            // Delete subject
-            db.Subjects.Remove(subject);
             db.SaveChanges();
 
-            TempData["Success"] = "Subject deleted successfully.";
+            TempData["Success"] = "Subject deactivated successfully.";
             return RedirectToAction("ViewSubject");
         }
         catch (Exception ex)
         {
-            TempData["Error"] = $"Error deleting subject: {ex.Message}";
+            TempData["Error"] = $"Error deactivating subject: {ex.Message}";
             return RedirectToAction("ViewSubject");
         }
     }

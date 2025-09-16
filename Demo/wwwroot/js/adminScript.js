@@ -309,7 +309,8 @@ function initClassroomPage() {
     $('#classroomSearch').on('input', function () {
         const searchTerm = $(this).val().toLowerCase();
         $('.classroom-row').each(function () {
-            $(this).toggle($(this).text().toLowerCase().includes(searchTerm));
+            const gradeCode = $(this).find('td').eq(0).text().toLowerCase();
+            $(this).toggle(gradeCode.includes(searchTerm));
         });
         updateFilteredCount();
     });
@@ -336,25 +337,25 @@ function initClassroomPage() {
         $icon.toggleClass('fa-chevron-down fa-chevron-up');
     });
 
-    // Export CSV
-    $('#exportClassrooms').on('click', function () {
-        const csv = [];
-        $('.classroom-table tr:visible').each(function () {
-            const row = [];
-            $(this).find('td, th').each(function () {
-                let text = $(this).text().replace(/,/g, ' ').replace(/\n/g, ' ');
-                row.push('"' + text + '"');
-            });
-            csv.push(row.join(','));
-        });
-        const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = 'classrooms.csv';
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    });
+    //// Export CSV
+    //$('#exportClassrooms').on('click', function () {
+    //    const csv = [];
+    //    $('.classroom-table tr:visible').each(function () {
+    //        const row = [];
+    //        $(this).find('td, th').each(function () {
+    //            let text = $(this).text().replace(/,/g, ' ').replace(/\n/g, ' ');
+    //            row.push('"' + text + '"');
+    //        });
+    //        csv.push(row.join(','));
+    //    });
+    //    const blob = new Blob([csv.join('\n')], { type: 'text/csv' });
+    //    const link = document.createElement('a');
+    //    link.href = URL.createObjectURL(blob);
+    //    link.download = 'classrooms.csv';
+    //    document.body.appendChild(link);
+    //    link.click();
+    //    document.body.removeChild(link);
+    //});
 }
 
 // Teacher Search

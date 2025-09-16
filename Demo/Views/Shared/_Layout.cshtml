@@ -35,10 +35,10 @@
                         </span>
                     </div>
 
-                    
                         // Resolve current user's profile image using DB.User.PhotoPath.
                         // Fall back to icon placeholder when PhotoPath is null/empty or file not present.
                         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                        var timestamp = DateTime.Now.Ticks; // Add timestamp for cache-busting
                         string photoUrl = Url.Content("~/images/icon/profile-placeholder.png");
 
                         if (!string.IsNullOrEmpty(userId))
@@ -61,6 +61,9 @@
                                     {
                                         photoUrl = Url.Content($"~/images/profile/{u.PhotoPath}");
                                     }
+                                    
+                                    // Add cache-busting parameter
+                                    photoUrl = photoUrl + $"?v={timestamp}";
                                 }
                             }
                             catch
@@ -68,7 +71,6 @@
                                 // Do nothing: leave placeholder image on error.
                             }
                         }
-                    
 
                     <a href="@Url.Action("ManageProfile", "Account")" class="profile-link">
                         <img src="@photoUrl" alt="Profile" class="profile-pic" />
