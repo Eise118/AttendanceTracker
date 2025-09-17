@@ -440,12 +440,12 @@ public class AccountController : Controller
     [HttpPost]
     [Authorize(Roles = "Student, Teacher, Admin")]
     [ValidateAntiForgeryToken]
-    public IActionResult ManageProfile(UpdateProfileVM vm)
+    public IActionResult ManageProfile(UpdateProfileVM vm, bool UseDefaultPhoto = false)
     {
         try
         {
             // Validate the model and photo if provided
-            if (vm.Photo != null)
+            if (vm.Photo != null && !UseDefaultPhoto)
             {
                 string error = hp.ValidatePhoto(vm.Photo);
                 if (!string.IsNullOrEmpty(error))
@@ -479,8 +479,17 @@ public class AccountController : Controller
             user.Phone = vm.Phone;
             user.Email = vm.Email;
 
-            // Process photo if provided
-            if (vm.Photo != null)
+            // Process photo if provided, or set default if requested
+            if (UseDefaultPhoto)
+            {
+                // If user wants to use default photo, delete the current one if it exists
+                if (!string.IsNullOrEmpty(user.PhotoPath))
+                {
+                    hp.DeletePhoto(user.PhotoPath, "images/profile", env);
+                    user.PhotoPath = null; // Set to null for default
+                }
+            }
+            else if (vm.Photo != null)
             {
                 try
                 {
@@ -537,7 +546,6 @@ public class AccountController : Controller
         }
         catch (Exception ex)
         {
-
             if (ex.InnerException != null)
             {
                 Console.WriteLine($"Inner exception: {ex.InnerException.Message}");

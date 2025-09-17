@@ -24,21 +24,6 @@ public class AdminController : Controller
     }
 
     //=============================================================================
-    // DASHBOARD & GENERAL
-    //=============================================================================
-
-    public IActionResult Index()
-    {
-        // Dashboard stats
-        ViewBag.StudentCount = db.Students.Count();
-        ViewBag.TeacherCount = db.Teachers.Count();
-        ViewBag.ClassroomCount = db.Classrooms.Count();
-        ViewBag.SubjectCount = db.Subjects.Count();
-
-        return View();
-    }
-
-    //=============================================================================
     // USER MANAGEMENT
     //=============================================================================
 
@@ -700,10 +685,10 @@ public class AdminController : Controller
                 db.Students.Add(student);
                 db.SaveChanges();
                 TempData["Info"] = "Student registered successfully. Please login.";
-                return RedirectToAction("Index");
+                return RedirectToAction("ManageUsers");
             }
             catch (Exception ex)
-            {   // debug purpose
+            {   
                 Console.WriteLine($"Error saving student: {ex.Message}");
                 if (ex.InnerException != null)
                 {
@@ -755,13 +740,12 @@ public class AdminController : Controller
                     Department = department
                 };
 
-                Console.WriteLine($"Creating teacher: {teacher.Id}, {teacher.Name}, {teacher.Email}");
                 db.Teachers.Add(teacher);
                 db.SaveChanges();
                 Console.WriteLine("Teacher saved successfully");
 
                 TempData["Success"] = "Teacher registered successfully.";
-                return RedirectToAction("Index");
+                return RedirectToAction("ManageUsers");
             }
             else
             {
@@ -811,7 +795,7 @@ public class AdminController : Controller
                 db.Admins.Add(admin);
                 db.SaveChanges();
                 TempData["Info"] = "Admin registered successfully. Please login.";
-                return RedirectToAction("Index");
+                return RedirectToAction("ManageUsers");
             }
             catch (Exception ex)
             {

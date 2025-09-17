@@ -141,6 +141,39 @@
                             </div>
                         }
 
+                        <!-- cam capture section -->
+                        <div class="mb-3">
+                            <label class="form-label">Take Photo with Webcam</label>
+                            <div class="webcam-container" style="display: none;">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="video-container mb-2">
+                                            <video id="webcamVideo" class="border rounded" style="width: 100%; max-width: 400px;" autoplay playsinline></video>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="capture-preview" style="display: none;">
+                                            <canvas id="captureCanvas" class="border rounded" style="width: 100%; max-width: 400px;"></canvas>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="btn-group mb-3">
+                                    <button type="button" id="captureBtn" class="btn btn-primary">
+                                        <i class="fas fa-camera me-2"></i>Capture
+                                    </button>
+                                    <button type="button" id="retakeBtn" class="btn btn-outline-secondary" style="display: none;">
+                                        <i class="fas fa-redo me-2"></i>Retake
+                                    </button>
+                                    <button type="button" id="saveWebcamBtn" class="btn btn-success" style="display: none;">
+                                        <i class="fas fa-check me-2"></i>Use Photo
+                                    </button>
+                                </div>
+                            </div>
+                            <button type="button" id="toggleWebcamBtn" class="btn btn-outline-primary mb-3">
+                                <i class="fas fa-camera me-2"></i>Use Webcam
+                            </button>
+                        </div>
+
                         <!-- Photo upload field for all roles -->
                         <div class="mb-4">
                             <label asp-for="Photo" class="form-label">Profile Photo</label>
