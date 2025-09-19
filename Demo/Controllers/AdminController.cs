@@ -1181,7 +1181,7 @@ public class AdminController : Controller
         }
     }
 
-    // In AddStudentsToClass method (around line 1935)
+    // GET: Admin/AddStudentsToClass
     public IActionResult AddStudentsToClass(int id)
     {
         // Get the classroom
@@ -1923,12 +1923,12 @@ public class AdminController : Controller
                 }
 
                 // Validate end time (must end by 18:00)
-                //if (model.EndTime > new TimeSpan(18, 0, 0))
-                //{
-                //    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-                //    PrepareAddClassScheduleViewModel(model);
-                //    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
-                //}
+                if (model.EndTime > new TimeSpan(18, 0, 0))
+                {
+                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
+                    PrepareAddClassScheduleViewModel(model);
+                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
+                }
 
                 // Validate schedule duration (must be more than 30 minutes)
                 TimeSpan duration = model.EndTime - model.StartTime;
@@ -2061,7 +2061,7 @@ public class AdminController : Controller
                 {
                     ModelState.AddModelError("", "Schedule must start at or after 8:00 AM.");
                     PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); 
                 }
 
                 // Validate end time (must end by 18:00)
@@ -2069,7 +2069,7 @@ public class AdminController : Controller
                 {
                     ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
                     PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); 
                 }
 
                 // Validate schedule duration (must be more than 30 minutes)
@@ -2078,7 +2078,7 @@ public class AdminController : Controller
                 {
                     ModelState.AddModelError("", "Schedule duration must be at least 30 minutes.");
                     PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); 
                 }
 
                 // Get the day of week from the session date
@@ -2107,7 +2107,7 @@ public class AdminController : Controller
                 {
                     ModelState.AddModelError("", "This class time conflicts with an existing class session on this date.");
                     PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); 
                 }
 
                 // Save the schedule first to get ID
@@ -2138,10 +2138,10 @@ public class AdminController : Controller
         }
 
         PrepareUniqueClassSessionViewModel(model);
-        return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+        return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); 
     }
 
-    // GET: Admin/EditClassSchedule/5
+    // GET: Admin/EditClassSchedule/
     public IActionResult EditClassSchedule(int id)
     {
         var schedule = db.ClassSchedules
@@ -2201,7 +2201,7 @@ public class AdminController : Controller
         return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", viewModel);
     }
 
-    // POST: Admin/EditClassSchedule/5
+    // POST: Admin/EditClassSchedule/
     [HttpPost]
     public IActionResult EditClassSchedule(EditClassScheduleVM model)
     {
@@ -2241,6 +2241,15 @@ public class AdminController : Controller
                     return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
                 }
 
+                // Store original values to check if day, start time, or end time changed
+                var originalDayOfWeek = schedule.DayOfWeek;
+                var originalStartTime = schedule.StartTime;
+                var originalEndTime = schedule.EndTime;
+                var originalTermId = schedule.TermId;
+                var dayChanged = originalDayOfWeek != model.DayOfWeek;
+                var timeChanged = originalStartTime != model.StartTime || originalEndTime != model.EndTime;
+                var termChanged = originalTermId != model.TermId;
+
                 // Update schedule properties
                 schedule.TermId = model.TermId;
                 schedule.SubjectId = model.SubjectId;
@@ -2258,16 +2267,52 @@ public class AdminController : Controller
                         .Where(cs => cs.ClassScheduleId == model.Id && !cs.IsCancelled)
                         .ToList();
 
+                    // Get the term for date calculations if needed
+                    Term term = null;
+                    if (dayChanged || termChanged)
+                    {
+                        term = db.Terms.Find(model.TermId);
+                        if (term == null)
+                        {
+                            ModelState.AddModelError("TermId", "Selected term not found.");
+                            PrepareEditClassScheduleViewModel(model);
+                            return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
+                        }
+                    }
+
                     foreach (var session in sessions)
                     {
+                        // Always update teacher and subject
                         session.SubjectId = model.SubjectId;
                         session.TeacherId = model.TeacherId;
+
+                        // If day of week changed, we need to recalculate the session date
+                        if (dayChanged)
+                        {
+                            // Find the closest date with the new day of week
+                            var newDate = GetNextDateWithDayOfWeek(session.SessionDate.ToDateTime(TimeOnly.MinValue), model.DayOfWeek);
+
+                            // Make sure it's within the term dates
+                            if (newDate >= term.StartDate.ToDateTime(TimeOnly.MinValue) &&
+                                newDate <= term.EndDate.ToDateTime(TimeOnly.MinValue))
+                            {
+                                session.SessionDate = DateOnly.FromDateTime(newDate);
+                            }
+                            else
+                            {
+                                // If outside term, mark as cancelled
+                                session.IsCancelled = true;
+                                session.CancellationReason = "Schedule day changed outside of term dates";
+                            }
+                        }
+
+                        // No need to update time on sessions as they reference the schedule's time
                     }
 
                     db.SaveChanges();
                 }
 
-                TempData["Success"] = "Class schedule updated successfully.";
+                TempData["Success"] = "Class schedule and associated sessions updated successfully.";
                 return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
             }
             catch (Exception ex)
@@ -2278,6 +2323,15 @@ public class AdminController : Controller
 
         PrepareEditClassScheduleViewModel(model);
         return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
+    }
+
+    // Helper method to find the next date with a specific day of week
+    private DateTime GetNextDateWithDayOfWeek(DateTime fromDate, DayOfWeek targetDay)
+    {
+        int daysToAdd = ((int)targetDay - (int)fromDate.DayOfWeek + 7) % 7;
+        if (daysToAdd == 0)
+            return fromDate;
+        return fromDate.AddDays(daysToAdd);
     }
 
     // POST: Admin/DeleteClassSchedule
@@ -2705,6 +2759,12 @@ public class AdminController : Controller
 
         // Pass the term ID for use in navigation
         ViewBag.TermId = session.ClassSchedule.TermId;
+
+        // Get only active subjects for the dropdown
+        ViewBag.ActiveSubjects = db.Subjects
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.Name)
+            .ToList();
 
         var viewModel = new ManageSessionVM
         {

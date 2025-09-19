@@ -1,6 +1,9 @@
 @model ManageSessionVM
 @{
     ViewBag.Title = "Session Details";
+    
+    // Get active subjects from the database for potential subject change
+    var activeSubjects = ViewBag.ActiveSubjects as List<Subject> ?? new List<Subject>();
 }
 
 @section head {
@@ -62,7 +65,22 @@
                             </div>
                             <div class="session-info-row">
                                 <div class="session-info-label">Subject:</div>
-                                <div class="session-info-value">@Model.SubjectName</div>
+                                <div class="session-info-value">
+                                    @if (activeSubjects.Any() && !Model.IsCancelled)
+                                    {
+                                        <select class="form-select form-select-sm" id="subjectSelector" name="ChangeSubjectId">
+                                            <option value="@Model.SubjectId" selected>@Model.SubjectName (Current)</option>
+                                            @foreach (var subject in activeSubjects.Where(s => s.SubjectId != Model.SubjectId))
+                                            {
+                                                <option value="@subject.SubjectId">@subject.Name</option>
+                                            }
+                                        </select>
+                                    }
+                                    else
+                                    {
+                                        @Model.SubjectName
+                                    }
+                                </div>
                             </div>
                             <div class="session-info-row">
                                 <div class="session-info-label">Teacher:</div>

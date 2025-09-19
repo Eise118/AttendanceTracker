@@ -39,18 +39,35 @@ public class AccountController : Controller
     }
 
     [HttpGet]
-    public IActionResult Login(string? returnUrl, string? message)
+    public IActionResult Login(string returnUrl = null)
     {
-        ViewBag.ReturnUrl = returnUrl;
-
-        if (!string.IsNullOrEmpty(message))
+        // Check if user is already logged in
+        if (User.Identity.IsAuthenticated)
         {
-            ViewBag.ErrorMessage = message;
+            // If returnUrl is provided, redirect there
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return Redirect(returnUrl);
+            }
+
+            // Otherwise redirect to appropriate dashboard based on role
+            if (User.IsInRole("Admin"))
+            {
+                return RedirectToAction("ViewClasses", "Admin");
+            }
+            else if (User.IsInRole("Teacher"))
+            {
+                return RedirectToAction("ViewSchedule", "Teacher");
+            }
+            else if (User.IsInRole("Student"))
+            {
+                return RedirectToAction("ViewClasses", "Student");
+            }
         }
 
+        ViewBag.ReturnUrl = returnUrl;
         return View();
     }
-
     ////[Authorize(Roles = "Admin")]
     //public IActionResult SignUpAdmin()
     //{
