@@ -263,9 +263,7 @@ function initSessionAttendance() {
             $this.css('color', '#ffc107'); // Yellow
         } else if (status === 'absent') {
             $this.css('color', '#dc3545'); // Red
-        } else if (status === 'excused') {
-            $this.css('color', '#6c757d'); // Gray
-        }
+        } 
     });
 
     // Call the change handler once on page load to ensure colors are set initially

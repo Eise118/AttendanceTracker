@@ -31,7 +31,6 @@
 
 <div class="container mt-4">
     <form asp-action="AddUniqueClassSession" method="post" class="schedule-form">
-        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
         <div class="row">
             <div class="col-md-6">
@@ -41,6 +40,9 @@
                         <h3>Special Class Details</h3>
                     </div>
                     <div class="card-body">
+
+                        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
                         <div class="mb-3">
                             <label asp-for="ClassroomId" class="form-label">Classroom</label>
                             <select asp-for="ClassroomId" asp-items="Model.AvailableClassrooms" class="form-select">

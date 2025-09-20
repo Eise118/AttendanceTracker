@@ -15,7 +15,7 @@
 
     <style>
     .col-md-3{
-                margin-bottom: 15px;
+        margin-bottom: 15px;
     }
 
     </style>
@@ -59,7 +59,7 @@
                     <div class="col-md-3">
                         <label class="form-label">Classroom</label>
                         <select name="classroomId" class="form-select">
-                            <option value="">All</option>
+                            <option value="0" selected="@((ViewBag.ClassroomId.ToString() == "0") ? "selected" : "")">All</option>
                             @foreach (var classroom in ViewBag.Classrooms)
                             {
                                 <option value="@classroom.Id" selected="@(ViewBag.ClassroomId?.ToString() == classroom.Id.ToString() ? "selected" : "")">
@@ -70,15 +70,15 @@
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Subject</label>
-                        <select name="subjectId" class="form-select">
-                            <option value="">All</option>
-                            @foreach (var subject in ViewBag.Subjects)
-                            {
-                                <option value="@subject.SubjectId" selected="@(ViewBag.SubjectId?.ToString() == subject.SubjectId.ToString() ? "selected" : "")">
-                                    @subject.Name
-                                </option>
-                            }
-                        </select>
+                            <select name="subjectId" class="form-select">
+                                <option value="0" selected="@((ViewBag.SubjectId == null || ViewBag.SubjectId.ToString() == "0") ? "selected" : "")">All</option>
+                                @foreach (var subject in ViewBag.Subjects)
+                                {
+                                    <option value="@subject.SubjectId" selected="@(ViewBag.SubjectId?.ToString() == subject.SubjectId.ToString() ? "selected" : "")">
+                                        @subject.Name
+                                    </option>
+                                }
+                            </select>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label">Term <span class="required-field">*</span></label>
@@ -285,15 +285,15 @@ else
 
     <!-- Pagination Controls -->
     <div class="pagination-container d-flex justify-content-center mt-4">
-@Html.PagedListPager(Model, page => Url.Action("ViewSessions", new {
-    date = ViewBag.Date,
-    classroomId = ViewBag.ClassroomId,
-    subjectId = ViewBag.SubjectId,
-    termId = ViewBag.TermId,
-    showCancelled = ViewBag.ShowCancelled,
-    section = sectionTab,
-    page = page
-}),
+        @Html.PagedListPager(Model, page => Url.Action("ViewSessions", new {
+            date = ViewBag.Date,
+            classroomId = ViewBag.ClassroomId,
+            subjectId = ViewBag.SubjectId,
+            termId = ViewBag.TermId,
+            showCancelled = ViewBag.ShowCancelled,
+            section = sectionTab,
+            page = page
+        }),
         new PagedListRenderOptions
         {
             LiElementClasses = new string[] { "page-item" },

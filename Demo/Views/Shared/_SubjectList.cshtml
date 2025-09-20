@@ -1,0 +1,49 @@
+@model List<SubjectVM>
+
+<div class="table-responsive">
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Department</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="subjectTableBody">
+            @if (Model != null && Model.Any())
+            {
+                foreach (var subject in Model)
+                {
+                    <tr>
+                        <td>@subject.Name</td>
+                        <td>@subject.DepartmentName</td>
+                        <td>
+                            <div class="action-buttons">
+                                <a href="@Url.Action("EditSubject", new { id = subject.SubjectId })" class="btn btn-sm btn-outline-primary">
+                                    <i class="fas fa-edit"></i> Edit
+                                </a>
+                                <button type="button" class="btn btn-sm btn-outline-danger delete-subject-btn"
+                                        data-id="@subject.SubjectId" data-name="@subject.Name">
+                                    <i class="fas fa-trash"></i> Delete
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="3" class="text-center">No subjects found</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (ViewBag.TotalSubjects > 0)
+{
+    <div class="d-flex justify-content-between align-items-center">
+        <span>Showing @Model.Count of @ViewBag.TotalSubjects subject(s)</span>
+    </div>
+}

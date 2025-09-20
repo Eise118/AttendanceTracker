@@ -338,8 +338,11 @@ public class ClassScheduleVM
 {
     public int Id { get; set; }
     public DayOfWeek DayOfWeek { get; set; }
+
     public TimeSpan StartTime { get; set; }
+
     public TimeSpan EndTime { get; set; }
+
     public string SubjectName { get; set; } = "";
     public string TeacherName { get; set; } = "";
     public string TermName { get; set; } = "";
@@ -348,6 +351,7 @@ public class ClassScheduleVM
     public DateTime? SessionDate { get; set; }
     public bool IsSpecialSession { get; set; } = false;
 }
+
 
 public class UniqueClassSessionVM
 {
@@ -471,27 +475,48 @@ public class CreateUniqueClassSessionVM
     public DateTime SessionDate { get; set; } = DateTime.Today;
 
     [Required]
-    public TimeSpan StartTime { get; set; } = new TimeSpan(9, 0, 0);
+    public TimeSpan StartTime { get; set; }
 
     [Required]
-    public TimeSpan EndTime { get; set; } = new TimeSpan(10, 0, 0);
+    public TimeSpan EndTime { get; set; }
 
     public List<SelectListItem> AvailableClassrooms { get; set; } = [];
     public List<SelectListItem> AvailableSubjects { get; set; } = [];
     public List<SelectListItem> AvailableTeachers { get; set; } = [];
 }
 
+
 public class EditClassScheduleVM
 {
     public int Id { get; set; }
+
+    [Required]
+    [Display(Name = "Academic Term")]
     public int TermId { get; set; }
+
     public int ClassroomId { get; set; }
     public string ClassroomName { get; set; } = "";
+
+    [Required]
+    [Display(Name = "Subject")]
     public int SubjectId { get; set; }
+
+    [Required]
+    [Display(Name = "Teacher")]
     public string TeacherId { get; set; } = "";
+
+    [Required]
+    [Display(Name = "Day of Week")]
     public DayOfWeek DayOfWeek { get; set; }
+
+    [Required]
+    [Display(Name = "Start Time")]
     public TimeSpan StartTime { get; set; }
+
+    [Required]
+    [Display(Name = "End Time")]
     public TimeSpan EndTime { get; set; }
+
     public string Status { get; set; } = "Active";
     public bool UpdateSessions { get; set; } = true;
     public List<SelectListItem> AvailableTerms { get; set; } = [];
@@ -505,23 +530,22 @@ public class SubjectVM
 {
     public int SubjectId { get; set; }
 
-    [Required(ErrorMessage = "Subject name is required")]
+    [Required]
     [StringLength(100, MinimumLength = 3, ErrorMessage = "Subject name must be between 3 and 100 characters")]
+    [Display(Name = "Subject Name")]
     public string Name { get; set; }
 
-    [Required(ErrorMessage = "Department is required")]
+    [Required]
     public int DepartmentId { get; set; }
 
-    public string DepartmentName { get; set; } = "";
-
-    public bool IsActive { get; set; } = true;
+    public string DepartmentName { get; set; }
 }
 
 public class DepartmentVM
 {
     public int DepartmentId { get; set; }
 
-    [Required(ErrorMessage = "Department name is required")]
+    [Required]
     [StringLength(100, MinimumLength = 3, ErrorMessage = "Department name must be between 3 and 100 characters")]
     public string Name { get; set; }
 
@@ -551,12 +575,18 @@ public class ManageSessionVM
 
 public class AttendanceRecordVM
 {
+    [Required]
     public int Id { get; set; }
+    [Required]
     public DateTime Date { get; set; }
+    [Required]
     public string Status { get; set; }
     public string? Reason { get; set; }
+    [Required]
     public int ClassroomId { get; set; }
+    [Required]
     public string SubjectName { get; set; }
+    [Required]
     public string GradeCode { get; set; }
 }
 
@@ -570,7 +600,7 @@ public class AttendanceVM
 
 public class MarkAttendanceVM
 {
-    [Required(ErrorMessage = "Attendance code is required")]
+    [Required]
     [StringLength(6, MinimumLength = 6, ErrorMessage = "Attendance code must be 6 characters")]
     [RegularExpression(@"^[A-Z0-9]{6}$", ErrorMessage = "Attendance code can only contain uppercase letters and numbers")]
     public string AttendanceCode { get; set; }

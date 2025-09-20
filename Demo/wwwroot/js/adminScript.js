@@ -612,137 +612,30 @@ function initTimetablePagination() {
 
 // ==================== Subject Management ====================
 
-function initSubjectManagement() {
-    if (!$('#subjectForm').length) return;
+//function initSubjectManagement() {
+//    if (!$('#subjectForm').length) return;
 
-    console.log('Initializing subject management');
-
-    // Form validation setup
-    const form = document.getElementById('subjectForm');
-    if (form) {
-        form.addEventListener('submit', function(e) {
-            // Check required fields
-            const subjectName = document.getElementById('subjectName');
-            const departmentId = document.getElementById('departmentId');
-            let isValid = true;
-            
-            // Clear previous error messages
-            $('.validation-error').remove();
-            
-            // Validate subject name
-            if (!subjectName.value || subjectName.value.length < 3) {
-                isValid = false;
-                // Display error message
-                $('<div class="validation-error text-danger mt-1">Subject name must be at least 3 characters</div>')
-                    .insertAfter(subjectName);
-            }
-            
-            // Validate department
-            if (!departmentId.value) {
-                isValid = false;
-                // Display error message
-                $('<div class="validation-error text-danger mt-1">Please select a department</div>')
-                    .insertAfter(departmentId);
-            }
-            
-            if (!isValid) {
-                e.preventDefault(); // Prevent form submission
-                // Show notification
-                showNotification('Please fix the validation errors', 'danger');
-            }
-        });
-    }
+//    console.log('Initializing subject management');
     
-    // Search functionality
-    $('#subjectSearch').on('input', function() {
-        const searchTerm = $(this).val().toLowerCase();
-        filterSubjects(searchTerm);
-    });
+//    // Delete subject confirmation
+//    $(document).on('click', '.delete-subject-btn', function() {
+//        const id = $(this).data('id');
+//        const name = $(this).data('name');
+        
+//        // Set modal values
+//        $('#deleteSubjectId').val(id);
+//        $('#deleteSubjectName').text(name);
+        
+//        // Show modal
+//        new bootstrap.Modal($('#deleteSubjectModal')).show();
+//    });
     
-    // Department filter
-    $('#filterDepartment').on('change', function() {
-        filterSubjects($('#subjectSearch').val().toLowerCase());
-    });
+//    // Reset subject form
+//    $('#resetSubjectBtn').on('click', function () {
+//        $('#subjectForm')[0].reset();
+//    });
     
-    // Reset subject form
-    $('#resetSubjectBtn').on('click', function() {
-        resetSubjectForm();
-        // Clear any validation errors
-        $('.validation-error').remove();
-    });
-    
-    // Edit subject
-    $(document).on('click', '.edit-subject-btn', function() {
-        const id = $(this).data('id');
-        const name = $(this).data('name');
-        const departmentId = $(this).data('department');
-        const isActive = $(this).data('active') === 'true';
-        
-        // Clear any validation errors
-        $('.validation-error').remove();
-        
-        // Populate form for editing
-        $('#subjectId').val(id);
-        $('#subjectName').val(name);
-        $('#departmentId').val(departmentId);
-        $('#isActive').prop('checked', isActive);
-        
-        // Update submit button text
-        $('#subjectSubmitBtn').html('<i class="fas fa-save"></i> Update Subject');
-        
-        // Change form action
-        $('#subjectForm').attr('action', '/Admin/UpdateSubject');
-        
-        // Scroll to form
-        $('html, body').animate({
-            scrollTop: $('#subjectForm').offset().top - 100
-        }, 500);
-    });
-    
-    // Delete subject confirmation
-    $(document).on('click', '.delete-subject-btn', function() {
-        const id = $(this).data('id');
-        const name = $(this).data('name');
-        
-        // Set modal values
-        $('#deleteSubjectId').val(id);
-        $('#deleteSubjectName').text(name);
-        
-        // Show modal
-        new bootstrap.Modal($('#deleteSubjectModal')).show();
-    });
-    
-    // Function to reset subject form
-    function resetSubjectForm() {
-        $('#subjectId').val('0');
-        $('#subjectName').val('');
-        $('#departmentId').val('');
-        $('#isActive').prop('checked', true);
-        
-        // Reset button text
-        $('#subjectSubmitBtn').html('<i class="fas fa-save"></i> Save Subject');
-        
-        // Reset form action
-        $('#subjectForm').attr('action', '/Admin/AddSubject');
-    }
-    
-    // Function to filter subjects
-    function filterSubjects(searchTerm) {
-        const departmentFilter = $('#filterDepartment').val();
-        
-        $('#subjectTableBody tr').each(function() {
-            const row = $(this);
-            const name = row.data('name') || '';
-            const department = row.data('department') || '';
-
-            // Apply filters
-            const matchesSearch = name.includes(searchTerm);
-            const matchesDepartment = !departmentFilter || department == departmentFilter;
-
-            row.toggle(matchesSearch && matchesDepartment);
-        });
-    }
-}
+//}
 
 // ==================== Classroom Management ====================
 
@@ -1464,7 +1357,6 @@ $(function () {
     initClassroomPage();
     initTeacherSearch();
     initTermSearch();
-    initSubjectManagement();
 
 
     // Initialize EditClassSchedule page if we're on that page

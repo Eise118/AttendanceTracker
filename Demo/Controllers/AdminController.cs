@@ -1,8 +1,10 @@
 ﻿using Demo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography.X509Certificates;
 using X.PagedList;
 using X.PagedList.Extensions;
 
@@ -1567,44 +1569,72 @@ public class AdminController : Controller
     //=============================================================================
 
     // GET: Admin/ViewSubject
-    public IActionResult ViewSubject()
+    public IActionResult ViewSubject(string searchTerm = "")
     {
         try
         {
-            // Get all departments for the form dropdowns and department list
-            var departments = db.Departments
+            searchTerm = searchTerm?.Trim() ?? "";
+
+            // Get departments for dropdowns 
+            ViewBag.Departments = db.Departments
                 .Select(d => new DepartmentVM
                 {
                     DepartmentId = d.DepartmentId,
-                    Name = d.Name,
-                    SubjectCount = d.Subjects.Count(s => s.IsActive) // Only count active subjects
+                    Name = d.Name
                 })
                 .OrderBy(d => d.Name)
                 .ToList();
 
-            ViewBag.Departments = departments;
-
-            // Get only active subjects with department names
-            var subjects = db.Subjects
-                .Where(s => s.IsActive) 
+            // Get subjects , department for data loading
+            var subjectsQuery = db.Subjects
                 .Include(s => s.Department)
+                .AsQueryable();
+
+            // Apply search filter if provided
+            if (!string.IsNullOrEmpty(searchTerm))
+            {
+                subjectsQuery = subjectsQuery.Where(s =>
+                    s.Name.Contains(searchTerm));
+            }
+
+            // Finalize the query and execute
+            var subjects = subjectsQuery
                 .Select(s => new SubjectVM
                 {
                     SubjectId = s.SubjectId,
                     Name = s.Name,
                     DepartmentId = s.DepartmentId,
-                    DepartmentName = s.Department.Name,
-                    IsActive = s.IsActive
+                    DepartmentName = s.Department.Name
                 })
                 .OrderBy(s => s.Name)
                 .ToList();
 
-            return View("~/Views/Admin/Subject/ViewSubject.cshtml", subjects);
+            // Set ViewBag values
+            ViewBag.Subjects = subjects;
+            ViewBag.SubjectCount = subjects.Count;
+            ViewBag.TotalSubjects = db.Subjects.Count();
+            ViewBag.SearchTerm = searchTerm;
+
+            // Handle AJAX requests differently
+            if (Request.IsAjax())
+            {
+                return PartialView("~/Views/Shared/_SubjectList.cshtml", subjects);
+            }
+
+            // For normal requests, return the full view with a new model for the Add form
+            return View("~/Views/Admin/Subject/ViewSubject.cshtml", new SubjectVM());
         }
         catch (Exception ex)
         {
+            if (Request.IsAjax())
+            {
+                // For AJAX requests, return an empty list to the partial
+                return PartialView("~/Views/Shared/_SubjectList.cshtml", new List<SubjectVM>());
+            }
+
+            // For normal requests, show error message
             TempData["Error"] = $"Error loading subjects: {ex.Message}";
-            return View("~/Views/Admin/Subject/ViewSubject.cshtml", new List<SubjectVM>());
+            return View("~/Views/Admin/Subject/ViewSubject.cshtml", new SubjectVM());
         }
     }
 
@@ -1614,18 +1644,6 @@ public class AdminController : Controller
     {
         try
         {
-            // Manual validation since we're using a List<SubjectVM> in the view
-            if (string.IsNullOrEmpty(model.Name) || model.Name.Length < 3)
-            {
-                TempData["Error"] = "Subject name must be at least 3 characters";
-                return RedirectToAction("ViewSubject");
-            }
-
-            if (model.DepartmentId <= 0)
-            {
-                TempData["Error"] = "Please select a department";
-                return RedirectToAction("ViewSubject");
-            }
 
             // Validate department exists
             var departmentExists = db.Departments.Any(d => d.DepartmentId == model.DepartmentId);
@@ -1640,7 +1658,6 @@ public class AdminController : Controller
             {
                 Name = model.Name,
                 DepartmentId = model.DepartmentId,
-                IsActive = model.IsActive
             };
 
             db.Subjects.Add(subject);
@@ -1656,61 +1673,8 @@ public class AdminController : Controller
         }
     }
 
-    // POST: Admin/UpdateSubject
-    [HttpPost]
-    public IActionResult UpdateSubject(SubjectVM model)
-    {
-        try
-        {
-            // Manual validation
-            if (string.IsNullOrEmpty(model.Name) || model.Name.Length < 3)
-            {
-                TempData["Error"] = "Subject name must be at least 3 characters.";
-                return RedirectToAction("ViewSubject"); 
-            }
-
-            if (model.DepartmentId <= 0)
-            {
-                TempData["Error"] = "Please select a department.";
-                return RedirectToAction("ViewSubject");  
-            }
-
-            // Find subject
-            var subject = db.Subjects.Find(model.SubjectId);
-            if (subject == null)
-            {
-                TempData["Error"] = "Subject not found.";
-                return RedirectToAction("ViewSubject"); 
-            }
-
-            // Validate department exists
-            var departmentExists = db.Departments.Any(d => d.DepartmentId == model.DepartmentId);
-            if (!departmentExists)
-            {
-                TempData["Error"] = "Selected department does not exist.";
-                return RedirectToAction("ViewSubject");  
-            }
-
-            // Update subject
-            subject.Name = model.Name;
-            subject.DepartmentId = model.DepartmentId;
-            subject.IsActive = model.IsActive;
-
-            db.SaveChanges();
-
-            TempData["Success"] = $"Subject '{model.Name}' updated successfully.";
-            return RedirectToAction("ViewSubject");  
-        }
-        catch (Exception ex)
-        {
-            TempData["Error"] = $"Error updating subject: {ex.Message}";
-            return RedirectToAction("ViewSubject");  
-        }
-    }
-
-    // POST: Admin/DeleteSubject
-    [HttpPost]
-    public IActionResult DeleteSubject(int id)
+    // GET: Admin/EditSubject/
+    public IActionResult EditSubject(int id)
     {
         try
         {
@@ -1722,17 +1686,90 @@ public class AdminController : Controller
                 return RedirectToAction("ViewSubject");
             }
 
-            // Soft-delete: mark subject inactive instead of removing from DB
-            subject.IsActive = false;
+            var model = new SubjectVM
+            {
+                SubjectId = subject.SubjectId,
+                Name = subject.Name,
+                DepartmentId = subject.DepartmentId
+            };
+
+            // Get departments for dropdown
+            ViewBag.Departments = db.Departments
+                .OrderBy(d => d.Name)
+                .ToList();
+
+            return View("~/Views/Admin/Subject/EditSubject.cshtml", model);
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error retrieving subject: {ex.Message}";
+            return RedirectToAction("ViewSubject");
+        }
+    }
+
+    // POST: Admin/UpdateSubject
+    [HttpPost]
+    public IActionResult UpdateSubject(SubjectVM model)
+    {
+        try
+        {
+
+            // Find subject
+            var subject = db.Subjects.Find(model.SubjectId);
+            if (subject == null)
+            {
+                TempData["Error"] = "Subject not found.";
+                return RedirectToAction("ViewSubject");
+            }
+
+            // Validate department exists
+            var departmentExists = db.Departments.Any(d => d.DepartmentId == model.DepartmentId);
+            if (!departmentExists)
+            {
+                TempData["Error"] = "Selected department does not exist.";
+                return RedirectToAction("ViewSubject");
+            }
+
+            // Update subject
+            subject.Name = model.Name;
+            subject.DepartmentId = model.DepartmentId;
 
             db.SaveChanges();
 
-            TempData["Success"] = "Subject deactivated successfully.";
+            TempData["Success"] = $"Subject '{model.Name}' updated successfully.";
             return RedirectToAction("ViewSubject");
         }
         catch (Exception ex)
         {
-            TempData["Error"] = $"Error deactivating subject: {ex.Message}";
+            TempData["Error"] = $"Error updating subject: {ex.Message}";
+            return RedirectToAction("ViewSubject");
+        }
+    }
+
+    // POST: Admin/DeleteSubject
+    [HttpPost]
+    public IActionResult DeleteSubject(int id)
+    {
+        try
+        {
+            // Find subject
+            var subject = db.Subjects.Find(id);
+
+            if (subject == null)
+            {
+                TempData["Error"] = "Subject not found.";
+                return RedirectToAction("ViewSubject");
+            }
+
+            db.Subjects.Remove(subject);
+            db.SaveChanges();
+
+            TempData["Success"] = "Subject deleting successfully.";
+            return RedirectToAction("ViewSubject");
+        }
+        catch (Exception ex)
+        {
+            TempData["Error"] = $"Error delete subject: {ex.Message}";
             return RedirectToAction("ViewSubject");
         }
     }
@@ -1910,32 +1947,14 @@ public class AdminController : Controller
                 if (term == null)
                 {
                     ModelState.AddModelError("TermId", "Selected term not found.");
-                    PrepareAddClassScheduleViewModel(model);
+                    PrepareScheduleViewModel(model);
                     return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
-                // Validate start time (must start at or after 8:00)
-                if (model.StartTime < new TimeSpan(8, 0, 0))
+                // Use common validation
+                if (!ValidateScheduleTiming(model.StartTime, model.EndTime, ModelState))
                 {
-                    ModelState.AddModelError("", "Schedule must start at or after 8:00 AM.");
-                    PrepareAddClassScheduleViewModel(model);
-                    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
-                }
-
-                // Validate end time (must end by 18:00)
-                //if (model.EndTime > new TimeSpan(18, 0, 0))
-                //{
-                //    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-                //    PrepareAddClassScheduleViewModel(model);
-                //    return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
-                //}
-
-                // Validate schedule duration (must be more than 30 minutes)
-                TimeSpan duration = model.EndTime - model.StartTime;
-                if (duration.TotalMinutes <= 30)
-                {
-                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes. Ensure start and end time is valid order");
-                    PrepareAddClassScheduleViewModel(model);
+                    PrepareScheduleViewModel(model);
                     return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
@@ -1944,11 +1963,10 @@ public class AdminController : Controller
                     model.StartTime, model.EndTime))
                 {
                     ModelState.AddModelError("", "There is a scheduling conflict. This time slot is already booked.");
-                    PrepareAddClassScheduleViewModel(model);
+                    PrepareScheduleViewModel(model);
                     return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
                 }
 
-                // Create the class schedule record
                 var classSchedule = new ClassSchedule
                 {
                     TermId = model.TermId,
@@ -1958,16 +1976,15 @@ public class AdminController : Controller
                     DayOfWeek = model.DayOfWeek,
                     StartTime = model.StartTime,
                     EndTime = model.EndTime,
-                    Status = "Active" // Set the initial status to Active
+                    Status = "Active"
                 };
 
                 db.ClassSchedules.Add(classSchedule);
                 db.SaveChanges();
 
-                // Generate class sessions if requested
+                // Generate sessions logic...
                 if (model.GenerateSessions)
                 {
-                    // Find all dates of the selected day of week within the term
                     var sessions = GetDatesOfDayInRange(
                         model.DayOfWeek,
                         term.StartDate.ToDateTime(TimeOnly.MinValue),
@@ -2004,7 +2021,7 @@ public class AdminController : Controller
             }
         }
 
-        PrepareAddClassScheduleViewModel(model);
+        PrepareScheduleViewModel(model);
         return View("~/Views/Admin/Classes/AddClassSchedule.cshtml", model);
     }
 
@@ -2056,65 +2073,44 @@ public class AdminController : Controller
         {
             try
             {
-                // Validate start time (must start at or after 8:00)
-                if (model.StartTime < new TimeSpan(8, 0, 0))
+                // Use common validation
+                if (!ValidateScheduleTiming(model.StartTime, model.EndTime, ModelState))
                 {
-                    ModelState.AddModelError("", "Schedule must start at or after 8:00 AM.");
-                    PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
-                }
-
-                // Validate end time (must end by 18:00)
-                if (model.EndTime > new TimeSpan(18, 0, 0))
-                {
-                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-                    PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
-                }
-
-                // Validate schedule duration (must be more than 30 minutes)
-                TimeSpan duration = model.EndTime - model.StartTime;
-                if (duration.TotalMinutes <= 30)
-                {
-                    ModelState.AddModelError("", "Schedule duration must be at least 30 minutes.");
-                    PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                    PrepareScheduleViewModel(model);
+                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model);
                 }
 
                 // Get the day of week from the session date
                 DayOfWeek sessionDayOfWeek = model.SessionDate.DayOfWeek;
 
                 // Find or create a default term to use (required by ClassSchedule)
-                var defaultTerm = db.Terms.FirstOrDefault() ??
-                                 CreateDefaultTerm();
-
-                // Create a class schedule for this one-time session
-                var classSchedule = new ClassSchedule
-                {
-                    TermId = defaultTerm.Id,
-                    ClassroomId = model.ClassroomId,
-                    SubjectId = model.SubjectId,
-                    TeacherId = model.TeacherId,
-                    DayOfWeek = sessionDayOfWeek,  // Use day of week from session date
-                    StartTime = model.StartTime,
-                    EndTime = model.EndTime,
-                    Status = "Special" // Mark as a special schedule
-                };
+                var defaultTerm = db.Terms.FirstOrDefault() ?? CreateDefaultTerm();
 
                 // Check for scheduling conflicts on the specific date
                 bool hasConflict = CheckSessionConflict(model);
                 if (hasConflict)
                 {
                     ModelState.AddModelError("", "This class time conflicts with an existing class session on this date.");
-                    PrepareUniqueClassSessionViewModel(model);
-                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+                    PrepareScheduleViewModel(model);
+                    return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model);
                 }
 
-                // Save the schedule first to get ID
+                // Rest of your existing logic...
+                var classSchedule = new ClassSchedule
+                {
+                    TermId = defaultTerm.Id,
+                    ClassroomId = model.ClassroomId,
+                    SubjectId = model.SubjectId,
+                    TeacherId = model.TeacherId,
+                    DayOfWeek = sessionDayOfWeek,
+                    StartTime = model.StartTime,
+                    EndTime = model.EndTime,
+                    Status = "Special"
+                };
+
                 db.ClassSchedules.Add(classSchedule);
                 db.SaveChanges();
 
-                // Create the one-time session linked to the schedule
                 var classSession = new ClassSession
                 {
                     ClassScheduleId = classSchedule.Id,
@@ -2137,11 +2133,11 @@ public class AdminController : Controller
             }
         }
 
-        PrepareUniqueClassSessionViewModel(model);
-        return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model); // Fixed path
+        PrepareScheduleViewModel(model);
+        return View("~/Views/Admin/Classes/AddUniqueClassSession.cshtml", model);
     }
 
-    // GET: Admin/EditClassSchedule/5
+    // GET: Admin/EditClassSchedule/
     public IActionResult EditClassSchedule(int id)
     {
         var schedule = db.ClassSchedules
@@ -2201,7 +2197,7 @@ public class AdminController : Controller
         return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", viewModel);
     }
 
-    // POST: Admin/EditClassSchedule/5
+    // POST: Admin/EditClassSchedule
     [HttpPost]
     public IActionResult EditClassSchedule(EditClassScheduleVM model)
     {
@@ -2215,20 +2211,10 @@ public class AdminController : Controller
                     return NotFound();
                 }
 
-                // Validate schedule duration (must be more than 30 minutes)
-                TimeSpan duration = model.EndTime - model.StartTime;
-                if (duration.TotalMinutes <= 30)
+                // Use common validation
+                if (!ValidateScheduleTiming(model.StartTime, model.EndTime, ModelState))
                 {
-                    ModelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
-                    PrepareEditClassScheduleViewModel(model);
-                    return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
-                }
-
-                // Validate end time (must end by 18:00)
-                if (model.EndTime > new TimeSpan(18, 0, 0))
-                {
-                    ModelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
-                    PrepareEditClassScheduleViewModel(model);
+                    PrepareScheduleViewModel(model);
                     return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
                 }
 
@@ -2237,9 +2223,18 @@ public class AdminController : Controller
                     model.StartTime, model.EndTime, model.Id))
                 {
                     ModelState.AddModelError("", "There is a scheduling conflict. This time slot is already booked.");
-                    PrepareEditClassScheduleViewModel(model);
+                    PrepareScheduleViewModel(model);
                     return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
                 }
+
+                // Store original values to check if day, start time, or end time changed
+                var originalDayOfWeek = schedule.DayOfWeek;
+                var originalStartTime = schedule.StartTime;
+                var originalEndTime = schedule.EndTime;
+                var originalTermId = schedule.TermId;
+                var dayChanged = originalDayOfWeek != model.DayOfWeek;
+                var timeChanged = originalStartTime != model.StartTime || originalEndTime != model.EndTime;
+                var termChanged = originalTermId != model.TermId;
 
                 // Update schedule properties
                 schedule.TermId = model.TermId;
@@ -2258,16 +2253,54 @@ public class AdminController : Controller
                         .Where(cs => cs.ClassScheduleId == model.Id && !cs.IsCancelled)
                         .ToList();
 
+                    // Get the term for date calculations if needed
+                    Term term = null;
+                    if (dayChanged || termChanged)
+                    {
+                        term = db.Terms.Find(model.TermId);
+                        if (term == null)
+                        {
+                            ModelState.AddModelError("TermId", "Selected term not found.");
+                            PrepareScheduleViewModel(model);
+                            return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
+                        }
+                    }
+
                     foreach (var session in sessions)
                     {
+                        // Always update teacher and subject
                         session.SubjectId = model.SubjectId;
                         session.TeacherId = model.TeacherId;
+
+                        // If day of week changed, we need to recalculate the session date
+                        if (dayChanged)
+                        {
+                            // Find the closest date with the new day of week
+                            var fromDate = session.SessionDate.ToDateTime(TimeOnly.MinValue);
+
+                            int daysToAdd = ((int)model.DayOfWeek - (int)fromDate.DayOfWeek + 7) % 7;
+                            var newDate = daysToAdd == 0 ? fromDate : fromDate.AddDays(daysToAdd);
+
+                            // Make sure it's within the term dates
+                            if (newDate >= term.StartDate.ToDateTime(TimeOnly.MinValue) &&
+                                newDate <= term.EndDate.ToDateTime(TimeOnly.MinValue))
+                            {
+                                session.SessionDate = DateOnly.FromDateTime(newDate);
+                            }
+                            else
+                            {
+                                // If outside term, mark as cancelled
+                                session.IsCancelled = true;
+                                session.CancellationReason = "Schedule day changed outside of term dates";
+                            }
+                        }
+
                     }
 
                     db.SaveChanges();
                 }
 
-                TempData["Success"] = "Class schedule updated successfully.";
+                TempData["Success"] = "Class schedule and associated sessions updated successfully.";
                 return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
             }
             catch (Exception ex)
@@ -2276,7 +2309,7 @@ public class AdminController : Controller
             }
         }
 
-        PrepareEditClassScheduleViewModel(model);
+        PrepareScheduleViewModel(model);
         return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
     }
 
@@ -2325,112 +2358,146 @@ public class AdminController : Controller
     }
 
     // SCHEDULING HELPER METHODS
-
-    // Helper method to prepare view model for class schedule creation
-    private void PrepareAddClassScheduleViewModel(CreateClassScheduleVM model)
+    // Universal helper method to prepare view models for all schedule operations
+    private void PrepareScheduleViewModel(object model)
     {
-        model.AvailableTerms = db.Terms
+        // Get common data that all views need
+        var availableTerms = db.Terms
             .Select(t => new SelectListItem
             {
                 Value = t.Id.ToString(),
-                Text = t.Name,
-                Selected = t.Id == model.TermId
+                Text = t.Name
             })
             .ToList();
 
-        model.AvailableClassrooms = db.Classrooms
+        var availableClassrooms = db.Classrooms
             .Where(c => c.Status == "Active")
             .Select(c => new SelectListItem
             {
                 Value = c.Id.ToString(),
-                Text = c.GradeCode,
-                Selected = c.Id == model.ClassroomId
+                Text = c.GradeCode
             })
             .ToList();
 
-        model.AvailableSubjects = db.Subjects
+        var availableSubjects = db.Subjects
             .Select(s => new SelectListItem
             {
                 Value = s.SubjectId.ToString(),
-                Text = $"{s.Name}",
-                Selected = s.SubjectId == model.SubjectId
+                Text = s.Name
             })
             .ToList();
 
-        model.AvailableTeachers = db.Teachers
+        var availableTeachers = db.Teachers
             .Where(t => t.Status == "Active")
             .Select(t => new SelectListItem
             {
                 Value = t.Id,
-                Text = t.Name,
-                Selected = t.Id == model.TeacherId
+                Text = t.Name
             })
             .ToList();
+
+        // Set properties based on model type
+        switch (model)
+        {
+            case CreateClassScheduleVM createModel:
+                createModel.AvailableTerms = availableTerms.Select(t => new SelectListItem
+                {
+                    Value = t.Value,
+                    Text = t.Text,
+                    Selected = t.Value == createModel.TermId.ToString()
+                }).ToList();
+                createModel.AvailableClassrooms = availableClassrooms.Select(c => new SelectListItem
+                {
+                    Value = c.Value,
+                    Text = c.Text,
+                    Selected = c.Value == createModel.ClassroomId.ToString()
+                }).ToList();
+                createModel.AvailableSubjects = availableSubjects.Select(s => new SelectListItem
+                {
+                    Value = s.Value,
+                    Text = s.Text,
+                    Selected = s.Value == createModel.SubjectId.ToString()
+                }).ToList();
+                createModel.AvailableTeachers = availableTeachers.Select(t => new SelectListItem
+                {
+                    Value = t.Value,
+                    Text = t.Text,
+                    Selected = t.Value == createModel.TeacherId
+                }).ToList();
+                break;
+
+            case EditClassScheduleVM editModel:
+                editModel.AvailableTerms = availableTerms.Select(t => new SelectListItem
+                {
+                    Value = t.Value,
+                    Text = t.Text,
+                    Selected = t.Value == editModel.TermId.ToString()
+                }).ToList();
+                editModel.AvailableSubjects = availableSubjects.Select(s => new SelectListItem
+                {
+                    Value = s.Value,
+                    Text = s.Text,
+                    Selected = s.Value == editModel.SubjectId.ToString()
+                }).ToList();
+                editModel.AvailableTeachers = availableTeachers.Select(t => new SelectListItem
+                {
+                    Value = t.Value,
+                    Text = t.Text,
+                    Selected = t.Value == editModel.TeacherId
+                }).ToList();
+                break;
+
+            case CreateUniqueClassSessionVM uniqueModel:
+                uniqueModel.AvailableClassrooms = availableClassrooms.Select(c => new SelectListItem
+                {
+                    Value = c.Value,
+                    Text = c.Text,
+                    Selected = c.Value == uniqueModel.ClassroomId.ToString()
+                }).ToList();
+                uniqueModel.AvailableSubjects = availableSubjects.Select(s => new SelectListItem
+                {
+                    Value = s.Value,
+                    Text = s.Text,
+                    Selected = s.Value == uniqueModel.SubjectId.ToString()
+                }).ToList();
+                uniqueModel.AvailableTeachers = availableTeachers.Select(t => new SelectListItem
+                {
+                    Value = t.Value,
+                    Text = t.Text,
+                    Selected = t.Value == uniqueModel.TeacherId
+                }).ToList();
+                break;
+        }
     }
 
-    // Helper method to prepare view model for class schedule editing
-    private void PrepareEditClassScheduleViewModel(EditClassScheduleVM model)
+    // Common validation method for schedule time constraints
+    private bool ValidateScheduleTiming(TimeSpan startTime, TimeSpan endTime, ModelStateDictionary modelState)
     {
-        model.AvailableTerms = db.Terms
-            .Select(t => new SelectListItem
-            {
-                Value = t.Id.ToString(),
-                Text = t.Name,
-                Selected = t.Id == model.TermId
-            })
-            .ToList();
+        bool isValid = true;
 
-        model.AvailableSubjects = db.Subjects
-            .Select(s => new SelectListItem
-            {
-                Value = s.SubjectId.ToString(),
-                Text = $"{s.Name}",
-                Selected = s.SubjectId == model.SubjectId
-            })
-            .ToList();
+        // Validate start time (must start at or after 8:00)
+        if (startTime < new TimeSpan(8, 0, 0))
+        {
+            modelState.AddModelError("", "Schedule must start at or after 8:00 AM.");
+            isValid = false;
+        }
 
-        model.AvailableTeachers = db.Teachers
-            .Where(t => t.Status == "Active")
-            .Select(t => new SelectListItem
-            {
-                Value = t.Id,
-                Text = t.Name,
-                Selected = t.Id == model.TeacherId
-            })
-            .ToList();
-    }
+        // Validate end time (must end by 18:00)
+        if (endTime > new TimeSpan(18, 0, 0))
+        {
+            modelState.AddModelError("", "Schedule must end by 6:00 PM (18:00).");
+            isValid = false;
+        }
 
-    // Helper method for the unique class session view model
-    private void PrepareUniqueClassSessionViewModel(CreateUniqueClassSessionVM model)
-    {
-        model.AvailableClassrooms = db.Classrooms
-            .Where(c => c.Status == "Active")
-            .Select(c => new SelectListItem
-            {
-                Value = c.Id.ToString(),
-                Text = c.GradeCode,
-                Selected = c.Id == model.ClassroomId
-            })
-            .ToList();
+        // Validate schedule duration (must be more than 30 minutes)
+        TimeSpan duration = endTime - startTime;
+        if (duration.TotalMinutes <= 30)
+        {
+            modelState.AddModelError("", "Schedule duration must be more than 30 minutes.");
+            isValid = false;
+        }
 
-        model.AvailableSubjects = db.Subjects
-            .Select(s => new SelectListItem
-            {
-                Value = s.SubjectId.ToString(),
-                Text = $"{s.Name}",
-                Selected = s.SubjectId == model.SubjectId
-            })
-            .ToList();
-
-        model.AvailableTeachers = db.Teachers
-            .Where(t => t.Status == "Active")
-            .Select(t => new SelectListItem
-            {
-                Value = t.Id,
-                Text = t.Name,
-                Selected = t.Id == model.TeacherId
-            })
-            .ToList();
+        return isValid;
     }
 
     // GET: Admin/GetTimetableForWeek
@@ -2631,6 +2698,10 @@ public class AdminController : Controller
         return result;
     }
 
+    //=============================================================================
+    // SESSION MANAGEMENT
+    //=============================================================================
+
     // POST: Admin/CancelSession
     [HttpPost]
     public IActionResult CancelSession(ManageSessionVM model)
@@ -2686,6 +2757,8 @@ public class AdminController : Controller
             return RedirectToAction("ManageSession", new { id = model.SessionId });
         }
     }
+
+    // Session
 
     // GET: Admin/ManageSession/
     public IActionResult ManageSession(int id)
@@ -2752,8 +2825,8 @@ public class AdminController : Controller
                 .AsQueryable();
 
             ViewBag.Date = date;
-            ViewBag.ClassroomId = classroomId;
-            ViewBag.SubjectId = subjectId;
+            ViewBag.ClassroomId = classroomId ?? 0;
+            ViewBag.SubjectId = subjectId ?? 0; //make defeault is all
             ViewBag.TermId = termId;
             ViewBag.ShowCancelled = showCancelled;
 

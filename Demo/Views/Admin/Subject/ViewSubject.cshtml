@@ -1,4 +1,4 @@
-﻿@model List<SubjectVM>
+﻿@model SubjectVM
 
 @{
     ViewData["Title"] = "Subject Management";
@@ -33,20 +33,10 @@
             margin-bottom: 15px;
         }
 
-        .form-label {
-            margin-bottom: 0.5rem;
-        }
-
-        .form-control {
-            margin-bottom: 1rem;
-        }
-
-        .validation-error {
-            color: #dc3545;
-            font-size: 0.875rem;
-            margin-top: -0.75rem;
-            margin-bottom: 0.75rem;
-            display: block;
+        #loader {
+            height: 24px;
+            margin-left: 10px;
+            vertical-align: middle;
         }
     </style>
 }
@@ -69,50 +59,43 @@
         </div>
     }
 
-    <!-- Display validation summary if any errors -->
-    <div id="validationSummary" class="alert alert-danger" style="display:none;">
-        <ul id="validationList"></ul>
-    </div>
-
     <div class="subject-container">
         <!-- Subject Form Section -->
         <div class="subject-form">
-            <h4 class="mb-3">Add/Edit Subject</h4>
+            <h4 class="mb-3">Add Subject</h4>
 
             <div class="tab-content" id="subjectTabsContent">
                 <!-- Subject Tab Content -->
                 <div class="tab-pane fade show active" id="subject-content" role="tabpanel"
                      aria-labelledby="subject-tab">
                     <form id="subjectForm" asp-action="AddSubject" method="post">
-                        <input type="hidden" id="subjectId" name="SubjectId" value="0" />
 
                         <div class="mb-3">
-                            <label for="subjectName" class="form-label">Subject Name</label>
-                            <input type="text" class="form-control" id="subjectName" name="Name" required>
-                            <div class="validation-error" id="nameError"></div>
+                            <label asp-for="Name" class="form-label"></label>
+                            <input asp-for="Name" class="form-control" />
+                            <span asp-validation-for="Name" class="text-danger"></span>
                         </div>
 
                         <div class="mb-3">
-                            <label for="departmentId" class="form-label">Department</label>
-                            <select class="form-select" id="departmentId" name="DepartmentId" required>
+                            <label asp-for="DepartmentId" class="form-label"></label>
+                            <select asp-for="DepartmentId" class="form-select">
                                 <option value="">Select Department</option>
                                 @foreach (var dept in ViewBag.Departments)
                                 {
                                     <option value="@dept.DepartmentId">@dept.Name</option>
                                 }
                             </select>
-                            <div class="validation-error" id="departmentError"></div>
+                            <span asp-validation-for="DepartmentId" class="text-danger"></span>
                         </div>
 
-                        <input type="checkbox" class="form-check-input" id="isActive" name="IsActive" checked hidden>
                         <br>
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary" id="subjectSubmitBtn">
                                 <i class="fas fa-save"></i> Save Subject
                             </button>
-                            <button type="button" class="btn btn-outline-secondary" id="resetSubjectBtn">
+                            <a href="@Url.Action("ViewSubject")" class="btn btn-outline-secondary">
                                 <i class="fas fa-undo"></i> Reset
-                            </button>
+                            </a>
                         </div>
                     </form>
                 </div>
@@ -129,7 +112,7 @@
                     <div class="row">
                         <div class="col-md-6">
                             <div class="stat-card p-3 border rounded">
-                                <h3 class="display-4">@Model.Count</h3>
+                                <h3 class="display-4">@ViewBag.SubjectCount</h3>
                                 <p class="text-muted">Total Subjects</p>
                             </div>
                         </div>
@@ -148,64 +131,27 @@
     <!-- Subject Listing -->
     <div class="subject-table-container">
         <div class="card">
-            <div class="card-header d-flex justify-content-between align-items-center">
-                <h3>Subjects</h3><br>
-                <div class="department-filter">
-                    <select class="form-select form-select-sm" id="filterDepartment">
-                        <option value="">All Departments</option>
-                        @foreach (var dept in ViewBag.Departments)
-                        {
-                            <option value="@dept.DepartmentId">@dept.Name</option>
-                        }
-                    </select>
-                </div>
+            <div class="card-header">
+                <h3>Subjects</h3>
             </div>
             <div class="card-body">
-                <div class="subject-search">
-                    <br>
-                    <input type="text" class="form-control" id="subjectSearch"
-                           placeholder="Search subjects...">
-                </div>
+                <!-- AJAX Search Form -->
+                <form data-ajax="true"
+                      data-ajax-method="get"
+                      data-ajax-update="#subjectListTarget"
+                      data-ajax-loading="#loader"
+                      asp-action="ViewSubject"
+                      class="d-flex align-items-center mb-3">
+                    <div class="flex-grow-1">
+                        <input type="search" name="searchTerm" id="searchTerm" style="padding:5px; border-radius:3px"
+                               class="form-control" placeholder="Search subjects..."
+                               value="@ViewBag.SearchTerm" autofocus data-trim>
+                    </div><br>
 
-                <div class="table-responsive">
-                    <table class="table table-striped">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Department</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="subjectTableBody">
-                            @foreach (var subject in Model)
-                            {
-                                <tr data-id="@subject.SubjectId" data-name="@subject.Name.ToLower()"
-                                    data-department="@subject.DepartmentId">
-                                    <td>@subject.Name</td>
-                                    <td>@subject.DepartmentName</td>
-                                    <td>
-                                        <div class="action-buttons">
-                                            <button type="button" class="btn btn-sm btn-outline-primary edit-subject-btn"
-                                                    data-id="@subject.SubjectId" data-name="@subject.Name"
-                                                    data-department="@subject.DepartmentId" data-active="@subject.IsActive.ToString().ToLower()">
-                                                <i class="fas fa-edit"></i>
-                                            </button>
-                                            <button type="button" class="btn btn-sm btn-outline-danger delete-subject-btn"
-                                                    data-id="@subject.SubjectId" data-name="@subject.Name">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            }
-                            @if (Model == null || !Model.Any())
-                            {
-                                <tr>
-                                    <td colspan="4" class="text-center">No subjects found</td>
-                                </tr>
-                            }
-                        </tbody>
-                    </table>
+                </form>
+
+                <div id="subjectListTarget">
+                    <partial name="_SubjectList" model="ViewBag.Subjects">
                 </div>
             </div>
         </div>
@@ -215,7 +161,6 @@
     <div class="modal fade" id="deleteSubjectModal" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog">
             <div class="modal-content">
-
                 <div class="modal-body">
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     <p>Are you sure you want to delete subject "<span id="deleteSubjectName"></span>"?</p>
@@ -234,4 +179,25 @@
 
 @section Scripts {
     <script src="~/js/adminScript.js" asp-append-version="true"></script>
+    <script>
+        let searchTimer = null;
+
+        $('#searchTerm').on('input', e => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => $(e.target.form).submit(), 500);
+        });
+
+        // Ensure delete subject functionality works with dynamically loaded content
+        $(document).on('click', '.delete-subject-btn', function() {
+            const id = $(this).data('id');
+            const name = $(this).data('name');
+
+            // Set modal values
+            $('#deleteSubjectId').val(id);
+            $('#deleteSubjectName').text(name);
+
+            // Show modal
+            new bootstrap.Modal($('#deleteSubjectModal')).show();
+        });
+    </script>
 }
