@@ -705,90 +705,114 @@ public class TeacherController : Controller
     [HttpPost]
     public IActionResult UpdateAttendance(int sessionId, string studentId, string status, string? remarks)
     {
-        // Get the current teacher's ID from claims
-        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+    try
+    {
+        // Find existing attendance record or create a new one
+        var record = db.AttendanceRecords
+            .FirstOrDefault(ar => ar.StudentId == studentId && ar.ClassSessionId == sessionId);
 
-        if (string.IsNullOrEmpty(teacherId))
-        {
-            return Json(new { success = false, message = "Authentication required" });
-        }
+        var session = db.ClassSessions
+            .Include(cs => cs.Classroom)
+            .Include(cs => cs.Subject)
+            .Include(cs => cs.Teacher)
+            .FirstOrDefault(cs => cs.Id == sessionId);
 
-        // Verify the session belongs to this teacher
-        var session = db.ClassSessions.FirstOrDefault(cs => cs.Id == sessionId && cs.TeacherId == teacherId);
         if (session == null)
         {
-            return Json(new { success = false, message = "Session not found or access denied" });
+            return Json(new { success = false, message = "Session not found" });
         }
 
-        try
+        // Get student for notification purposes
+        var student = db.Students.FirstOrDefault(s => s.Id == studentId);
+        if (student == null)
         {
-            // Find existing attendance record or create new one
-            var attendanceRecord = db.AttendanceRecords
-                .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == studentId);
-
-            if (attendanceRecord == null)
-            {
-                // Create new record
-                attendanceRecord = new AttendanceRecord
-                {
-                    ClassSessionId = sessionId,
-                    StudentId = studentId,
-                    Date = DateTime.Now,
-                    Status = status,
-                    Reason = remarks
-                };
-                db.AttendanceRecords.Add(attendanceRecord);
-            }
-            else
-            {
-                // Update existing record
-                attendanceRecord.Status = status;
-                attendanceRecord.Reason = remarks;
-                attendanceRecord.Date = DateTime.Now;
-            }
-
-            db.SaveChanges();
-            return Json(new { success = true });
+            return Json(new { success = false, message = "Student not found" });
         }
-        catch (Exception ex)
+
+        if (record == null)
         {
-            return Json(new { success = false, message = $"Error: {ex.Message}" });
+            // Create new attendance record
+            record = new AttendanceRecord
+            {
+                ClassSessionId = sessionId,
+                StudentId = studentId,
+                Date = DateTime.Now,
+                Status = status,
+                Reason = remarks
+            };
+            db.AttendanceRecords.Add(record);
         }
+        else
+        {
+            // Update existing record
+            record.Status = status;
+            record.Reason = remarks;
+            record.Date = DateTime.Now;
+        }
+
+        db.SaveChanges();
+
+        // Check if student is marked as late and has a parent email
+        if (status == "Late" && !string.IsNullOrEmpty(student.ParentEmail))
+        {
+            // Send email notification to parent
+            hp.SendLateAttendanceEmail(
+                student.ParentEmail,
+                student.Name,
+                session.Classroom.GradeCode,
+                session.Subject.Name,
+                session.SessionDate,
+                session.Teacher.Name
+            );
+        }
+
+        return Json(new { success = true, status = status, timeRecorded = DateTime.Now.ToString("h:mm tt") });
+    }
+    catch (Exception ex)
+    {
+        return Json(new { success = false, message = $"Error: {ex.Message}" });
+    }
     }
 
     // POST: Teacher/BulkUpdateAttendance
     [HttpPost]
     public IActionResult BulkUpdateAttendance(int sessionId, List<StudentAttendanceVM> students)
     {
-        // Get the current teacher's ID from claims
-        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-
-        if (string.IsNullOrEmpty(teacherId))
-        {
-            TempData["Error"] = "Authentication required";
-            return RedirectToAction("ManageAttendance");
-        }
-
-        // Verify the session belongs to this teacher
-        var session = db.ClassSessions.FirstOrDefault(cs => cs.Id == sessionId && cs.TeacherId == teacherId);
-        if (session == null)
-        {
-            TempData["Error"] = "Session not found or access denied";
-            return RedirectToAction("ManageAttendance");
-        }
-
         try
         {
+            if (students == null || !students.Any())
+            {
+                TempData["Error"] = "No attendance data received.";
+                return RedirectToAction("AttendanceManagement", new { id = sessionId });
+            }
+
+            var session = db.ClassSessions
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Teacher)
+                .FirstOrDefault(cs => cs.Id == sessionId);
+
+            if (session == null)
+            {
+                TempData["Error"] = "Session not found.";
+                return RedirectToAction("SessionList");
+            }
+
+            int updatedCount = 0;
+
             foreach (var student in students)
             {
-                // Find existing attendance record or create new one
-                var attendanceRecord = db.AttendanceRecords
-                    .FirstOrDefault(ar => ar.ClassSessionId == sessionId && ar.StudentId == student.StudentId);
+                // Find student for email notification purposes
+                var studentInfo = db.Students.FirstOrDefault(s => s.Id == student.StudentId);
 
-                if (attendanceRecord == null)
+                // Find existing attendance record
+                var record = db.AttendanceRecords
+                    .FirstOrDefault(ar => ar.StudentId == student.StudentId && ar.ClassSessionId == sessionId);
+
+                if (record == null)
                 {
                     // Create new record
-                    attendanceRecord = new AttendanceRecord
+                    record = new AttendanceRecord
                     {
                         ClassSessionId = sessionId,
                         StudentId = student.StudentId,
@@ -796,19 +820,38 @@ public class TeacherController : Controller
                         Status = student.AttendanceStatus,
                         Reason = student.Remarks
                     };
-                    db.AttendanceRecords.Add(attendanceRecord);
+                    db.AttendanceRecords.Add(record);
                 }
                 else
                 {
+                    // Check if status is changing to Late
+                    bool becomingLate = record.Status != "Late" && student.AttendanceStatus == "Late";
+
                     // Update existing record
-                    attendanceRecord.Status = student.AttendanceStatus;
-                    attendanceRecord.Reason = student.Remarks;
-                    attendanceRecord.Date = DateTime.Now;
+                    record.Status = student.AttendanceStatus;
+                    record.Reason = student.Remarks;
+                    record.Date = DateTime.Now;
+
+                    // If status is changing to Late and student has parent email, send notification
+                    if (becomingLate && studentInfo != null && !string.IsNullOrEmpty(studentInfo.ParentEmail))
+                    {
+                        hp.SendLateAttendanceEmail(
+                            studentInfo.ParentEmail,
+                            studentInfo.Name,
+                            session.Classroom.GradeCode,
+                            session.Subject.Name,
+                            session.SessionDate,
+                            session.Teacher.Name
+                        );
+                    }
                 }
+
+                updatedCount++;
             }
 
             db.SaveChanges();
-            TempData["Success"] = "Attendance records updated successfully";
+
+            TempData["Success"] = $"Successfully updated attendance for {updatedCount} students.";
             return RedirectToAction("SessionAttendance", new { id = sessionId });
         }
         catch (Exception ex)

@@ -1183,7 +1183,7 @@ public class AdminController : Controller
         }
     }
 
-    // In AddStudentsToClass method (around line 1935)
+    // GET: Admin/AddStudentsToClass
     public IActionResult AddStudentsToClass(int id)
     {
         // Get the classroom
@@ -2295,8 +2295,6 @@ public class AdminController : Controller
                             }
                         }
 
-                    }
-
                     db.SaveChanges();
                 }
 
@@ -2311,6 +2309,15 @@ public class AdminController : Controller
 
         PrepareScheduleViewModel(model);
         return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
+    }
+
+    // Helper method to find the next date with a specific day of week
+    private DateTime GetNextDateWithDayOfWeek(DateTime fromDate, DayOfWeek targetDay)
+    {
+        int daysToAdd = ((int)targetDay - (int)fromDate.DayOfWeek + 7) % 7;
+        if (daysToAdd == 0)
+            return fromDate;
+        return fromDate.AddDays(daysToAdd);
     }
 
     // POST: Admin/DeleteClassSchedule
@@ -2778,6 +2785,12 @@ public class AdminController : Controller
 
         // Pass the term ID for use in navigation
         ViewBag.TermId = session.ClassSchedule.TermId;
+
+        // Get only active subjects for the dropdown
+        ViewBag.ActiveSubjects = db.Subjects
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.Name)
+            .ToList();
 
         var viewModel = new ManageSessionVM
         {

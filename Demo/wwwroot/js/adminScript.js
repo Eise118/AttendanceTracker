@@ -41,16 +41,16 @@ function showNotification(message, type = 'info') {
 }
 
 // Show error message
-function showErrorMessage(message) {
-    const alertHtml = `
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            ${message}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    `;
+//function showErrorMessage(message) {
+//    const alertHtml = `
+//        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+//            ${message}
+//            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+//        </div>
+//    `;
 
-    $('#alertContainer').html(alertHtml);
-}
+//    $('#alertContainer').html(alertHtml);
+//}
 
 // Load students via AJAX
 function loadStudentsByGradeAndStream(grade, stream, gradeCode, usePartialView = true) {
@@ -211,7 +211,7 @@ function initAddStudentsPage() {
     console.log('Initializing Add Students page');
 
     // Variable to hold timeout for search debouncing
-    let searchTimeout;
+    //let searchTimeout;
 
     // Function to load students with current filters
     function loadFilteredStudents() {
@@ -247,10 +247,10 @@ function initAddStudentsPage() {
     }
 
     // Debounced search input handling
-    $('#studentSearch').on('keyup', function () {
-        clearTimeout(searchTimeout);
-        searchTimeout = setTimeout(loadFilteredStudents, 300); // Wait 300ms before searching
-    });
+    //$('#studentSearch').on('keyup', function () {
+    //    clearTimeout(searchTimeout);
+    //    searchTimeout = setTimeout(loadFilteredStudents, 300); // Wait 300ms before searching
+    //});
 
     // Grade filter change triggers immediate search
     $('#gradeFilter').on('change', loadFilteredStudents);
