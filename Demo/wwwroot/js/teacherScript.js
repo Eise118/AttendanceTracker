@@ -329,7 +329,7 @@ function initSessionAttendance() {
         });
     });
 
-    // Real-time attendance status update - use on() instead of change()
+    // Real-time attendance status update - use on() 
     $(document).on('change', '.attendance-status, .attendance-reason', function () {
         var $this = $(this);
         var studentId = $this.data('student-id');
@@ -750,38 +750,38 @@ $(function () {
     console.log('Teacher features loaded');
 });
 
-// Function to format and display term dates
-function initTermDatesDisplay() {
-    console.log("Initializing term dates display...");
+//// Function to format and display term dates
+//function initTermDatesDisplay() {
+//    console.log("Initializing term dates display...");
 
-    // Look for term columns in the schedule table
-    $('.term-column').each(function () {
-        const termText = $(this).text().trim();
+//    // Look for term columns in the schedule table
+//    $('.term-column').each(function () {
+//        const termText = $(this).text().trim();
 
-        // Check if the term text matches a pattern like 
-        if (termText && termText.match(/\w+ \d{4}/)) {
-            // Add the formatted date display element
-            $(this).append('<br><small class="text-muted term-date-format"></small>');
+//        // Check if the term text matches a pattern like 
+//        if (termText && termText.match(/\w+ \d{4}/)) {
+//            // Add the formatted date display element
+//            $(this).append('<br><small class="text-muted term-date-format"></small>');
 
-            // Use AJAX to get term dates based on term name
-            $.ajax({
-                url: '/Teacher/GetTermDates',
-                type: 'GET',
-                data: { termName: termText },
-                success: function (response) {
-                    if (response && response.success) {
-                        // Format: "Sep 1 - Dec 20, 2025"
-                        const formattedDate = `${response.startDate} - ${response.endDate}`;
-                        $(this).find('.term-date-format').text(formattedDate);
-                    }
-                }.bind(this),
-                error: function () {
-                    console.log("Failed to get term dates for", termText);
-                }
-            });
-        }
-    });
-}
+//            // Use AJAX to get term dates based on term name
+//            $.ajax({
+//                url: '/Teacher/GetTermDates',
+//                type: 'GET',
+//                data: { termName: termText },
+//                success: function (response) {
+//                    if (response && response.success) {
+//                        // Format: "Sep 1 - Dec 20, 2025"
+//                        const formattedDate = `${response.startDate} - ${response.endDate}`;
+//                        $(this).find('.term-date-format').text(formattedDate);
+//                    }
+//                }.bind(this),
+//                error: function () {
+//                    console.log("Failed to get term dates for", termText);
+//                }
+//            });
+//        }
+//    });
+//}
 
 // ==================== Session Attendance Chart ====================
 

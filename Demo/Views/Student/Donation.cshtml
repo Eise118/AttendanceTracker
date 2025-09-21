@@ -1,0 +1,55 @@
+﻿@model DonationVM
+
+@{
+	ViewBag.Title = "Make a Donation";
+}
+
+@section head {
+    <style>
+
+        .mb-3{
+            background: #f8f9fa;
+			padding: 15px;
+			border-radius: 5px;
+            width:300px;
+        }
+        .form-control{
+            margin-bottom:5px;
+        }
+        .form-label{
+            margin-bottom: 3px;
+        }
+        .btn-primary{
+            margin-top:20px;
+            border-color: #007bff;
+		}
+    </style>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+@if (TempData["Info"] != null)
+{
+    <div class="alert alert-info">@TempData["Info"]</div>
+}
+
+<div class=content>
+    <form asp-action="Donation" method="post" novalidate>
+
+        <div class="mb-3">
+            <label asp-for="Email" class="form-label"></label>
+            <input asp-for="Email" class="form-control" readonly/>
+            <span asp-validation-for="Email" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Amount" class="form-label">Amount (MYR)</label>
+            <input asp-for="Amount" class="form-control" type="number" step="0.01" min="1" />
+            <span asp-validation-for="Amount" class="text-danger"></span>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Checkout</button>
+    </form>
+</div>

@@ -35,8 +35,6 @@
                         </span>
                     </div>
 
-                        // Resolve current user's profile image using DB.User.PhotoPath.
-                        // Fall back to icon placeholder when PhotoPath is null/empty or file not present.
                         var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
                         var timestamp = DateTime.Now.Ticks; // Add timestamp for cache-busting
                         string photoUrl = Url.Content("~/images/icon/profile-placeholder.png");
@@ -99,6 +97,7 @@
                             <a href="/Student/ViewAttendance" class="nav-item">View Attendance</a>
                             <a href="/Student/ViewClasses" class="nav-item">View Classes</a>
                             <a href="/Student/MarkAttendance" class="nav-item">Mark Attendance</a>
+                            <a href="/Student/Donation" class="nav-item"> Do Donation</a>
                         }
                         else if (User.IsInRole("Teacher"))
                         {

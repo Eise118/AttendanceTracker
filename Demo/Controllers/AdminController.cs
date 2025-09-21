@@ -2295,11 +2295,12 @@ public class AdminController : Controller
                             }
                         }
 
-                    db.SaveChanges();
-                }
+                        db.SaveChanges();
+                    }
 
-                TempData["Success"] = "Class schedule and associated sessions updated successfully.";
-                return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
+                    TempData["Success"] = "Class schedule and associated sessions updated successfully.";
+                    return RedirectToAction("ClassroomDetails", new { id = model.ClassroomId });
+                }
             }
             catch (Exception ex)
             {
@@ -2786,9 +2787,7 @@ public class AdminController : Controller
         // Pass the term ID for use in navigation
         ViewBag.TermId = session.ClassSchedule.TermId;
 
-        // Get only active subjects for the dropdown
         ViewBag.ActiveSubjects = db.Subjects
-            .Where(s => s.IsActive)
             .OrderBy(s => s.Name)
             .ToList();
 

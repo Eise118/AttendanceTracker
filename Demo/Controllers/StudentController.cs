@@ -1,11 +1,16 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using Demo.Models;
+using Demo.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Demo.Models;
-using Demo.Services;
+using Microsoft.Extensions.Configuration.UserSecrets;
+using Stripe.Checkout;
+using Stripe.Climate;
+using Stripe.Terminal;
 using System.Security.Claims;
 using X.PagedList;
 using X.PagedList.Extensions;
+
 
 namespace Demo.Controllers;
 
@@ -27,10 +32,10 @@ public class StudentController : Controller
     public IActionResult ViewClasses()
     {
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
+        //if (string.IsNullOrEmpty(studentId))
+        //{
+        //    return RedirectToAction("Login", "Account");
+        //}
 
         var classroomVMs = db.Classrooms
             .Include(c => c.ClassSessions)
@@ -92,16 +97,16 @@ public class StudentController : Controller
     [ValidateAntiForgeryToken]
     public IActionResult MarkAttendance(MarkAttendanceVM model)
     {
-        if (!ModelState.IsValid)
-        {
-            return View(model);
-        }
+        //if (!ModelState.IsValid)
+        //{
+        //    return View(model);
+        //}
 
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
+        //if (string.IsNullOrEmpty(studentId))
+        //{
+        //    return RedirectToAction("Login", "Account");
+        //}
 
         // Find a class session with this code
         var session = db.ClassSessions
@@ -165,10 +170,10 @@ public class StudentController : Controller
     public IActionResult ViewAttendance(string date = null, string subject = "all", string status = "all", int page = 1)
     {
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(studentId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
+        //if (string.IsNullOrEmpty(studentId))
+        //{
+        //    return RedirectToAction("Login", "Account");
+        //}
 
         // Get all classrooms the student is enrolled in
         var classrooms = db.ClassroomStudents
@@ -355,7 +360,6 @@ public class StudentController : Controller
                 SubjectName = ar.ClassSession.Subject.Name,
                 GradeCode = ar.ClassSession.Classroom.GradeCode,
                 TeacherName = ar.ClassSession.Teacher.Name,
-                // Fix the TimeSpan formatting issue with a safer approach
                 SessionPeriod = $"{ar.ClassSession.ClassSchedule.StartTime.Hours:D2}:{ar.ClassSession.ClassSchedule.StartTime.Minutes:D2} - " +
                                 $"{ar.ClassSession.ClassSchedule.EndTime.Hours:D2}:{ar.ClassSession.ClassSchedule.EndTime.Minutes:D2}"
             })
@@ -421,14 +425,14 @@ public class StudentController : Controller
     {
         try
         {
-            if (string.IsNullOrEmpty(studentId))
-            {
-                studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-                if (string.IsNullOrEmpty(studentId))
-                {
-                    return Content("<tr><td colspan='5' class='text-center'>Student ID not found</td></tr>", "text/html");
-                }
-            }
+            //if (string.IsNullOrEmpty(studentId))
+            //{
+            //    studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            //    if (string.IsNullOrEmpty(studentId))
+            //    {
+            //        return Content("<tr><td colspan='5' class='text-center'>Student ID not found</td></tr>", "text/html");
+            //    }
+            //}
 
             DateOnly startDate;
             if (!DateOnly.TryParse(weekStartDate, out startDate))
@@ -513,5 +517,126 @@ public class StudentController : Controller
         {
             return Content($"<tr><td colspan='5' class='text-danger'>Error loading schedule: {ex.Message}</td></tr>", "text/html");
         }
+    }
+
+    // GET: Student/Donation
+    [HttpGet]
+    public IActionResult Donation()
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var user = db.Users.FirstOrDefault(u => u.Id == userId);
+
+        var model = new DonationVM
+        {
+            Email = user?.Email 
+        };
+
+        return View(model);
+    }
+
+    // POST: Student/Donation
+    [HttpPost]
+    public IActionResult Donation(DonationVM model)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+
+        var donation = new Donation
+        {
+            UserId = userId,
+            Email = model.Email,
+            Amount = model.Amount,
+            Date = model.Date,
+            Paid = false
+        };
+        db.Donations.Add(donation);
+
+        db.SaveChanges();
+
+        return Payment(donation.Id);
+    }
+
+    public IActionResult Payment(int id)
+    { 
+        var donation = db.Donations
+                       .FirstOrDefault(d => d.Id == id && d.Paid == false);
+
+        if(donation.Amount < 2 || donation.Amount > 10000)
+        {
+            TempData["Error"] = "Donation must be at least RM 2.00 and not more than RM 10,000.";
+            return RedirectToAction("Cancel", new { id = donation.Id });
+        }
+
+        var domain = Url.Action("", "", null, "https");
+
+        var lineItems = new List<SessionLineItemOptions>
+        {
+            new()
+            {
+                PriceData = new()
+                {
+                    ProductData = new()
+                    {
+                        Name = $"Total Donation Amount for #{donation.Id}",
+                    },
+                    Currency = "myr",
+                    UnitAmount = Convert.ToInt64( donation.Amount * 100),
+                },
+                Quantity = 1,
+            },
+        };
+
+        var options = new SessionCreateOptions
+        {
+            Mode = "payment",
+            SuccessUrl = domain + "Student/Success?sessionId={CHECKOUT_SESSION_ID}",
+            CancelUrl = domain + "Student/Cancel",
+            CustomerEmail = donation.Email,
+            ClientReferenceId = donation.Id.ToString(),
+            LineItems = lineItems,
+        };
+
+        var session = new SessionService().Create(options);
+
+        // TODO: Redirect to Stripe checkout page
+        return Redirect(session.Url);
+
+    }
+
+    public IActionResult Cancel(int id)
+    {
+
+        //var donation = db.Donations.FirstOrDefault(d => d.Id == id);
+
+        //if (donation != null)
+        //{
+        //    donation.Paid = "Failed";
+        //    donation.Date = DateTime.UtcNow; // optional, if you track update time
+        //    db.SaveChanges();
+        //}
+
+        TempData["Error"] = "Your donation was cancelled.";
+        return View();
+    }
+
+    public IActionResult Success(string? sessionId)
+    {
+
+        if (sessionId != null && Request.Headers.Referer == "https://checkout.stripe.com/")
+        {
+            var session = new SessionService().Get(sessionId);
+            var id = int.Parse(session.ClientReferenceId);
+            var donation = db.Donations.Find(id);
+
+            if (donation!= null)
+            {
+                donation.Paid = true;
+                db.SaveChanges();
+            }
+
+            return RedirectToAction("Success");
+        }
+
+        return View();
     }
 }

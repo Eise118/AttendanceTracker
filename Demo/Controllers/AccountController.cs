@@ -4,8 +4,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Authentication.Cookies;
-using Microsoft.AspNetCore.Authentication;
+//using Microsoft.AspNetCore.Authentication.Cookies;
+//using Microsoft.AspNetCore.Authentication;
 using System.Net;
 using System.Net.Mail;
 
@@ -287,7 +287,7 @@ public class AccountController : Controller
     {
         var vm = new UpdatePasswordVM();
 
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (!string.IsNullOrEmpty(userId))
         {
             var user = db.Users.Find(userId);
@@ -301,7 +301,7 @@ public class AccountController : Controller
     [HttpPost]
     public IActionResult UpdatePassword(UpdatePasswordVM vm)
     {
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         var user = userId == null ? null : db.Users.Find(userId);
 
         // Validate minimum password length
@@ -346,39 +346,39 @@ public class AccountController : Controller
         return View(vm);
     }
 
-    // GET: Account/ResetPassword(new)
-    public IActionResult ResetPassword()
-    {
-        return View();
-    }
+    //// GET: Account/ResetPassword(new)
+    //public IActionResult ResetPassword()
+    //{
+    //    return View();
+    //}
 
-    // POST: Account/ResetPassword
-    [HttpPost]
-    public IActionResult ResetPassword(ResetPasswordVM vm)
-    {
-        // Validate incoming model first
-        if (!ModelState.IsValid)
-            return View(vm);
+    //// POST: Account/ResetPassword
+    //[HttpPost]
+    //public IActionResult ResetPassword(ResetPasswordVM vm)
+    //{
+    //    // Validate incoming model first
+    //    if (!ModelState.IsValid)
+    //        return View(vm);
 
-        // Find user by email (Email is not the PK so don't use Find)
-        var u = db.Users.FirstOrDefault(x => x.Email == vm.Email);
-        if (u == null)
-        {
-            // Attach error to the Email field so it's shown next to the input
-            ModelState.AddModelError("Email", "Email not found.");
-            return View(vm);
-        }
+    //    // Find user by email (Email is not the PK so don't use Find)
+    //    var u = db.Users.FirstOrDefault(x => x.Email == vm.Email);
+    //    if (u == null)
+    //    {
+    //        // Attach error to the Email field so it's shown next to the input
+    //        ModelState.AddModelError("Email", "Email not found.");
+    //        return View(vm);
+    //    }
 
-        // Generate and save new password
-        string password = hp.RandomPassword();
-        u.Hash = hp.HashPassword(password);
-        db.SaveChanges();
+    //    // Generate and save new password
+    //    string password = hp.RandomPassword();
+    //    u.Hash = hp.HashPassword(password);
+    //    db.SaveChanges();
 
-        // TODO: send reset password email to u.Email
+    //    // TODO: send reset password email to u.Email
 
-        TempData["Info"] = $"Password reset to <b>{password}</b>.";
-        return RedirectToAction("Login", "Account");
-    }
+    //    TempData["Info"] = $"Password reset to <b>{password}</b>.";
+    //    return RedirectToAction("Login", "Account");
+    //}
 
     // GET: Account/ForgotPassword(new)
     [HttpGet]
@@ -393,7 +393,7 @@ public class AccountController : Controller
     public IActionResult ManageProfile()
     {
         // Get userId from claims
-        var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         User user = null;
 
         if (!string.IsNullOrEmpty(userId))
@@ -401,11 +401,11 @@ public class AccountController : Controller
             user = db.Users.Find(userId);
         }
 
-        if (user == null)
-        {
-            TempData["Error"] = "User not found. Please log in again.";
-            return RedirectToAction("Login");
-        }
+        //if (user == null)
+        //{
+        //    TempData["Error"] = "User not found. Please log in again.";
+        //    return RedirectToAction("Login");
+        //}
 
         // Create the base view model with common properties
         var vm = new UpdateProfileVM
@@ -483,14 +483,14 @@ public class AccountController : Controller
             }
 
             // Get user by Id from claims
-            var userId = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             var user = db.Users.Find(userId);
 
-            if (user == null)
-            {
-                TempData["Error"] = "User not found. Please log in again.";
-                return RedirectToAction("Login");
-            }
+            //if (user == null)
+            //{
+            //    TempData["Error"] = "User not found. Please log in again.";
+            //    return RedirectToAction("Login");
+            //}
 
             // Update common properties
             user.Phone = vm.Phone;

@@ -214,6 +214,38 @@ namespace Demo.Migrations
                     b.ToTable("Departments");
                 });
 
+            modelBuilder.Entity("Demo.Models.Donation", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Paid")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Donations");
+                });
+
             modelBuilder.Entity("Demo.Models.PasswordResetToken", b =>
                 {
                     b.Property<int>("Id")
@@ -503,6 +535,17 @@ namespace Demo.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("Demo.Models.Donation", b =>
+                {
+                    b.HasOne("Demo.Models.Student", "Student")
+                        .WithMany("Donations")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("Demo.Models.Subject", b =>
                 {
                     b.HasOne("Demo.Models.Department", "Department")
@@ -551,6 +594,8 @@ namespace Demo.Migrations
             modelBuilder.Entity("Demo.Models.Student", b =>
                 {
                     b.Navigation("ClassroomStudents");
+
+                    b.Navigation("Donations");
                 });
 
             modelBuilder.Entity("Demo.Models.Teacher", b =>

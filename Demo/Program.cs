@@ -1,6 +1,7 @@
 global using Demo;
 global using Demo.Models;
 using Demo.Services;
+using Stripe;
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSqlServer<DB>($@"
@@ -8,20 +9,12 @@ builder.Services.AddSqlServer<DB>($@"
     AttachDbFilename={builder.Environment.ContentRootPath}\DB.mdf;
 ");
 
-//builder.Services.AddSession(options => {
-//    options.IdleTimeout = TimeSpan.FromMinutes(30);
-//    options.Cookie.HttpOnly = true;
-//    options.Cookie.IsEssential = true;
-//    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-//    options.Cookie.SameSite = SameSiteMode.Strict;
-//});
-
 //Add authentication 
 builder.Services.AddAuthentication()
     .AddCookie(options => {
         options.Cookie.HttpOnly = true;
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
-        options.Cookie.SameSite = SameSiteMode.Strict;
+        options.Cookie.SameSite = SameSiteMode.Lax;
 
         // Session management
         options.ExpireTimeSpan = TimeSpan.FromHours(2);
@@ -47,9 +40,10 @@ builder.Services.AddScoped<Helper>(provider => new Helper(
 // Add attendance codes dictionary as a singleton service
 builder.Services.AddScoped<AttendanceCodeService>();
 
+StripeConfiguration.ApiKey = builder.Configuration["Stripe:SK"];
+
 var app = builder.Build();
 app.UseHttpsRedirection();
-
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthentication();

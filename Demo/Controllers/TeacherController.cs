@@ -35,10 +35,6 @@ public class TeacherController : Controller
         try
         {
             var teacherId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (string.IsNullOrEmpty(teacherId))
-            {
-                return RedirectToAction("Login", "Account");
-            }
 
             // Get current teacher info for display
             var teacher = db.Teachers.FirstOrDefault(t => t.Id == teacherId);
@@ -342,11 +338,6 @@ public class TeacherController : Controller
         // Get the current teacher's ID from claims
         var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        if (string.IsNullOrEmpty(teacherId))
-        {
-            return RedirectToAction("Login", "Account");
-        }
-
         // Get current and upcoming sessions for this teacher
         var today = DateOnly.FromDateTime(DateTime.Now);
         var now = DateTime.Now.TimeOfDay;
@@ -388,7 +379,7 @@ public class TeacherController : Controller
             })
             .OrderBy(s => s.SessionDate)
             .ThenBy(s => s.StartTime)
-            .Take(12) // Show only the next 12 sessions - adjust this number as needed
+            .Take(12) // Show only the next 12 sessions 
             .ToList();
 
         // Create the view model with these sessions
@@ -705,73 +696,73 @@ public class TeacherController : Controller
     [HttpPost]
     public IActionResult UpdateAttendance(int sessionId, string studentId, string status, string? remarks)
     {
-    try
-    {
-        // Find existing attendance record or create a new one
-        var record = db.AttendanceRecords
-            .FirstOrDefault(ar => ar.StudentId == studentId && ar.ClassSessionId == sessionId);
-
-        var session = db.ClassSessions
-            .Include(cs => cs.Classroom)
-            .Include(cs => cs.Subject)
-            .Include(cs => cs.Teacher)
-            .FirstOrDefault(cs => cs.Id == sessionId);
-
-        if (session == null)
+        try
         {
-            return Json(new { success = false, message = "Session not found" });
-        }
+            // Find existing attendance record or create a new one
+            var record = db.AttendanceRecords
+                .FirstOrDefault(ar => ar.StudentId == studentId && ar.ClassSessionId == sessionId);
 
-        // Get student for notification purposes
-        var student = db.Students.FirstOrDefault(s => s.Id == studentId);
-        if (student == null)
-        {
-            return Json(new { success = false, message = "Student not found" });
-        }
+            var session = db.ClassSessions
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Teacher)
+                .FirstOrDefault(cs => cs.Id == sessionId);
 
-        if (record == null)
-        {
-            // Create new attendance record
-            record = new AttendanceRecord
+            if (session == null)
             {
-                ClassSessionId = sessionId,
-                StudentId = studentId,
-                Date = DateTime.Now,
-                Status = status,
-                Reason = remarks
-            };
-            db.AttendanceRecords.Add(record);
+                return Json(new { success = false, message = "Session not found" });
+            }
+
+            // Get student for notification purposes
+            var student = db.Students.FirstOrDefault(s => s.Id == studentId);
+            if (student == null)
+            {
+                return Json(new { success = false, message = "Student not found" });
+            }
+
+            if (record == null)
+            {
+                // Create new attendance record
+                record = new AttendanceRecord
+                {
+                    ClassSessionId = sessionId,
+                    StudentId = studentId,
+                    Date = DateTime.Now,
+                    Status = status,
+                    Reason = remarks
+                };
+                db.AttendanceRecords.Add(record);
+            }
+            else
+            {
+                // Update existing record
+                record.Status = status;
+                record.Reason = remarks;
+                record.Date = DateTime.Now;
+            }
+
+            db.SaveChanges();
+
+            // Check if student is marked as late and has a parent email
+            if (status == "Late" && !string.IsNullOrEmpty(student.ParentEmail))
+            {
+                // Send email notification to parent
+                hp.SendLateAttendanceEmail(
+                    student.ParentEmail,
+                    student.Name,
+                    session.Classroom.GradeCode,
+                    session.Subject.Name,
+                    session.SessionDate,
+                    session.Teacher.Name
+                );
+            }
+
+            return Json(new { success = true, status = status, timeRecorded = DateTime.Now.ToString("h:mm tt") });
         }
-        else
+        catch (Exception ex)
         {
-            // Update existing record
-            record.Status = status;
-            record.Reason = remarks;
-            record.Date = DateTime.Now;
+            return Json(new { success = false, message = $"Error: {ex.Message}" });
         }
-
-        db.SaveChanges();
-
-        // Check if student is marked as late and has a parent email
-        if (status == "Late" && !string.IsNullOrEmpty(student.ParentEmail))
-        {
-            // Send email notification to parent
-            hp.SendLateAttendanceEmail(
-                student.ParentEmail,
-                student.Name,
-                session.Classroom.GradeCode,
-                session.Subject.Name,
-                session.SessionDate,
-                session.Teacher.Name
-            );
-        }
-
-        return Json(new { success = true, status = status, timeRecorded = DateTime.Now.ToString("h:mm tt") });
-    }
-    catch (Exception ex)
-    {
-        return Json(new { success = false, message = $"Error: {ex.Message}" });
-    }
     }
 
     // POST: Teacher/BulkUpdateAttendance

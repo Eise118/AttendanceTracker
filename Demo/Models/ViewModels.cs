@@ -725,16 +725,20 @@ public class ManageAttendanceVM
     public bool IsSessionActive => SessionDate == DateOnly.FromDateTime(DateTime.Now) &&
                                   DateTime.Now.TimeOfDay >= StartTime &&
                                   DateTime.Now.TimeOfDay <= EndTime;
+    public bool ShowPhotos { get; set; } = false;
 }
 
 public class StudentAttendanceVM
 {
     public string StudentId { get; set; } = "";
     public string Name { get; set; } = "";
+    public string? PhotoURL { get; set; } // Add photo URL property
     public string AttendanceStatus { get; set; } = "Absent";
     public DateTime? TimeRecorded { get; set; }
     public string? Remarks { get; set; }
     public bool IsEditable { get; set; } = true;
+    public bool ShowPhoto { get; set; } = false; 
+
 }
 
 public class CheckAttendanceVM
@@ -754,4 +758,27 @@ public class AttendanceDetailsVM
     public string SubjectName { get; set; } = "";
     public List<StudentAttendanceVM> Students { get; set; } = [];
     public Dictionary<string, int> Stats { get; set; } = [];
+}
+
+// =================== DONATION ====================
+
+public class DonationVM
+{
+    [Required]
+    public int Id { get; set; }
+
+    [Required]
+    public string UserId { get; set; }
+
+    [Required]
+    [EmailAddress(ErrorMessage = "Invalid Email Address.")]
+    [StringLength(100)]
+    public string Email { get; set; }
+
+    [Required]
+    [Range(1, 10000, ErrorMessage = "Amount must be between 1 and 10,000.")]
+    public decimal Amount { get; set; }
+
+    public DateTime Date { get; set; } = DateTime.UtcNow;
+
 }

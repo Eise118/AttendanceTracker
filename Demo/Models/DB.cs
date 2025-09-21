@@ -20,9 +20,10 @@ public class DB : DbContext
     public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
     public DbSet<Term> Terms { get; set; }
     public DbSet<Department> Departments { get; set; } // Add this line
-
     public DbSet<ClassSchedule> ClassSchedules { get; set; }
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
+
+    public DbSet<Donation> Donations { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -100,6 +101,12 @@ public class DB : DbContext
             .WithMany()
             .HasForeignKey(cs => cs.TeacherId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Donation>()
+            .HasOne(d => d.Student)
+            .WithMany(s => s.Donations)
+            .HasForeignKey(d => d.UserId)
+            .OnDelete(DeleteBehavior.Restrict); 
     }
 }
 
@@ -133,6 +140,7 @@ public class Student : User
     public DateOnly EnrollmentDate { get; set; }
 
     public List<ClassroomStudent> ClassroomStudents { get; set; } = [];
+    public List<Donation> Donations { get; set; } = [];
 }
 
 public class Teacher : User
@@ -287,3 +295,17 @@ public class PasswordResetToken
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
+
+public class Donation
+{
+    [Key]
+    public int Id { get; set; }
+    public string UserId { get; set; }
+    public string Email { get; set; }
+    public decimal Amount { get; set; }
+
+    public DateTime Date { get; set; }
+
+    public bool Paid { get; set; }
+    public Student Student { get; set; }
+ }

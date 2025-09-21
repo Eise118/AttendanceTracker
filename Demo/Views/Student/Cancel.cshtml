@@ -1,0 +1,15 @@
+﻿@{
+    ViewBag.Title = "Payment Cancel";
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">
+        @TempData["Error"]
+    </div>
+}
+
+<p>
+    Payment canceled.
+    <button data-get="/Student/Donation">Back to Donatoin Page</button>
+</p>
