@@ -38,20 +38,19 @@
     margin-bottom: 20px;
 }
 
-    .admin-search input {
-        padding: 12px 15px 12px 40px;
-        border-radius: 8px;
-        border: 1px solid var(--gray);
-        width: 100%;
-        font-size: 16px;
-        transition: all 0.3s;
-    }
+.admin-search input {
+    padding: 12px 15px 12px 40px;
+    border-radius: 8px;
+    border: 1px solid var(--gray);
+    font-size: 16px;
+    transition: all 0.3s;
+}
 
-        .admin-search input:focus {
-            border-color: var(--admin-primary);
-            box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
-            outline: none;
-        }
+.admin-search input:focus {
+    border-color: var(--admin-primary);
+    box-shadow: 0 0 0 3px rgba(52, 152, 219, 0.2);
+    outline: none;
+}
 
 
 /* Admin Tables */
@@ -124,18 +123,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 6px 12px;
+    padding: 6px 16px;
     font-size: 14px;
     border-radius: 6px;
     transition: all 0.2s;
     border: none;
     cursor: pointer;
     text-decoration: none;
+    gap:7px;
 }
-
-    .admin-btn i {
-        margin-right: 5px;
-    }
 
 .admin-btn-primary {
     background-color: var(--admin-primary);
@@ -162,6 +158,15 @@
 
     .admin-btn-info:hover {
         background-color: #2c3e50;
+    }
+
+.admin-btn-delete {
+    background-color: var(--admin-danger);
+    color: white;
+}
+
+    .admin-btn-delete:hover {
+        background-color: #ba0b0b;
     }
 
 .admin-btn-outline {

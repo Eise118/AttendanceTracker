@@ -5,7 +5,6 @@
 
 <div class="admin-header d-flex justify-content-between align-items-center">
     <div>
-        <h1 class="admin-title">Teacher Registration</h1>
         <p class="text-muted mb-0">Create a new teacher account</p>
     </div>
     <div class="admin-actions">
@@ -16,10 +15,9 @@
 </div>
 
 <form class="form" method="post" enctype="multipart/form-data">
-    <div asp-validation-summary="All" class="text-danger"></div>
 
     <label asp-for="Id">User ID</label>
-    <input asp-for="Id" data-upper data-trim readonly/>
+    <input asp-for="Id" data-upper data-trim />
     <span asp-validation-for="Id" class="text-danger"></span>
 
     <label asp-for="Name">Full Name</label>
@@ -49,27 +47,23 @@
     </div>
     <span asp-validation-for="Gender" class="text-danger"></span>
 
-    <label>Qualifications</label>
-    <div id="qualifications-section">
-        <div id="qualifications-container">
-            <div class="qualification-entry">
-                <input type="text" name="QualificationItems[0].Name" class="form-control" placeholder="Qualification name" required />
-                <input type="text" name="QualificationItems[0].Institution" class="form-control" placeholder="Institution (optional)" />
-                <input type="number" name="QualificationItems[0].Year" class="form-control" placeholder="Year (optional)" />
-            </div>
-        </div>
-        <button type="button" id="add-qualification" class="btn btn-sm btn-primary mt-2">Add Another Qualification</button>
-    </div>
+
+    <label>Qualifications (Optional)</label>
+    <textarea name="Qualification" class="form-control" rows="4"
+              placeholder="Enter qualifications separated by commas (e.g., BSc Computer Science, MBA)">@Model?.Qualification</textarea>
     <span asp-validation-for="Qualification" class="text-danger"></span>
-    
-    <label asp-for="Department">Department</label>
-    <input asp-for="Department" data-trim />
-    <span asp-validation-for="Department" class="text-danger"></span>
+
+    <label asp-for="DepartmentId" class="form-label"></label>
+    <select asp-for="DepartmentId" class="form-select"
+            asp-items="@(new SelectList(ViewBag.Departments, "DepartmentId", "Name"))">
+        <option value="">Select Department</option>
+    </select>
+    <span asp-validation-for="DepartmentId" class="text-danger"></span>
 
     <input type="hidden" asp-for="Role" value="Teacher" />
 
     <section style="margin-top: 1rem;">
-        <button type="submit">Register Teacher</button>
+        <button type="submit">Register</button>
         <button type="reset">Reset</button>
     </section>
 </form>

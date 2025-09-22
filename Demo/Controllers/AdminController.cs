@@ -142,10 +142,14 @@ public class AdminController : Controller
     public IActionResult SignUpTeacher()
     {
         var model = new TeacherSignUpVM
+
         {
             Id = GenerateUserId("Teacher"),
             Role = "Teacher"
         };
+
+        ViewBag.Departments = db.Departments.ToList();
+
         return View("~/Views/Admin/User/SignUpTeacher.cshtml", model);
     }
 
@@ -184,9 +188,46 @@ public class AdminController : Controller
         return View("~/Views/Admin/User/ManageUsers.cshtml", model);
     }
 
-    // Enhanced GetUsersList method with filtering capabilities
+    // GET: Admin/UserList
+    [Authorize(Roles = "Admin")]
+    public IActionResult UserList(string role)
+    {
+        if (string.IsNullOrEmpty(role))
+        {
+            return RedirectToAction("ManageUsers");
+        }
+
+        // Get users from the GetUsersList method
+        var jsonResult = GetUsersList(role) as JsonResult;
+        var users = jsonResult?.Value as List<UserSummaryVM> ?? new List<UserSummaryVM>();
+
+        var viewModel = new UserListViewModel
+        {
+            Role = role,
+            Users = users
+        };
+
+        // Add these if you want to support filtering later
+        if (role.ToLower() == "student")
+        {
+            viewModel.Terms = db.Terms.OrderByDescending(t => t.StartDate).ToList();
+            viewModel.Classrooms = db.Classrooms.Where(c => c.Status == "Active").ToList();
+        }
+        else if (role.ToLower() == "teacher")
+        {
+            viewModel.Departments = db.Teachers
+                .Where(t => t.Department != null)
+                .Select(t => t.Department.Name)
+                .Distinct()
+                .ToList();
+        }
+
+        return View("~/Views/Admin/User/UserList.cshtml", viewModel);
+    }
+
+
     [HttpGet]
-    public IActionResult GetUsersList(string role, string termId = null, string classroomId = null, string department = null)
+    public IActionResult GetUsersList(string role, string termId =null, string classroomId = null , string? department = null)
     {
         try
         {
@@ -231,7 +272,6 @@ public class AdminController : Controller
                 case "student":
                     var studentQuery = db.Students.AsQueryable();
 
-                    // Apply classroom filter if specified
                     if (!string.IsNullOrEmpty(classroomId) && int.TryParse(classroomId, out int classId))
                     {
                         // Get students in the specified classroom
@@ -283,7 +323,7 @@ public class AdminController : Controller
                     return BadRequest("Invalid role specified");
             }
 
-            return Json(users);
+            return Json(users); 
         }
         catch (Exception ex)
         {
@@ -316,58 +356,20 @@ public class AdminController : Controller
         }
     }
 
-    [Authorize(Roles = "Admin")]
-    public IActionResult UserList(string role)
-    {
-        var viewModel = new UserListViewModel
-        {
-            Role = role,
-            RoleTitle = role switch
-            {
-                "student" => "Student Management",
-                "teacher" => "Teacher Management",
-                "admin" => "Administrator Management",
-                _ => "User Management"
-            }
-        };
 
-        // Load filter options based on role
-        switch (role.ToLower())
-        {
-            case "student":
-                // Get terms for filtering
-                viewModel.Terms = db.Terms
-                    .OrderByDescending(t => t.StartDate)
-                    .ToList();
 
-                // Get classrooms for filtering
-                viewModel.Classrooms = db.Classrooms
-                    .Where(c => c.Status == "Active")
-                    .OrderBy(c => c.GradeCode)
-                    .ToList();
-                break;
-
-            case "teacher":
-                // Get departments for filtering
-                viewModel.Departments = db.Teachers
-                    .Where(t => t.Department != null && !string.IsNullOrEmpty(t.Department.Name))
-                    .Select(t => t.Department.Name)
-                    .Distinct()
-                    .OrderBy(d => d)
-                    .ToList();
-                break;
-        }
-
-        return View("~/Views/Admin/User/UserList.cshtml", viewModel);
-    }
-
-    // Get details for a specific user
+    // Get user for editing
     [HttpGet]
-    public IActionResult UserDetails(string id, string role)
+    public IActionResult EditUser(string id, string role)
     {
         try
         {
-            UserDetailsVM userDetails;
+            ViewBag.Departments = db.Departments.ToList();
+
+            // Get all active classrooms for student dropdown
+            ViewBag.Classrooms = db.Classrooms.Where(c => c.Status == "Active").ToList();
+
+            EditUserVM model = new EditUserVM();
 
             switch (role.ToLower())
             {
@@ -376,7 +378,7 @@ public class AdminController : Controller
                     if (admin == null)
                         return NotFound();
 
-                    userDetails = new UserDetailsVM
+                    model = new EditUserVM
                     {
                         Id = admin.Id,
                         Name = admin.Name,
@@ -386,103 +388,14 @@ public class AdminController : Controller
                         Age = admin.Age,
                         Phone = admin.Phone,
                         Gender = admin.Gender,
-                        PhotoPath = admin.PhotoPath
-                    };
-                    return View("~/Views/Admin/User/UserDetails.cshtml", userDetails);
-
-                case "teacher":
-                    var teacher = db.Teachers.FirstOrDefault(t => t.Id == id);
-                    if (teacher == null)
-                        return NotFound();
-
-                    userDetails = new UserDetailsVM
-                    {
-                        Id = teacher.Id,
-                        Name = teacher.Name,
-                        Email = teacher.Email,
-                        Role = teacher.Role,
-                        Status = teacher.Status,
-                        Age = teacher.Age,
-                        Phone = teacher.Phone,
-                        Gender = teacher.Gender,
-                        PhotoPath = teacher.PhotoPath,
-                        Department = teacher.Department?.Name,
-                        Qualifications = teacher.Qualification
-                    };
-                    return View("~/Views/Admin/User/UserDetails.cshtml", userDetails);
-
-                case "student":
-                    var student = db.Students.FirstOrDefault(s => s.Id == id);
-                    if (student == null)
-                        return NotFound();
-
-                    // Get the student's classroom if any
-                    var classroom = db.ClassroomStudents
-                        .Where(cs => cs.StudentId == id)
-                        .Select(cs => cs.Classroom.GradeCode)
-                        .FirstOrDefault();
-
-                    userDetails = new UserDetailsVM
-                    {
-                        Id = student.Id,
-                        Name = student.Name,
-                        Email = student.Email,
-                        Role = student.Role,
-                        Status = student.Status,
-                        Age = student.Age,
-                        Phone = student.Phone,
-                        Gender = student.Gender,
-                        PhotoPath = student.PhotoPath,
-                        Grade = student.Grade,
-                        EnrollmentDate = student.EnrollmentDate,
-                        ParentPhone = student.ParentPhone,
-                        ParentEmail = student.ParentEmail,
-                        ClassroomCode = classroom
-                    };
-                    return View("~/Views/Admin/User/UserDetails.cshtml", userDetails);
-
-                default:
-                    return BadRequest("Invalid role specified");
-            }
-        }
-        catch (Exception ex)
-        {
-            TempData["Error"] = $"Error retrieving user details: {ex.Message}";
-            return RedirectToAction("ManageUsers");
-        }
-    }
-
-    // Get user for editing
-    [HttpGet]
-    public IActionResult EditUser(string id, string role)
-    {
-        try
-        {
-            EditUserVM model;
-
-            switch (role.ToLower())
-            {
-                case "admin":
-                    var admin = db.Admins.FirstOrDefault(a => a.Id == id);
-                    if (admin == null)
-                        return NotFound();
-
-                    model = new EditUserVM
-                    {
-                        Id = admin.Id,
-                        Name = admin.Name,
-                        Email = admin.Email,
-                        Role = admin.Role,
-                        Status = admin.Status,
-                        Age = admin.Age,
-                        Phone = admin.Phone,
-                        Gender = admin.Gender
+                        PhotoURL = admin.PhotoPath ?? ""
                     };
                     break;
 
                 case "teacher":
-                    var teacher = db.Teachers.FirstOrDefault(t => t.Id == id);
-                    var departmentName = teacher.Department?.Name;
+                    var teacher = db.Teachers
+                        .Include(t => t.Department)
+                        .FirstOrDefault(t => t.Id == id);
 
                     if (teacher == null)
                         return NotFound();
@@ -497,15 +410,24 @@ public class AdminController : Controller
                         Age = teacher.Age,
                         Phone = teacher.Phone,
                         Gender = teacher.Gender,
-                        Department = teacher.Department?.Name,
-                        Qualifications = teacher.Qualification
+                        Department = teacher.DepartmentId,
+                        Qualifications = teacher.Qualification,
+                        PhotoURL = teacher.PhotoPath ?? ""
                     };
                     break;
 
                 case "student":
-                    var student = db.Students.FirstOrDefault(s => s.Id == id);
+                    var student = db.Students
+                        .Include(s => s.ClassroomStudents)
+                        .ThenInclude(cs => cs.Classroom)
+                        .FirstOrDefault(s => s.Id == id);
+
                     if (student == null)
                         return NotFound();
+
+                    // Get current classroom assignment if any
+                    var currentClassroom = student.ClassroomStudents
+                        .FirstOrDefault(cs => cs.Classroom.Status == "Active");
 
                     model = new EditUserVM
                     {
@@ -520,7 +442,9 @@ public class AdminController : Controller
                         Grade = student.Grade != 0 ? student.Grade : 7,
                         EnrollmentDate = student.EnrollmentDate != default ? student.EnrollmentDate : DateOnly.FromDateTime(DateTime.Today),
                         ParentPhone = student.ParentPhone ?? "",
-                        ParentEmail = student.ParentEmail ?? ""
+                        ParentEmail = student.ParentEmail ?? "",
+                        PhotoURL = student.PhotoPath ?? "",
+                        CurrentClassroomId = currentClassroom?.ClassroomId
                     };
                     break;
 
@@ -537,12 +461,15 @@ public class AdminController : Controller
         }
     }
 
-    // Save edited user
+    // Post: Admin/EditUser
     [HttpPost]
-    public IActionResult EditUser(EditUserVM model)
+    public IActionResult EditUser(EditUserVM model, int? ClassroomId)
     {
         if (!ModelState.IsValid)
         {
+            // Reload necessary data for the view
+            ViewBag.Departments = db.Departments.ToList();
+            ViewBag.Classrooms = db.Classrooms.Where(c => c.Status == "Active").ToList();
             return View("~/Views/Admin/User/EditUser.cshtml", model);
         }
 
@@ -561,13 +488,7 @@ public class AdminController : Controller
                     admin.Phone = model.Phone;
                     admin.Gender = model.Gender;
                     admin.Status = model.Status;
-
-                    // Process photo if uploaded
-                    if (model.Photo != null)
-                    {
-                        string uniqueFileName = ProcessUploadedPhoto(model.Photo, "admins");
-                        admin.PhotoPath = uniqueFileName;
-                    }
+                    admin.PhotoPath = model.PhotoURL ?? "";
 
                     db.SaveChanges();
                     break;
@@ -576,7 +497,7 @@ public class AdminController : Controller
                     var teacher = db.Teachers.FirstOrDefault(t => t.Id == model.Id);
                     if (teacher == null)
                         return NotFound();
-                    var department = db.Departments.FirstOrDefault(d => d.Name == model.Department);
+                    var department = db.Departments.FirstOrDefault(d => d.DepartmentId == model.Department);
 
                     teacher.Name = model.Name;
                     teacher.Email = model.Email;
@@ -585,20 +506,17 @@ public class AdminController : Controller
                     teacher.Gender = model.Gender;
                     teacher.Status = model.Status;
                     teacher.Department = department;
-                    teacher.Qualification = model.Qualifications;
-
-                    // Process photo if uploaded
-                    if (model.Photo != null)
-                    {
-                        string uniqueFileName = ProcessUploadedPhoto(model.Photo, "teachers");
-                        teacher.PhotoPath = uniqueFileName;
-                    }
+                    teacher.Qualification = model.Qualifications ?? "";
+                    teacher.PhotoPath = model.PhotoURL ?? "";
 
                     db.SaveChanges();
                     break;
 
                 case "student":
-                    var student = db.Students.FirstOrDefault(s => s.Id == model.Id);
+                    var student = db.Students
+                        .Include(s => s.ClassroomStudents)
+                        .FirstOrDefault(s => s.Id == model.Id);
+
                     if (student == null)
                         return NotFound();
 
@@ -612,52 +530,62 @@ public class AdminController : Controller
                     student.EnrollmentDate = model.EnrollmentDate ?? DateOnly.FromDateTime(DateTime.Today);
                     student.ParentPhone = model.ParentPhone ?? "";
                     student.ParentEmail = model.ParentEmail ?? "";
-
-                    // Process photo if uploaded
-                    if (model.Photo != null)
-                    {
-                        string uniqueFileName = ProcessUploadedPhoto(model.Photo, "students");
-                        student.PhotoPath = uniqueFileName;
-                    }
+                    student.PhotoPath = model.PhotoURL ?? "";
 
                     db.SaveChanges();
+
+                    if (ClassroomId.HasValue && ClassroomId.Value > 0)
+                    {
+                        try
+                        {
+                            // Get existing classroom assignments
+                            var existingAssignments = db.ClassroomStudents
+                                .Where(cs => cs.StudentId == student.Id)
+                                .ToList();
+
+                            if (existingAssignments.Any())
+                            {
+                                db.ClassroomStudents.RemoveRange(existingAssignments);
+                                db.SaveChanges();
+                            }
+
+                            // Add new classroom assignment
+                            var newAssignment = new ClassroomStudent
+                            {
+                                ClassroomId = ClassroomId.Value,
+                                StudentId = student.Id
+                            };
+
+                            db.ClassroomStudents.Add(newAssignment);
+                            db.SaveChanges();
+
+                            TempData["Info"] = "User updated successfully with new classroom assignment";
+                        }
+                        catch (Exception ex)
+                        {
+                            TempData["Error"] = $"Error updating classroom assignment: {ex.Message}";
+                        }
+                    }
+
                     break;
 
                 default:
                     return BadRequest("Invalid role specified");
             }
 
-            TempData["Success"] = "User updated successfully";
-            return RedirectToAction("UserDetails", new { id = model.Id, role = model.Role });
+            TempData["Info"] = "User updated successfully";
+            return RedirectToAction("EditUser", new { id = model.Id, role = model.Role });
         }
         catch (Exception ex)
         {
             TempData["Error"] = $"Error updating user: {ex.Message}";
+
+            // Reload necessary data for the view
+            ViewBag.Departments = db.Departments.ToList();
+            ViewBag.Classrooms = db.Classrooms.Where(c => c.Status == "Active").ToList();
+
             return View("~/Views/Admin/User/EditUser.cshtml", model);
         }
-    }
-
-    // Helper method to process uploaded photos
-    private string ProcessUploadedPhoto(IFormFile photo, string folder)
-    {
-        string uploadsFolder = Path.Combine(env.WebRootPath, "uploads", folder);
-
-        // Create directory if it doesn't exist
-        if (!Directory.Exists(uploadsFolder))
-        {
-            Directory.CreateDirectory(uploadsFolder);
-        }
-
-        // Generate a unique file name
-        string uniqueFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(photo.FileName);
-        string filePath = Path.Combine(uploadsFolder, uniqueFileName);
-
-        using (var fileStream = new FileStream(filePath, FileMode.Create))
-        {
-            photo.CopyTo(fileStream);
-        }
-
-        return $"/uploads/{folder}/{uniqueFileName}";
     }
 
     [HttpPost]
@@ -686,7 +614,7 @@ public class AdminController : Controller
                 };
                 db.Students.Add(student);
                 db.SaveChanges();
-                TempData["Info"] = "Student registered successfully. Please login.";
+                TempData["Info"] = "Student Registered Successfully";
                 return RedirectToAction("ManageUsers");
             }
             catch (Exception ex)
@@ -706,27 +634,15 @@ public class AdminController : Controller
 
     [HttpPost]
     [Authorize(Roles = "Admin")]
-    public IActionResult SignUpTeacher(TeacherSignUpVM vm, List<QualificationItem> QualificationItems)
+    public IActionResult SignUpTeacher(TeacherSignUpVM vm)
     {
         try
         {
-            // Debug information
-            Console.WriteLine($"Received form submission with {QualificationItems?.Count ?? 0} qualifications");
-
-            // Convert qualification items to a comma-separated string
-            if (QualificationItems != null && QualificationItems.Any())
-            {
-                vm.Qualification = string.Join(", ", QualificationItems
-                    .Where(q => !string.IsNullOrWhiteSpace(q.Name))
-                    .Select(q => q.ToString()));
-
-                Console.WriteLine($"Processed qualifications: {vm.Qualification}");
-            }
-
             if (ModelState.IsValid)
             {
+                var department = db.Departments
+                                   .FirstOrDefault(d => d.DepartmentId == vm.DepartmentId);
 
-                var department = db.Departments.FirstOrDefault(d => d.Name == vm.Department);
                 var teacher = new Teacher
                 {
                     Id = vm.Id,
@@ -738,15 +654,14 @@ public class AdminController : Controller
                     Gender = vm.Gender,
                     Role = "Teacher",
                     Status = "Active",
-                    Qualification = vm.Qualification,
+                    Qualification = vm.Qualification ?? "",
                     Department = department
                 };
 
                 db.Teachers.Add(teacher);
                 db.SaveChanges();
-                Console.WriteLine("Teacher saved successfully");
 
-                TempData["Success"] = "Teacher registered successfully.";
+                TempData["Info"] = "Teacher Registered Successfully.";
                 return RedirectToAction("ManageUsers");
             }
             else
@@ -771,6 +686,7 @@ public class AdminController : Controller
             ModelState.AddModelError("", $"Error registering teacher: {ex.Message}");
         }
 
+        ViewBag.Departments = db.Departments.ToList();
         return View(vm);
     }
 
@@ -796,7 +712,7 @@ public class AdminController : Controller
                 };
                 db.Admins.Add(admin);
                 db.SaveChanges();
-                TempData["Info"] = "Admin registered successfully. Please login.";
+                TempData["Info"] = "Admin Registered Successfully.";
                 return RedirectToAction("ManageUsers");
             }
             catch (Exception ex)
@@ -1484,6 +1400,52 @@ public class AdminController : Controller
             TempData["Error"] = $"Error updating term: {ex.Message}";
             return RedirectToAction("TermDetails", new { id = model.Id });
         }
+    }
+
+    // POST: Admin/DeleteUser
+    [HttpPost]
+    public IActionResult DeleteUser(string? id, string role)
+    {
+
+        if (!string.IsNullOrEmpty(id))
+        {
+            if (role == "student")
+            {
+                var s = db.Students.Find(id);
+                if (s != null)
+                {
+                    db.Students.Remove(s);
+                    db.SaveChanges();
+                    TempData["Info"] = "Student Record Deleted.";
+                }
+            }
+
+            else if (role == "teacher")
+            {
+                var t = db.Teachers.Find(id);
+                if (t != null)
+                {
+                    db.Teachers.Remove(t);
+                    db.SaveChanges();
+                    TempData["Info"] = "Teacher Record Deleted.";
+                }
+            }
+
+            else if (role == "admin")
+            {
+                var a = db.Admins.Find(id);
+                if (a != null)
+                {
+                    db.Admins.Remove(a);
+                    db.SaveChanges();
+                    TempData["Info"] = "Admin Record Deleted.";
+                }
+            }
+
+        }
+
+        // Redirect back
+        return Redirect(Request.Headers["Referer"].ToString());
     }
 
     // GET: Admin/DeleteTerm/

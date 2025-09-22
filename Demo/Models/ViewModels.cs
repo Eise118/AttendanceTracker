@@ -74,7 +74,8 @@ public class TeacherSignUpVM : BaseUserVM
     [Display(Name = "Qualifications")]
     public string Qualification { get; set; } = "";
 
-    public string? Department { get; set; }
+    [Display(Name = "Department")]
+    public int? DepartmentId { get; set; }
 
     [Remote("CheckUserEmail", "Admin", ErrorMessage = "Email already exists.")]
     public new string Email { get; set; }
@@ -85,27 +86,30 @@ public class AdminSignUpVM : BaseUserVM
 {
     [Remote("CheckUserEmail", "Admin", ErrorMessage = "Email already exists.")]
     public new string Email { get; set; }
+
+    public string? Qualifications { get; set; }
+
 }
 
-// Qualification item for teacher
-public class QualificationItem
-{
-    public string Name { get; set; } = "";
-    public string? Institution { get; set; }
-    public int? Year { get; set; }
+//// Qualification item for teacher
+//public class QualificationItem
+//{
+//    public string Name { get; set; } = "";
+//    public string? Institution { get; set; }
+//    public int? Year { get; set; }
 
-    public override string ToString()
-    {
-        if (!string.IsNullOrEmpty(Institution) && Year.HasValue)
-            return $"{Name} ({Institution}, {Year})";
-        else if (!string.IsNullOrEmpty(Institution))
-            return $"{Name} ({Institution})";
-        else if (Year.HasValue)
-            return $"{Name} ({Year})";
-        else
-            return Name;
-    }
-}
+//    public override string ToString()
+//    {
+//        if (!string.IsNullOrEmpty(Institution) && Year.HasValue)
+//            return $"{Name} ({Institution}, {Year})";
+//        else if (!string.IsNullOrEmpty(Institution))
+//            return $"{Name} ({Institution})";
+//        else if (Year.HasValue)
+//            return $"{Name} ({Year})";
+//        else
+//            return Name;
+//    }
+//}
 
 // Login view model
 public class UserLoginVM
@@ -229,26 +233,26 @@ public class UserSummaryVM
     public int? Grade { get; set; }
 }
 
-public class UserDetailsVM
-{
-    public string Id { get; set; }
-    public string Name { get; set; }
-    public string Email { get; set; }
-    public string Role { get; set; }
-    public string Status { get; set; }
-    public int Age { get; set; }
-    public string Phone { get; set; }
-    public char Gender { get; set; }
-    public string? PhotoPath { get; set; }
-    public List<string>? AdminPermissions { get; set; }
-    public string? Department { get; set; }
-    public string? Qualifications { get; set; }
-    public int? Grade { get; set; }
-    public DateOnly? EnrollmentDate { get; set; }
-    public string? ParentPhone { get; set; }
-    public string? ParentEmail { get; set; }
-    public string? ClassroomCode { get; set; }
-}
+//public class UserDetailsVM
+//{
+//    public string Id { get; set; }
+//    public string Name { get; set; }
+//    public string Email { get; set; }
+//    public string Role { get; set; }
+//    public string Status { get; set; }
+//    public int Age { get; set; }
+//    public string Phone { get; set; }
+//    public char Gender { get; set; }
+//    public string? PhotoPath { get; set; }
+//    public List<string>? AdminPermissions { get; set; }
+//    public string? Department { get; set; }
+//    public string? Qualifications { get; set; }
+//    public int? Grade { get; set; }
+//    public DateOnly? EnrollmentDate { get; set; }
+//    public string? ParentPhone { get; set; }
+//    public string? ParentEmail { get; set; }
+//    public string? ClassroomCode { get; set; }
+//}
 
 public class EditUserVM
 {
@@ -275,26 +279,30 @@ public class EditUserVM
     [RegularExpression(@"^[MF]$", ErrorMessage = "Select Male or Female")]
     public char Gender { get; set; }
 
+
     public string Status { get; set; } = "Active";
     public string Role { get; set; }
-    public IFormFile? Photo { get; set; }
-    public string? Department { get; set; }
+    public string? PhotoURL { get; set; } // Add this property
+
+    public int? Department { get; set; }
     public string? Qualifications { get; set; }
     public int? Grade { get; set; }
     public DateOnly? EnrollmentDate { get; set; }
     public string? ParentPhone { get; set; }
     public string? ParentEmail { get; set; }
+    public int? CurrentClassroomId { get; set; }
+
 }
 
 public class UserListViewModel
 {
-    public string Role { get; set; } = "";
-    public string RoleTitle { get; set; } = "User Management";
-    public List<Term> Terms { get; set; } = [];
-    public List<Classroom> Classrooms { get; set; } = [];
-    public List<string> Departments { get; set; } = [];
+    public string Role { get; set; }
+    public string RoleTitle { get; set; }
+    public List<UserSummaryVM> Users { get; set; } = new List<UserSummaryVM>();
+    public List<Term> Terms { get; set; } = new List<Term>();
+    public List<Classroom> Classrooms { get; set; } = new List<Classroom>();
+    public List<string> Departments { get; set; } = new List<string>();
 }
-
 // ==================== CLASSROOM & STUDENT ====================
 
 public class ClassroomVM

@@ -18,6 +18,8 @@
     @RenderSection("head", false)
 </head>
 <body>
+    <div class="info">@Html.Raw(TempData["Info"])</div>
+
     <div class="layout-container">
         <header>
             <div class="logo">

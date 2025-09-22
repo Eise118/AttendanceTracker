@@ -9,6 +9,15 @@
 @section head {
     <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true" />
+    <style>
+        .form-select {
+            margin-bottom: 10px;
+        }
+
+        .form-control {
+            width: 500px;
+        }
+    </style>
 }
 
 <div id="alertContainer">
@@ -31,21 +40,8 @@
 
 <div class="admin-header d-flex justify-content-between align-items-center">
     <div>
-        <h1 class="admin-title">@Model.RoleTitle</h1>
-        <p class="text-muted mb-0">
-            @if (isStudent)
-            {
-                <span>Manage student accounts</span>
-            }
-            else if (isTeacher)
-            {
-                <span>Manage teacher accounts</span>
-            }
-            else if (isAdmin)
-            {
-                <span>Manage administrator accounts</span>
-            }
-        </p>
+        <h1 class="admin-title">@Model.Role.ToUpper() MANAGEMENT</h1>
+        <br>
     </div>
     <div class="admin-actions">
         <a href="@Url.Action("ManageUsers")" class="btn btn-outline-secondary me-2">
@@ -74,86 +70,6 @@
 
 <div class="card">
     <div class="card-body">
-        <!-- Role-specific filtering options -->
-        @if (isStudent)
-        {
-            <div class="row mb-3 align-items-end">
-                <div class="col-md-3">
-                    <label for="termFilter" class="form-label">Academic Term:</label>
-                    <select class="form-select" id="termFilter">
-                        <option value="">All Terms</option>
-                        @foreach (var term in Model.Terms)
-                        {
-                            <option value="@term.Id">@term.Name</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="classroomFilter" class="form-label">Classroom:</label>
-                    <select class="form-select" id="classroomFilter">
-                        <option value="">All Classrooms</option>
-                        @foreach (var classroom in Model.Classrooms)
-                        {
-                            <option value="@classroom.Id">@classroom.GradeCode</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <div class="admin-search mb-0">
-                        <input type="text" id="userSearch" class="form-control" placeholder="Search students by name, ID, or grade...">
-                        <i class="fas fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #aaa;"></i>
-                    </div>
-                </div>
-                <div class="col-md-2 text-end">
-                    <button class="btn btn-outline-secondary" id="resetFilters">
-                        <i class="fas fa-undo me-1"></i> Reset
-                    </button>
-                </div>
-            </div>
-        }
-        else if (isTeacher)
-        {
-            <div class="row mb-3 align-items-end">
-                <div class="col-md-4">
-                    <label for="departmentFilter" class="form-label">Department:</label>
-                    <select class="form-select" id="departmentFilter">
-                        <option value="">All Departments</option>
-                        @foreach (var department in Model.Departments)
-                        {
-                            <option value="@department">@department</option>
-                        }
-                    </select>
-                </div>
-                <div class="col-md-6">
-                    <div class="admin-search mb-0">
-                        <input type="text" id="userSearch" class="form-control" placeholder="Search teachers by name, ID, or qualifications...">
-                        <i class="fas fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #aaa;"></i>
-                    </div>
-                </div>
-                <div class="col-md-2 text-end">
-                    <button class="btn btn-outline-secondary" id="resetFilters">
-                        <i class="fas fa-undo me-1"></i> Reset
-                    </button>
-                </div>
-            </div>
-        }
-        else if (isAdmin)
-        {
-            <div class="row mb-3">
-                <div class="col-md-10">
-                    <div class="admin-search mb-0">
-                        <input type="text" id="userSearch" class="form-control" placeholder="Search administrators by name or ID...">
-                        <i class="fas fa-search" style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #aaa;"></i>
-                    </div>
-                </div>
-                <div class="col-md-2 text-end">
-                    <button class="btn btn-outline-secondary" id="resetFilters">
-                        <i class="fas fa-undo me-1"></i> Reset
-                    </button>
-                </div>
-            </div>
-        }
-
         <div class="table-responsive">
             <table class="admin-table" id="usersTable">
                 <thead>
@@ -173,205 +89,52 @@
                         <th>Actions</th>
                     </tr>
                 </thead>
-                <tbody id="usersTableBody">
-                    <tr>
-                        <td colspan="6" class="text-center py-3">
-                            <div class="spinner-border text-primary" role="status">
-                                <span class="visually-hidden">Loading...</span>
-                            </div>
-                            <p class="mt-2">Loading user data...</p>
-                        </td>
-                    </tr>
+                <tbody>
+                    @if (Model.Users != null && Model.Users.Any())
+                    {
+                        foreach (var user in Model.Users)
+                        {
+                            <tr>
+                                <td>@user.Id</td>
+                                <td>@user.Name</td>
+                                <td>@user.Email</td>
+                                @if (isStudent)
+                                {
+                                    <td>@user.Grade</td>
+                                }
+                                else if (isTeacher)
+                                {
+                                    <td>@user.Department</td>
+                                }
+                                <td>
+                                    @if (user.Status == "Active")
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger">Inactive</span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="btn-group">
+                                        <a href="@Url.Action("EditUser", new { id = user.Id, role = Model.Role })" class="btn btn-sm btn-outline-primary">
+                                            <i class="fas fa-edit"></i>View and Edit
+                                        </a>
+
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-3">No users found.</td>
+                        </tr>
+                    }
                 </tbody>
             </table>
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <script>
-        $(document).ready(function() {
-            // Store role to be used in API calls
-            const role = '@Model.Role.ToLower()';
-            
-            // Initial load
-            loadUserData();
-            
-            // Search functionality
-            $('#userSearch').on('input', function() {
-                filterUsers();
-            });
-
-            // Filter changes - student specific
-            @if (isStudent)
-            {
-                @:$('#termFilter, #classroomFilter').on('change', function() {
-                @:    loadUserData();
-                @:});
-            }
-            
-            // Filter changes - teacher specific
-            @if (isTeacher)
-            {
-                @:$('#departmentFilter').on('change', function() {
-                @:    loadUserData();
-                @:});
-            }
-
-            // Reset filters
-            $('#resetFilters').on('click', function() {
-                @if (isStudent)
-                {
-                    @:$('#termFilter').val('');
-                    @:$('#classroomFilter').val('');
-                }
-                @if (isTeacher)
-                {
-                    @:$('#departmentFilter').val('');
-                }
-                $('#userSearch').val('');
-                loadUserData();
-            });
-
-            // Function to load user data based on filters
-            function loadUserData() {
-                // Show loading spinner
-                $('#usersTableBody').html(`
-                    <tr>
-                        <td colspan="6" class="text-center py-3">
-                            <div class="spinner-border text-primary" role="status">
-                                <span class="visually-hidden">Loading...</span>
-                            </div>
-                            <p class="mt-2">Loading ${role} data...</p>
-                        </td>
-                    </tr>
-                `);
-
-                // Get filter values
-                let filters = { role: role };
-                
-                @if (isStudent)
-                {
-                    @:filters.termId = $('#termFilter').val();
-                    @:filters.classroomId = $('#classroomFilter').val();
-                }
-                @if (isTeacher)
-                {
-                    @:filters.department = $('#departmentFilter').val();
-                }
-
-                // Make the AJAX request
-                $.ajax({
-                    url: '/Admin/GetUsersList',
-                    type: 'GET',
-                    data: filters,
-                    success: function(data) {
-                        displayUserData(data);
-                        // Apply search filter if there's any search text
-                        if ($('#userSearch').val().trim()) {
-                            filterUsers();
-                        }
-                    },
-                    error: function(xhr, status, error) {
-                        $('#usersTableBody').html(`
-                            <tr>
-                                <td colspan="6" class="text-center py-3">
-                                    <div class="alert alert-danger mb-0">
-                                        Error loading data: ${error}
-                                    </div>
-                                </td>
-                            </tr>
-                        `);
-                    }
-                });
-            }
-
-            // Function to display user data
-            function displayUserData(users) {
-                if (!users || users.length === 0) {
-                    $('#usersTableBody').html(`
-                        <tr>
-                            <td colspan="6" class="text-center py-3">
-                                No ${role}s found
-                            </td>
-                        </tr>
-                    `);
-                    return;
-                }
-
-                let html = '';
-                users.forEach(function(user) {
-                    const statusClass = user.status === 'Active' ? 'status-active' : 'status-inactive';
-
-                    html += `
-                    <tr>
-                        <td>${user.id}</td>
-                        <td>${user.name}</td>
-                        <td>${user.email}</td>`;
-
-                    // Add role-specific column
-                    @if (isStudent)
-                    {
-                        @:html += `<td>${user.grade || ''}${user.stream || ''}</td>`;
-                    }
-                    @if (isTeacher)
-                    {
-                        @:html += `<td>${user.department || 'Not assigned'}</td>`;
-                    }
-
-                    html += `
-                        <td><span class="status-badge ${statusClass}">${user.status}</span></td>
-                        <td>
-                            <div class="admin-btn-group">
-                                <a href="/Admin/UserDetails?id=${user.id}&role=${role}" class="admin-btn admin-btn-info">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a href="/Admin/EditUser?id=${user.id}&role=${role}" class="admin-btn admin-btn-primary">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                            </div>
-                        </td>
-                    </tr>`;
-                });
-
-                $('#usersTableBody').html(html);
-            }
-
-            // Function to filter users based on search text
-            function filterUsers() {
-                const searchTerm = $('#userSearch').val().toLowerCase();
-                
-                if (!searchTerm) {
-                    // If no search term, show all rows
-                    $('#usersTable tbody tr').show();
-                    return;
-                }
-
-                // Hide all rows first
-                $('#usersTable tbody tr').hide();
-                
-                // Show rows that contain the search term
-                $('#usersTable tbody tr').each(function() {
-                    const text = $(this).text().toLowerCase();
-                    if (text.includes(searchTerm)) {
-                        $(this).show();
-                    }
-                });
-                
-                // Show no results message if needed
-                if ($('#usersTable tbody tr:visible').length === 0) {
-                    $('#usersTableBody').append(`
-                        <tr class="no-results-row">
-                            <td colspan="6" class="text-center py-3">
-                                No matching ${role}s found
-                            </td>
-                        </tr>
-                    `);
-                } else {
-                    // Remove any "no results" message
-                    $('#usersTable tbody tr.no-results-row').remove();
-                }
-            }
-        });
-    </script>
-}

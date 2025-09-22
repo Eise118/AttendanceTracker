@@ -16,6 +16,7 @@
     padding: 20px;
     margin-bottom: 20px;
     line-height: 1.5;
+    width: 750px;
 }
 
 .admin-title {
@@ -58,16 +59,16 @@
     border-bottom: 1px solid rgba(0,0,0,0.1);
 }
 
-    .section-title i {
-        margin-right: 10px;
-        font-size: 1.5rem;
-        color: var(--admin-dark);
-    }
+.section-title i {
+    margin-right: 10px;
+    font-size: 1.5rem;
+    color: var(--admin-dark);
+}
 
-    .section-title h3 {
-        margin-bottom: 0;
-        color: var(--admin-dark);
-    }
+.section-title h3 {
+    margin-bottom: 0;
+    color: var(--admin-dark);
+}
 
 /* Button styles - Used for action buttons */
 .btn-admin-primary {
@@ -75,34 +76,21 @@
     color: white;
 }
 
-    .btn-admin-primary:hover {
-        background-color: #2980b9;
-        color: white;
-    }
+.btn-admin-primary:hover {
+    background-color: #2980b9;
+    color: white;
+}
 
 .btn-admin-secondary {
     background-color: var(--admin-secondary);
     color: white;
 }
 
-    .btn-admin-secondary:hover {
-        background-color: #27ae60;
-        color: white;
-    }
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .admin-header {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 15px;
-    }
-
-    .admin-actions {
-        flex-wrap: wrap;
-        width: 100%;
-    }
+.btn-admin-secondary:hover {
+    background-color: #27ae60;
+    color: white;
 }
+
 
 .student-card .user-count {
     background: -webkit-linear-gradient(#007bff, #0056b3);
@@ -130,6 +118,8 @@
     box-shadow: 0 4px 10px rgba(0,0,0,0.1);
     background-color: var(--white);
     padding: 20px;
+    margin-bottom: 10px;
+    width: 750px;
 }
 
 .student-card {
