@@ -9,6 +9,13 @@
     <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
 }
 
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        <i class="fa fa-exclamation-circle me-2"></i> @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+    </div>
+}
 
 <div class="container mt-4">
     <form asp-action="AddClasses" method="post" id="addClassroomForm" class="schedule-form">

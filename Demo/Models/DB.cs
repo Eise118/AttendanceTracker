@@ -19,7 +19,7 @@ public class DB : DbContext
     public DbSet<ClassroomStudent> ClassroomStudents { get; set; } 
     public DbSet<AttendanceRecord> AttendanceRecords { get; set; }
     public DbSet<Term> Terms { get; set; }
-    public DbSet<Department> Departments { get; set; } // Add this line
+    public DbSet<Department> Departments { get; set; } 
     public DbSet<ClassSchedule> ClassSchedules { get; set; }
     public DbSet<PasswordResetToken> PasswordResetTokens { get; set; }
 
@@ -29,10 +29,9 @@ public class DB : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
-        // Fix the Teacher to Department relationship
         modelBuilder.Entity<Teacher>()
             .HasOne(t => t.Department)
-            .WithMany(d => d.Teachers)  // Reference the Teachers collection in Department
+            .WithMany(d => d.Teachers)  
             .HasForeignKey(t => t.DepartmentId)
             .OnDelete(DeleteBehavior.SetNull);
 
@@ -106,7 +105,11 @@ public class DB : DbContext
             .HasOne(d => d.Student)
             .WithMany(s => s.Donations)
             .HasForeignKey(d => d.UserId)
-            .OnDelete(DeleteBehavior.Restrict); 
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Donation>()
+            .Property(d => d.Amount)
+            .HasPrecision(18, 2); 
     }
 }
 

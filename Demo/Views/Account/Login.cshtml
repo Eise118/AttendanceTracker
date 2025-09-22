@@ -1,4 +1,5 @@
 ﻿@model UserLoginVM
+
 @{
     ViewBag.Title = "Login Page";
 
@@ -8,58 +9,46 @@
                      (User.IsInRole("Student") ? "Student" : ""));
 }
 
-@if (isLoggedIn)
+
+@if (ViewBag.ErrorMessage != null)
 {
-    <div class="alert alert-info">
-        <p>You are already logged in as <strong>@User.Identity.Name</strong>.</p>
-        <p>
-            <a href="/@userRole/Dashboard" class="btn btn-primary">Go to Dashboard</a>
-            <a href="/Account/Logout" class="btn btn-outline-secondary">Logout</a>
-        </p>
+    <div class="alert alert-danger">
+        @ViewBag.ErrorMessage
     </div>
 }
-else
+
+@if (TempData["Info"] != null)
 {
-    @if (ViewBag.ErrorMessage != null)
-    {
-        <div class="alert alert-danger">
-            @ViewBag.ErrorMessage
-        </div>
-    }
-
-    @if (TempData["Info"] != null)
-    {
-        <div class="alert alert-info alert-dismissible fade show">
-            @Html.Raw(TempData["Info"])
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
-        </div>
-        <br>
-    }
-
-    <form class="form" method="post">
-        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-        <label asp-for="Id">User ID</label>
-        <input asp-for="Id" />
-        <span asp-validation-for="Id"></span>
-
-        <label asp-for="Password"></label>
-        <input asp-for="Password">
-        <span asp-validation-for="Password"></span>
-
-        <br>
-        <label>
-            <input asp-for="RememberMe">Remember Me
-        </label>
-        <br>
-
-        <div class="forgot-password">
-            <a href="@Url.Action("ForgotPassword", "Account")">Forgot your password?</a>
-        </div>
-
-        <section>
-            <button>Login</button>
-            <button type="reset">Reset</button>
-        </section>
-    </form>
+    <div class="alert alert-info alert-dismissible fade show">
+        @Html.Raw(TempData["Info"])
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
+    </div>
+    <br>
 }
+
+<form class="form" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <label asp-for="Id">User ID</label>
+    <input asp-for="Id" />
+    <span asp-validation-for="Id"></span>
+
+    <label asp-for="Password"></label>
+    <input asp-for="Password">
+    <span asp-validation-for="Password"></span>
+
+    <br>
+    <label>
+        <input asp-for="RememberMe">Remember Me
+    </label>
+    <br>
+
+    <div class="forgot-password">
+        <a href="@Url.Action("ForgotPassword", "Account")">Forgot your password?</a>
+    </div>
+
+    <section>
+        <button>Login</button>
+        <button type="reset">Reset</button>
+    </section>
+</form>

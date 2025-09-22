@@ -24,113 +24,141 @@ function isSameWeek(date1, date2) {
 
 // Initialize teacher schedule view with week navigation
 function initTeacherScheduleView() {
-    console.log("Initializing teacher schedule view...");
+    const $timetableContainer = $('#timetableContainer');
+    if (!$timetableContainer.length) return;
 
-    // Set up timetable container
-    const timetableContainer = document.getElementById('timetableContainer');
-    if (!timetableContainer) return;
+    let currentDisplayDate = new Date();
+    const teacherId = $timetableContainer.data('teacher-id');
 
-    // Get teacher ID from data attribute
-    const teacherId = timetableContainer.dataset.teacherId;
-    let currentDate = new Date();
+    // Initialize with current week
+    const today = new Date();
+    currentDisplayDate = new Date(today);
+    currentDisplayDate.setDate(today.getDate() - today.getDay()); // Get Sunday
 
-    // Initialize tooltips
-    $('[data-bs-toggle="tooltip"]').tooltip();
+    // Set up week navigation buttons
+    $('#prevWeekBtn').on('click', function () {
+        currentDisplayDate.setDate(currentDisplayDate.getDate() - 7);
+        updateTimetable(currentDisplayDate);
+    });
 
-    // Update the week display text
-    function updateWeekDisplay(date) {
-        const weekStart = getWeekStartDate(date);
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekStart.getDate() + 6);
+    $('#nextWeekBtn').on('click', function () {
+        currentDisplayDate.setDate(currentDisplayDate.getDate() + 7);
+        updateTimetable(currentDisplayDate);
+    });
 
-        // Format dates
-        const formattedStart = formatDate(weekStart, { month: 'short', day: 'numeric' });
-        const formattedEnd = formatDate(weekEnd, { month: 'short', day: 'numeric', year: 'numeric' });
+    $('#resetWeekBtn').on('click', function () {
+        const today = new Date();
+        currentDisplayDate = new Date(today);
+        currentDisplayDate.setDate(today.getDate() - today.getDay()); // Get Sunday
+        updateTimetable(currentDisplayDate);
+    });
 
-        const currentWeekDisplay = document.getElementById('currentWeekDisplay');
-        if (currentWeekDisplay) {
-            const today = new Date();
-            const todayStr = formatDate(today, { weekday: 'long', month: 'short', day: 'numeric' });
-            const currentWeek = isSameWeek(today, date);
+    // Update timetable for the given week
+    function updateTimetable(weekStartDate) {
+        const dateStr = formatDateForApi(weekStartDate);
 
-            if (currentWeek) {
-                currentWeekDisplay.textContent = `Current Week (${todayStr})`;
-                document.getElementById('resetWeekBtn').classList.add('d-none');
-            } else {
-                currentWeekDisplay.textContent = `Week of ${formattedStart}`;
-                document.getElementById('resetWeekBtn').classList.remove('d-none');
-            }
-        }
-    }
+        // Show loading indicator
+        $timetableContainer.html(`
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="mt-2">Loading timetable...</p>
+            </div>
+        `);
 
-    // Load timetable for specific week
-    function loadTimetableForTeacher(date) {
-        // Show loading state
-        $('#timetableContainer').html('<div class="text-center my-5"><div class="spinner-border text-primary"></div><p class="mt-3">Loading your schedule...</p></div>');
-
-        const weekStart = getWeekStartDate(date);
-
-        // AJAX call to get teacher timetable for the specific week
+        // Make AJAX request to get timetable
         $.ajax({
             url: '/Teacher/GetTimetableForWeek',
             type: 'GET',
             data: {
-                teacherId: teacherId,
-                weekStartDate: weekStart.toISOString().split('T')[0]
+                weekStartDate: dateStr
             },
-            success: function (data) {
-                $('#timetableContainer').html(data);
+            success: function (html) {
+                $timetableContainer.html(html);
 
-                // Also update the detailed schedule table
-                $.ajax({
-                    url: '/Teacher/GetScheduleDetails',
-                    type: 'GET',
-                    data: {
-                        teacherId: teacherId,
-                        weekStartDate: weekStart.toISOString().split('T')[0]
-                    },
-                    success: function (detailsData) {
-                        $('#scheduleDetailsTable').html(detailsData);
-                    }
-                });
+                // Update UI elements
+                updateUIForWeek(weekStartDate);
 
-                // Initialize tooltips
-                $('[data-bs-toggle="tooltip"]').tooltip();
+                // Update schedule details
+                updateScheduleDetails(dateStr);
             },
             error: function (xhr, status, error) {
-                $('#timetableContainer').html(`
+                $timetableContainer.html(`
                     <div class="alert alert-danger">
-                        <i class="fa fa-exclamation-circle me-2"></i>
-                        Failed to load your schedule. Please try again or contact support.
+                        <i class="fas fa-exclamation-circle me-2"></i>
+                        Error loading timetable: ${error}
                     </div>
                 `);
             }
         });
     }
 
-    // Initialize week display
-    updateWeekDisplay(currentDate);
+    // Update UI to reflect the currently displayed week
+    function updateUIForWeek(weekStartDate) {
+        // Get current week start for comparison
+        const today = new Date();
+        const currentWeekStart = new Date(today);
+        currentWeekStart.setDate(today.getDate() - today.getDay());
+        currentWeekStart.setHours(0, 0, 0, 0);
 
-    // Previous week button
-    document.getElementById('prevWeekBtn').addEventListener('click', () => {
-        currentDate.setDate(currentDate.getDate() - 7);
-        updateWeekDisplay(currentDate);
-        loadTimetableForTeacher(currentDate);
-    });
+        // Check if displayed week is current week
+        const isCurrentWeek =
+            weekStartDate.getFullYear() === currentWeekStart.getFullYear() &&
+            weekStartDate.getMonth() === currentWeekStart.getMonth() &&
+            weekStartDate.getDate() === currentWeekStart.getDate();
 
-    // Next week button
-    document.getElementById('nextWeekBtn').addEventListener('click', () => {
-        currentDate.setDate(currentDate.getDate() + 7);
-        updateWeekDisplay(currentDate);
-        loadTimetableForTeacher(currentDate);
-    });
+        // Toggle reset button visibility
+        $('#resetWeekBtn').toggleClass('d-none', isCurrentWeek);
 
-    // Reset to current week
-    document.getElementById('resetWeekBtn')?.addEventListener('click', () => {
-        currentDate = new Date();
-        updateWeekDisplay(currentDate);
-        loadTimetableForTeacher(currentDate);
-    });
+        // Update week display text
+        const weekEndDate = new Date(weekStartDate);
+        weekEndDate.setDate(weekStartDate.getDate() + 6);
+
+        const options = { month: 'short', day: 'numeric' };
+        const weekEndOptions = { month: 'short', day: 'numeric', year: 'numeric' };
+
+        const weekStartStr = weekStartDate.toLocaleDateString('en-US', options);
+        const weekEndStr = weekEndDate.toLocaleDateString('en-US', weekEndOptions);
+        const weekRangeStr = `${weekStartStr} - ${weekEndStr}`;
+
+        // Update display text based on whether it's current week
+        $('#currentWeekDisplay').text(isCurrentWeek ? 'Current Week' : weekRangeStr);
+    }
+
+    // Update schedule details table
+    function updateScheduleDetails(weekStartDate) {
+        $.ajax({
+            url: '/Teacher/GetScheduleDetails',
+            type: 'GET',
+            data: {
+                weekStartDate: weekStartDate
+            },
+            success: function (html) {
+                $('#scheduleDetailsTable').html(html);
+            },
+            error: function (xhr, status, error) {
+                console.error('Error updating schedule details:', error);
+                $('#scheduleDetailsTable').html(`
+                    <tr>
+                        <td colspan="4" class="text-danger">
+                            Error loading schedule details: ${error}
+                        </td>
+                    </tr>
+                `);
+            }
+        });
+    }
+
+    // Helper function to format date for API calls
+    function formatDateForApi(date) {
+        return [
+            date.getFullYear(),
+            String(date.getMonth() + 1).padStart(2, '0'),
+            String(date.getDate()).padStart(2, '0')
+        ].join('-');
+    }
+
+    // Load initial timetable
+    updateTimetable(currentDisplayDate);
 }
 
 // Function to initialize session attendance page
@@ -187,65 +215,6 @@ function initSessionAttendance() {
         generateQRCode();
     }
 
-    function generateQRCode() {
-        // Get the code and session ID
-        const code = $('#codeDisplay').text().trim();
-        let sessionId = $('#generateCodeBtn').data('session-id');
-
-        console.log("Generating QR code with:", { code, sessionId });
-
-        if (!code || !sessionId) {
-            console.error("Missing code or sessionId for QR generation");
-            return;
-        }
-
-        // Clear previous QR code
-        $('#qrcode').empty();
-
-        // Generate a direct URL for the QR code 
-        const qrUrl = `${window.location.origin}/Student/MarkAttendanceWithQR?sessionId=${sessionId}&code=${code}`;
-
-        try {
-            // Option 1: Use createCanvas method (recommended)
-            const canvas = document.createElement('canvas');
-            canvas.width = 180;
-            canvas.height = 180;
-            $('#qrcode').append(canvas);
-
-            QRCode.toCanvas(canvas, qrUrl, {
-                width: 180,
-                margin: 1,
-                color: {
-                    dark: "#000000",
-                    light: "#ffffff"
-                }
-            }, function (error) {
-                if (error) {
-                    console.error("QR code generation error:", error);
-                } else {
-                    console.log("QR code generated successfully");
-                }
-            });
-
-        } catch (error) {
-            console.error("QR code generation error:", error);
-
-            // Fallback to constructor method if functional API fails
-            try {
-                new QRCode(document.getElementById("qrcode"), {
-                    text: qrUrl,
-                    width: 180,
-                    height: 180,
-                    colorDark: "#000000",
-                    colorLight: "#ffffff"
-                });
-                console.log("QR code generated successfully (using constructor)");
-            } catch (fallbackError) {
-                console.error("Fallback QR code generation failed:", fallbackError);
-            }
-        }
-    }
-    
     // Update status color when changed - use on() instead of change()
     $(document).on('change', '.attendance-status', function () {
         var $this = $(this);
@@ -750,38 +719,6 @@ $(function () {
     console.log('Teacher features loaded');
 });
 
-//// Function to format and display term dates
-//function initTermDatesDisplay() {
-//    console.log("Initializing term dates display...");
-
-//    // Look for term columns in the schedule table
-//    $('.term-column').each(function () {
-//        const termText = $(this).text().trim();
-
-//        // Check if the term text matches a pattern like 
-//        if (termText && termText.match(/\w+ \d{4}/)) {
-//            // Add the formatted date display element
-//            $(this).append('<br><small class="text-muted term-date-format"></small>');
-
-//            // Use AJAX to get term dates based on term name
-//            $.ajax({
-//                url: '/Teacher/GetTermDates',
-//                type: 'GET',
-//                data: { termName: termText },
-//                success: function (response) {
-//                    if (response && response.success) {
-//                        // Format: "Sep 1 - Dec 20, 2025"
-//                        const formattedDate = `${response.startDate} - ${response.endDate}`;
-//                        $(this).find('.term-date-format').text(formattedDate);
-//                    }
-//                }.bind(this),
-//                error: function () {
-//                    console.log("Failed to get term dates for", termText);
-//                }
-//            });
-//        }
-//    });
-//}
 
 // ==================== Session Attendance Chart ====================
 

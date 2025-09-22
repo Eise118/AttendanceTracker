@@ -868,10 +868,18 @@ public class AdminController : Controller
 
     // POST: Admin/AddClasses
     [HttpPost]
-    public IActionResult AddClasses(CreateClassroomVM model, string[] selectedStudentIds)
+    public IActionResult AddClasses(CreateClassroomVM model)
     {
+
+        if (db.Classrooms.Any(c => c.GradeCode == model.GradeCode && c.Status == "Active"))
+        {
+            TempData["Error"] = $"Class with Grade Code '{model.GradeCode}' already exists.";
+            return RedirectToAction("AddClasses");
+        }
+
         if (ModelState.IsValid)
         {
+
             try
             {
                 // Create the classroom record
@@ -1038,14 +1046,21 @@ public class AdminController : Controller
                 });
             }
         }
-
         return View("~/Views/Admin/Classes/ClassroomDetails.cshtml", viewModel);
     }
+
+
 
     // POST: Admin/UpdateClassroom
     [HttpPost]
     public IActionResult UpdateClassroom(int classroomId, string gradeCode, int academicYear, string status)
     {
+        if (db.Classrooms.Any(c => c.GradeCode == gradeCode && c.Status == "Active"))
+        {
+            TempData["Error"] = $"Class with Grade Code {gradeCode}' already exists.";
+            return RedirectToAction("ClassroomDetails", new {id = classroomId});
+        }
+
         try
         {
             var classroom = db.Classrooms.Find(classroomId);
@@ -1292,59 +1307,6 @@ public class AdminController : Controller
             return RedirectToAction("AddStudentsToClass", new { id = model.ClassroomId });
         }
     }
-
-    // Legacy/disabled API method - kept for reference
-    // POST: Admin/AddStudentsToClassroom
-    //[HttpPost]
-    //public IActionResult AddStudentsToClassroom(int classroomId, string[] studentIds)
-    //{
-    //    if (studentIds == null || !studentIds.Any())
-    //    {
-    //        return Json(new { success = false, message = "No students selected" });
-    //    }
-
-    //    try
-    //    {
-    //        // Get the classroom
-    //        var classroom = db.Classrooms.Find(classroomId);
-    //        if (classroom == null)
-    //        {
-    //            return Json(new { success = false, message = "Classroom not found" });
-    //        }
-
-    //        // Get existing classroom students to avoid duplicates
-    //        var existingStudentIds = db.ClassroomStudents
-    //            .Where(cs => cs.ClassroomId == classroomId)
-    //            .Select(cs => cs.StudentId)
-    //            .ToList();
-
-    //        // Only add students that aren't already in the classroom
-    //        var newStudentIds = studentIds.Where(id => !existingStudentIds.Contains(id)).ToList();
-
-    //        // Add new students to classroom
-    //        foreach (var studentId in newStudentIds)
-    //        {
-    //            db.ClassroomStudents.Add(new ClassroomStudent
-    //            {
-    //                ClassroomId = classroomId,
-    //                StudentId = studentId
-    //            });
-    //        }
-
-    //        db.SaveChanges();
-
-    //        return Json(new 
-    //        { 
-    //            success = true, 
-    //            message = $"{newStudentIds.Count} students added to classroom {classroom.GradeCode}",
-    //            totalStudents = existingStudentIds.Count + newStudentIds.Count
-    //        });
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        return Json(new { success = false, message = $"Error: {ex.Message}" });
-    //    }
-    //}
 
     //=============================================================================
     // TERM MANAGEMENT
@@ -1774,109 +1736,6 @@ public class AdminController : Controller
         }
     }
 
-    //// POST: Admin/AddDepartment
-    //[HttpPost]
-    //public IActionResult AddDepartment(DepartmentVM model)
-    //{
-    //    if (!ModelState.IsValid)
-    //    {
-    //        TempData["Error"] = "Please check the form for errors.";
-    //        return RedirectToAction("Subject");
-    //    }
-
-    //    try
-    //    {
-    //        // Create new department
-    //        var department = new Department
-    //        {
-    //            Name = model.Name,
-    //        };
-
-    //        db.Departments.Add(department);
-    //        db.SaveChanges();
-
-    //        TempData["Success"] = $"Department '{model.Name}' added successfully.";
-    //        return RedirectToAction("Subject");
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        TempData["Error"] = $"Error adding department: {ex.Message}";
-    //        return RedirectToAction("Subject");
-    //    }
-    //}
-
-    //// POST: Admin/UpdateDepartment
-    //[HttpPost]
-    //public IActionResult UpdateDepartment(DepartmentVM model)
-    //{
-    //    if (!ModelState.IsValid)
-    //    {
-    //        TempData["Error"] = "Please check the form for errors.";
-    //        return RedirectToAction("Subject");
-    //    }
-
-    //    try
-    //    {
-    //        // Find department
-    //        var department = db.Departments.Find(model.DepartmentId);
-    //        if (department == null)
-    //        {
-    //            TempData["Error"] = "Department not found.";
-    //            return RedirectToAction("Subject");
-    //        }
-
-    //        // Update department
-    //        department.Name = model.Name;
-
-    //        db.SaveChanges();
-
-    //        TempData["Success"] = $"Department '{model.Name}' updated successfully.";
-    //        return RedirectToAction("Subject");
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        TempData["Error"] = $"Error updating department: {ex.Message}";
-    //        return RedirectToAction("Subject");
-    //    }
-    //}
-
-    //// POST: Admin/DeleteDepartment
-    //[HttpPost]
-    //public IActionResult DeleteDepartment(int id)
-    //{
-    //    try
-    //    {
-    //        // Find department with subjects
-    //        var department = db.Departments
-    //            .Include(d => d.Subjects)
-    //            .FirstOrDefault(d => d.DepartmentId == id);
-
-    //        if (department == null)
-    //        {
-    //            TempData["Error"] = "Department not found.";
-    //            return RedirectToAction("Subject");
-    //        }
-
-    //        // Check if department has subjects
-    //        if (department.Subjects.Any())
-    //        {
-    //            TempData["Error"] = "Cannot delete department that has subjects.";
-    //            return RedirectToAction("Subject");
-    //        }
-
-    //        // Delete department
-    //        db.Departments.Remove(department);
-    //        db.SaveChanges();
-
-    //        TempData["Success"] = "Department deleted successfully.";
-    //        return RedirectToAction("Subject");
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        TempData["Error"] = $"Error deleting department: {ex.Message}";
-    //        return RedirectToAction("Subject");
-    //    }
-    //}
 
     //=============================================================================
     // SCHEDULE MANAGEMENT
@@ -1982,7 +1841,6 @@ public class AdminController : Controller
                 db.ClassSchedules.Add(classSchedule);
                 db.SaveChanges();
 
-                // Generate sessions logic...
                 if (model.GenerateSessions)
                 {
                     var sessions = GetDatesOfDayInRange(
@@ -2218,15 +2076,6 @@ public class AdminController : Controller
                     return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
                 }
 
-                // Check for schedule conflicts
-                if (HasScheduleConflict(model.ClassroomId, model.TeacherId, model.DayOfWeek,
-                    model.StartTime, model.EndTime, model.Id))
-                {
-                    ModelState.AddModelError("", "There is a scheduling conflict. This time slot is already booked.");
-                    PrepareScheduleViewModel(model);
-                    return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
-                }
-
                 // Store original values to check if day, start time, or end time changed
                 var originalDayOfWeek = schedule.DayOfWeek;
                 var originalStartTime = schedule.StartTime;
@@ -2235,6 +2084,15 @@ public class AdminController : Controller
                 var dayChanged = originalDayOfWeek != model.DayOfWeek;
                 var timeChanged = originalStartTime != model.StartTime || originalEndTime != model.EndTime;
                 var termChanged = originalTermId != model.TermId;
+
+                // Check for schedule conflicts
+                if (HasScheduleConflict(model.ClassroomId, model.TeacherId, model.DayOfWeek,
+                    model.StartTime, model.EndTime, model.Id))
+                {
+                    ModelState.AddModelError("", "There is a scheduling conflict. This time slot is already booked.");
+                    PrepareScheduleViewModel(model);
+                    return View("~/Views/Admin/Classes/EditClassSchedule.cshtml", model);
+                }
 
                 // Update schedule properties
                 schedule.TermId = model.TermId;
@@ -2509,30 +2367,18 @@ public class AdminController : Controller
     }
 
     // GET: Admin/GetTimetableForWeek
-    [HttpGet]
     public IActionResult GetTimetableForWeek(int classroomId, string weekStartDate)
     {
-        try
-        {
-            // Get week range
-            var (startDate, endDate) = hp.GetWeekRange(weekStartDate);
+        // Parse the week start date and get week range
+        var (startDate, endDate) = hp.GetWeekRange(weekStartDate);
 
-            // Get timetable data
-            var schedules = hp.GetTimetableData("admin", classroomId.ToString(), startDate, endDate);
+        // Get the classroom schedules for this week
+        var schedules = hp.GetTimetableData("admin", classroomId.ToString(), startDate, endDate);
 
-            // Set the week start date for the view to use
-            ViewBag.CurrentDisplayDate = startDate;
+        // Set the ViewBag for the partial view
+        ViewBag.CurrentDisplayDate = startDate;
 
-            return PartialView("_TimeTablePartial", schedules);
-        }
-        catch (Exception ex)
-        {
-            // Log the full exception details
-            Console.WriteLine($"Error in GetTimetableForWeek: {ex}");
-
-            // Return a user-friendly error message
-            return PartialView("_ErrorPartial", $"Error loading timetable: {ex.Message}");
-        }
+        return PartialView("_TimeTablePartial", schedules);
     }
 
     // GET: Admin/GetClassroomSchedulesForWeek
@@ -2621,6 +2467,7 @@ public class AdminController : Controller
             return Content($"<tr><td colspan='6' class='text-danger'>Error loading schedules: {ex.Message}</td></tr>");
         }
     }
+
 
     // Helper method to check for schedule conflicts
     private bool HasScheduleConflict(int classroomId, string teacherId, DayOfWeek dayOfWeek,

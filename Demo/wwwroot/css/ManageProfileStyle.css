@@ -82,14 +82,6 @@
     margin-bottom: 1rem;
 }
 
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .profile-image {
-        width: 120px;
-        height: 120px;
-    }
-}
-
 /* Password visibility toggle */
 .toggle-password {
     cursor: pointer;

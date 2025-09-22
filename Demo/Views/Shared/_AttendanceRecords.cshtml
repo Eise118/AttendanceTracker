@@ -1,0 +1,115 @@
+@model IPagedList<AttendanceRecordDetailVM>
+@using X.PagedList
+@using X.PagedList.Mvc.Core
+
+@{
+    var totalRecords = ViewBag.TotalRecords ?? 0;
+    var displayedRecords = Model?.Count ?? 0;
+
+    // Get filter values from ViewBag
+    var selectedDate = ViewBag.SelectedDate as DateTime? ?? null;
+    var selectedSubject = ViewBag.SelectedSubject as string ?? "all";
+    var selectedStatus = ViewBag.SelectedStatus as string ?? "all";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h4 mb-0">Attendance History</h2>
+    <div>
+        <span class="badge bg-info p-2">
+            <i class="fas fa-info-circle me-1"></i>
+            Showing @displayedRecords of @totalRecords records
+        </span>
+    </div><br>
+</div>
+
+<!-- Attendance Records Table -->
+<div class="card-body p-0">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Subject</th>
+                    <th>Class</th>
+                    <th>Teacher</th>
+                    <th>Session Period</th>
+                    <th>Status</th>
+                    <th>Reason</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (Model != null && Model.Any())
+                {
+                    @foreach (var record in Model)
+                    {
+                        <tr>
+                            <td>@record.Date.ToString("MMM dd, yyyy h:mm tt")</td>
+                            <td>@record.SubjectName</td>
+                            <td>@record.GradeCode</td>
+                            <td>@record.TeacherName</td>
+                            <td>@record.SessionPeriod</td>
+                            <td>
+                                @if (record.Status == "Present")
+                                {
+                                    <span class="badge bg-success">Present</span>
+                                }
+                                else if (record.Status == "Late")
+                                {
+                                    <span class="badge bg-warning text-dark">Late</span>
+                                }
+                                else if (record.Status == "Absent")
+                                {
+                                    <span class="badge bg-danger">Absent</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">Not Recorded</span>
+                                }
+                            </td>
+                            <td>@(string.IsNullOrEmpty(record.Reason) ? "-" : record.Reason)</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="7" class="text-center py-4">
+                            <p class="text-muted mb-0">No attendance records found matching the selected filters.</p>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Pagination Controls -->
+<div class="card-footer">
+    @if (Model != null && Model.PageCount > 1)
+    {
+        <div class="pagination-container d-flex justify-content-center">
+            @{
+                var options = PagedListRenderOptions.ClassicPlusFirstAndLast;
+                options.LinkToFirstPageFormat = "First";
+                options.LinkToLastPageFormat = "Last";
+                options.LinkToPreviousPageFormat = "Previous";
+                options.LinkToNextPageFormat = "Next";
+                options.LiElementClasses = new string[] { "page-item" };
+                options.PageClasses = new string[] { "page-link" };
+                options.UlElementClasses = new string[] { "pagination", "pagination-sm" };
+                options.MaximumPageNumbersToDisplay = 5;
+
+                var ajaxOptions = new AjaxOptions
+                {
+                    HttpMethod = "GET",
+                    UpdateTargetId = "attendanceRecordsContainer",
+                    LoadingElementId = "loader"
+                };
+            }
+
+            @Html.PagedListPager(Model,
+            page => $"?page={page}&date={selectedDate?.ToString("yyyy-MM-dd")}&subject={selectedSubject}&status={selectedStatus}",
+                PagedListRenderOptions.EnableUnobtrusiveAjaxReplacing(options, ajaxOptions))
+    </div>
+        }
+</div>

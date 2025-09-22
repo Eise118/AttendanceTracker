@@ -3,12 +3,8 @@ using Demo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration.UserSecrets;
 using Stripe.Checkout;
-using Stripe.Climate;
-using Stripe.Terminal;
 using System.Security.Claims;
-using X.PagedList;
 using X.PagedList.Extensions;
 
 
@@ -32,10 +28,6 @@ public class StudentController : Controller
     public IActionResult ViewClasses()
     {
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        //if (string.IsNullOrEmpty(studentId))
-        //{
-        //    return RedirectToAction("Login", "Account");
-        //}
 
         var classroomVMs = db.Classrooms
             .Include(c => c.ClassSessions)
@@ -97,16 +89,8 @@ public class StudentController : Controller
     [ValidateAntiForgeryToken]
     public IActionResult MarkAttendance(MarkAttendanceVM model)
     {
-        //if (!ModelState.IsValid)
-        //{
-        //    return View(model);
-        //}
 
         var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        //if (string.IsNullOrEmpty(studentId))
-        //{
-        //    return RedirectToAction("Login", "Account");
-        //}
 
         // Find a class session with this code
         var session = db.ClassSessions
@@ -167,224 +151,228 @@ public class StudentController : Controller
         return RedirectToAction("ViewAttendance");
     }
 
-    public IActionResult ViewAttendance(string date = null, string subject = "all", string status = "all", int page = 1)
+
+// Modify the ViewAttendance method to handle AJAX requests
+public IActionResult ViewAttendance(string date = null, string subject = "all", string status = "all", int page = 1)
+{
+    var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+    // Get all classrooms the student is enrolled in
+    var classrooms = db.ClassroomStudents
+        .Where(cs => cs.StudentId == studentId)
+        .Select(cs => cs.Classroom)
+        .Where(c => c.Status == "Active")
+        .ToList();
+
+    // Get current date and time for filtering out future sessions and checking ongoing sessions
+    var currentDate = DateOnly.FromDateTime(DateTime.Today);
+    var currentTime = DateTime.Now.TimeOfDay;
+
+    // Get attendance summaries
+    var attendanceSummaries = new List<ClassAttendanceSummaryVM>();
+
+    // Track all past sessions where this student should have attendance
+    var allPastSessions = new List<ClassSession>();
+    var ongoingSessions = new List<ClassSession>();
+
+    foreach (var classroom in classrooms)
     {
-        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        //if (string.IsNullOrEmpty(studentId))
-        //{
-        //    return RedirectToAction("Login", "Account");
-        //}
-
-        // Get all classrooms the student is enrolled in
-        var classrooms = db.ClassroomStudents
-            .Where(cs => cs.StudentId == studentId)
-            .Select(cs => cs.Classroom)
-            .Where(c => c.Status == "Active")
+        // Get all class sessions for this classroom UP TO CURRENT DATE
+        var sessions = db.ClassSessions
+            .Include(cs => cs.Subject)
+            .Include(cs => cs.Teacher)
+            .Include(cs => cs.ClassSchedule)
+            .Where(cs => cs.ClassroomId == classroom.Id &&
+                  !cs.IsCancelled &&
+                  cs.SessionDate <= currentDate) // Only include sessions up to current date
             .ToList();
 
-        // Get current date and time for filtering out future sessions and checking ongoing sessions
-        var currentDate = DateOnly.FromDateTime(DateTime.Today);
-        var currentTime = DateTime.Now.TimeOfDay;
-
-        // Get attendance summaries
-        var attendanceSummaries = new List<ClassAttendanceSummaryVM>();
-
-        // Track all past sessions where this student should have attendance
-        var allPastSessions = new List<ClassSession>();
-        var ongoingSessions = new List<ClassSession>();
-
-        foreach (var classroom in classrooms)
+        // Separate past and ongoing sessions
+        foreach (var session in sessions)
         {
-            // Get all class sessions for this classroom UP TO CURRENT DATE
-            var sessions = db.ClassSessions
-                .Include(cs => cs.Subject)
-                .Include(cs => cs.Teacher)
-                .Include(cs => cs.ClassSchedule)
-                .Where(cs => cs.ClassroomId == classroom.Id &&
-                      !cs.IsCancelled &&
-                      cs.SessionDate <= currentDate) // Only include sessions up to current date
-                .ToList();
+            // Check if this is an ongoing session
+            bool isOngoing = session.SessionDate == currentDate &&
+                             currentTime >= session.ClassSchedule.StartTime &&
+                             currentTime <= session.ClassSchedule.EndTime;
 
-            // Separate past and ongoing sessions
-            foreach (var session in sessions)
+            if (isOngoing)
             {
-                // Check if this is an ongoing session
-                bool isOngoing = session.SessionDate == currentDate &&
-                                 currentTime >= session.ClassSchedule.StartTime &&
-                                 currentTime <= session.ClassSchedule.EndTime;
-
-                if (isOngoing)
-                {
-                    ongoingSessions.Add(session);
-                }
-                else if (session.SessionDate < currentDate ||
-                        (session.SessionDate == currentDate && currentTime > session.ClassSchedule.EndTime))
-                {
-                    allPastSessions.Add(session);
-                }
+                ongoingSessions.Add(session);
             }
-
-            if (!sessions.Any())
-                continue;
-
-            // Get attendance records for this student in these sessions
-            var attendanceRecords = db.AttendanceRecords
-                .Where(ar => ar.StudentId == studentId &&
-                       sessions.Select(s => s.Id).Contains(ar.ClassSessionId))
-                .ToList();
-
-            // Calculate stats - only counting recorded attendance
-            int totalSessions = sessions.Count;
-            int presentCount = attendanceRecords.Count(ar => ar.Status == "Present");
-            int lateCount = attendanceRecords.Count(ar => ar.Status == "Late");
-            int absentCount = attendanceRecords.Count(ar => ar.Status == "Absent");
-
-            // Calculate attendance percentage based on recorded attendance only
-            int recordedSessions = presentCount + lateCount + absentCount;
-            double attendancePercentage = recordedSessions > 0
-                ? Math.Round(((double)(presentCount + lateCount) / recordedSessions) * 100, 1)
-                : 0;
-
-            var subjectName = sessions.FirstOrDefault()?.Subject?.Name ?? "Unknown Subject";
-
-            attendanceSummaries.Add(new ClassAttendanceSummaryVM
+            else if (session.SessionDate < currentDate ||
+                    (session.SessionDate == currentDate && currentTime > session.ClassSchedule.EndTime))
             {
-                ClassroomId = classroom.Id,
-                GradeCode = classroom.GradeCode,
-                SubjectName = subjectName,
-                TotalSessions = totalSessions,
-                PresentCount = presentCount,
-                LateCount = lateCount,
-                AbsentCount = absentCount,
-                AttendancePercentage = attendancePercentage
-            });
-        }
-
-        // Ensure all past sessions (not ongoing) have attendance records
-        // Create a list of session IDs that already have attendance records
-        var existingAttendanceSessionIds = db.AttendanceRecords
-            .Where(ar => ar.StudentId == studentId)
-            .Select(ar => ar.ClassSessionId)
-            .ToList();
-
-        // Find past sessions that should have attendance but don't - excluding ongoing sessions
-        var missingSessions = allPastSessions
-            .Where(s => !existingAttendanceSessionIds.Contains(s.Id))
-            .ToList();
-
-        // Create "Absent" records for all missing PAST sessions
-        foreach (var session in missingSessions)
-        {
-            db.AttendanceRecords.Add(new AttendanceRecord
-            {
-                ClassSessionId = session.Id,
-                StudentId = studentId,
-                Status = "Absent",
-                Date = DateTime.Now,
-                Reason = "Does not attend the class"
-            });
-        }
-
-        // Fix reasons for Present records - update any present record to have reason "None" 
-        var presentRecords = db.AttendanceRecords
-            .Where(ar => ar.StudentId == studentId && ar.Status == "Present")
-            .ToList();
-
-        foreach (var record in presentRecords)
-        {
-            // Only update if the reason is not already "None"
-            if (record.Reason != "None")
-            {
-                record.Reason = "None";
+                allPastSessions.Add(session);
             }
         }
 
-        // Save all the new attendance records and updates
-        if (missingSessions.Any() || presentRecords.Any())
-        {
-            db.SaveChanges();
-        }
+        if (!sessions.Any())
+            continue;
 
-        // Now continue with the original logic to get and filter attendance records
-        var query = db.AttendanceRecords
-            .Include(ar => ar.ClassSession)
-                .ThenInclude(cs => cs.Subject)
-            .Include(ar => ar.ClassSession)
-                .ThenInclude(cs => cs.Classroom)
-            .Include(ar => ar.ClassSession)
-                .ThenInclude(cs => cs.Teacher)
-            .Include(ar => ar.ClassSession)
-                .ThenInclude(cs => cs.ClassSchedule)
-            .Where(ar => ar.StudentId == studentId)
-            .AsQueryable();
-
-        // Apply date filter if specified
-        if (!string.IsNullOrEmpty(date) && DateTime.TryParse(date, out DateTime filterDate))
-        {
-            var dateOnly = DateOnly.FromDateTime(filterDate);
-            query = query.Where(ar => DateOnly.FromDateTime(ar.Date) == dateOnly);
-            ViewBag.SelectedDate = filterDate;
-        }
-
-        // Apply subject filter if specified
-        if (!string.IsNullOrEmpty(subject) && subject != "all")
-        {
-            query = query.Where(ar => ar.ClassSession.Subject.Name == subject);
-            ViewBag.SelectedSubject = subject;
-        }
-
-        // Apply status filter if specified
-        if (!string.IsNullOrEmpty(status) && status != "all")
-        {
-            query = query.Where(ar => ar.Status == status);
-            ViewBag.SelectedStatus = status;
-        }
-
-        // Get total count before pagination
-        int totalRecords = query.Count();
-        ViewBag.TotalRecords = totalRecords;
-
-        // Apply ordering
-        query = query.OrderByDescending(ar => ar.Date);
-
-        // Convert to view model with pagination
-        const int pageSize = 10;
-        var records = query
-            .Select(ar => new AttendanceRecordDetailVM
-            {
-                Id = ar.Id,
-                Date = ar.Date,
-                Status = ar.Status,
-                Reason = ar.Reason,
-                ClassroomId = ar.ClassSession.ClassroomId,
-                SubjectName = ar.ClassSession.Subject.Name,
-                GradeCode = ar.ClassSession.Classroom.GradeCode,
-                TeacherName = ar.ClassSession.Teacher.Name,
-                SessionPeriod = $"{ar.ClassSession.ClassSchedule.StartTime.Hours:D2}:{ar.ClassSession.ClassSchedule.StartTime.Minutes:D2} - " +
-                                $"{ar.ClassSession.ClassSchedule.EndTime.Hours:D2}:{ar.ClassSession.ClassSchedule.EndTime.Minutes:D2}"
-            })
-            .ToPagedList(page, pageSize);
-
-        // Get all distinct subjects for this student's attendance records
-        var availableSubjects = db.AttendanceRecords
-            .Where(ar => ar.StudentId == studentId)
-            .Include(ar => ar.ClassSession)
-            .ThenInclude(cs => cs.Subject)
-            .Select(ar => ar.ClassSession.Subject.Name)
-            .Distinct()
-            .OrderBy(s => s)
+        // Get attendance records for this student in these sessions
+        var attendanceRecords = db.AttendanceRecords
+            .Where(ar => ar.StudentId == studentId &&
+                   sessions.Select(s => s.Id).Contains(ar.ClassSessionId))
             .ToList();
 
-        ViewBag.AvailableSubjects = availableSubjects;
+        // Calculate stats - only counting recorded attendance
+        int totalSessions = sessions.Count;
+        int presentCount = attendanceRecords.Count(ar => ar.Status == "Present");
+        int lateCount = attendanceRecords.Count(ar => ar.Status == "Late");
+        int absentCount = attendanceRecords.Count(ar => ar.Status == "Absent");
 
-        // Store attendance summaries in ViewBag
-        ViewBag.AttendanceSummaries = attendanceSummaries;
+        // Calculate attendance percentage based on recorded attendance only
+        int recordedSessions = presentCount + lateCount + absentCount;
+        double attendancePercentage = recordedSessions > 0
+            ? Math.Round(((double)(presentCount + lateCount) / recordedSessions) * 100, 1)
+            : 0;
 
-        return View(records);
+        var subjectName = sessions.FirstOrDefault()?.Subject?.Name ?? "Unknown Subject";
+
+        attendanceSummaries.Add(new ClassAttendanceSummaryVM
+        {
+            ClassroomId = classroom.Id,
+            GradeCode = classroom.GradeCode,
+            SubjectName = subjectName,
+            TotalSessions = totalSessions,
+            PresentCount = presentCount,
+            LateCount = lateCount,
+            AbsentCount = absentCount,
+            AttendancePercentage = attendancePercentage
+        });
     }
 
-    // GET: Student/GetTimetableForWeek
-    [HttpGet]
+    // Ensure all past sessions (not ongoing) have attendance records
+    // Create a list of session IDs that already have attendance records
+    var existingAttendanceSessionIds = db.AttendanceRecords
+        .Where(ar => ar.StudentId == studentId)
+        .Select(ar => ar.ClassSessionId)
+        .ToList();
+
+    // Find past sessions that should have attendance but don't - excluding ongoing sessions
+    var missingSessions = allPastSessions
+        .Where(s => !existingAttendanceSessionIds.Contains(s.Id))
+        .ToList();
+
+    // Create "Absent" records for all missing PAST sessions
+    foreach (var session in missingSessions)
+    {
+        db.AttendanceRecords.Add(new AttendanceRecord
+        {
+            ClassSessionId = session.Id,
+            StudentId = studentId,
+            Status = "Absent",
+            Date = DateTime.Now,
+            Reason = "Does not attend the class"
+        });
+    }
+
+    // Fix reasons for Present records - update any present record to have reason "None" 
+    var presentRecords = db.AttendanceRecords
+        .Where(ar => ar.StudentId == studentId && ar.Status == "Present")
+        .ToList();
+
+    foreach (var record in presentRecords)
+    {
+        // Only update if the reason is not already "None"
+        if (record.Reason != "None")
+        {
+            record.Reason = "None";
+        }
+    }
+
+    // Save all the new attendance records and updates
+    if (missingSessions.Any() || presentRecords.Any())
+    {
+        db.SaveChanges();
+    }
+
+    // Now continue with the original logic to get and filter attendance records
+    var query = db.AttendanceRecords
+        .Include(ar => ar.ClassSession)
+            .ThenInclude(cs => cs.Subject)
+        .Include(ar => ar.ClassSession)
+            .ThenInclude(cs => cs.Classroom)
+        .Include(ar => ar.ClassSession)
+            .ThenInclude(cs => cs.Teacher)
+        .Include(ar => ar.ClassSession)
+            .ThenInclude(cs => cs.ClassSchedule)
+        .Where(ar => ar.StudentId == studentId)
+        .AsQueryable();
+
+    // Apply date filter if specified
+    if (!string.IsNullOrEmpty(date) && DateTime.TryParse(date, out DateTime filterDate))
+    {
+        var dateOnly = DateOnly.FromDateTime(filterDate);
+        query = query.Where(ar => DateOnly.FromDateTime(ar.Date) == dateOnly);
+        ViewBag.SelectedDate = filterDate;
+    }
+
+    // Apply subject filter if specified
+    if (!string.IsNullOrEmpty(subject) && subject != "all")
+    {
+        query = query.Where(ar => ar.ClassSession.Subject.Name == subject);
+        ViewBag.SelectedSubject = subject;
+    }
+
+    // Apply status filter if specified
+    if (!string.IsNullOrEmpty(status) && status != "all")
+    {
+        query = query.Where(ar => ar.Status == status);
+        ViewBag.SelectedStatus = status;
+    }
+
+    // Get total count before pagination
+    int totalRecords = query.Count();
+    ViewBag.TotalRecords = totalRecords;
+
+    // Apply ordering
+    query = query.OrderByDescending(ar => ar.Date);
+
+    // Convert to view model with pagination
+    const int pageSize = 10;
+    var records = query
+        .Select(ar => new AttendanceRecordDetailVM
+        {
+            Id = ar.Id,
+            Date = ar.Date,
+            Status = ar.Status,
+            Reason = ar.Reason,
+            ClassroomId = ar.ClassSession.ClassroomId,
+            SubjectName = ar.ClassSession.Subject.Name,
+            GradeCode = ar.ClassSession.Classroom.GradeCode,
+            TeacherName = ar.ClassSession.Teacher.Name,
+            SessionPeriod = $"{ar.ClassSession.ClassSchedule.StartTime.Hours:D2}:{ar.ClassSession.ClassSchedule.StartTime.Minutes:D2} - " +
+                            $"{ar.ClassSession.ClassSchedule.EndTime.Hours:D2}:{ar.ClassSession.ClassSchedule.EndTime.Minutes:D2}"
+        })
+        .ToPagedList(page, pageSize);
+
+    // Get all distinct subjects for this student's attendance records
+    var availableSubjects = db.AttendanceRecords
+        .Where(ar => ar.StudentId == studentId)
+        .Include(ar => ar.ClassSession)
+        .ThenInclude(cs => cs.Subject)
+        .Select(ar => ar.ClassSession.Subject.Name)
+        .Distinct()
+        .OrderBy(s => s)
+        .ToList();
+
+    ViewBag.AvailableSubjects = availableSubjects;
+
+    // Store attendance summaries in ViewBag
+    ViewBag.AttendanceSummaries = attendanceSummaries;
+
+    // Check if this is an AJAX request
+    if (Request.IsAjax())
+    {
+        return PartialView("_AttendanceRecords", records);
+    }
+
+    return View(records);
+}
+
+// GET: Student/GetTimetableForWeek
+[HttpGet]
     public IActionResult GetTimetableForWeek(string studentId, string weekStartDate)
     {
         try
@@ -425,14 +413,6 @@ public class StudentController : Controller
     {
         try
         {
-            //if (string.IsNullOrEmpty(studentId))
-            //{
-            //    studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-            //    if (string.IsNullOrEmpty(studentId))
-            //    {
-            //        return Content("<tr><td colspan='5' class='text-center'>Student ID not found</td></tr>", "text/html");
-            //    }
-            //}
 
             DateOnly startDate;
             if (!DateOnly.TryParse(weekStartDate, out startDate))
@@ -606,15 +586,6 @@ public class StudentController : Controller
     public IActionResult Cancel(int id)
     {
 
-        //var donation = db.Donations.FirstOrDefault(d => d.Id == id);
-
-        //if (donation != null)
-        //{
-        //    donation.Paid = "Failed";
-        //    donation.Date = DateTime.UtcNow; // optional, if you track update time
-        //    db.SaveChanges();
-        //}
-
         TempData["Error"] = "Your donation was cancelled.";
         return View();
     }
@@ -626,13 +597,25 @@ public class StudentController : Controller
         {
             var session = new SessionService().Get(sessionId);
             var id = int.Parse(session.ClientReferenceId);
-            var donation = db.Donations.Find(id);
+            var donation = db.Donations
+                        .Include(d => d.Student) 
+                        .FirstOrDefault(d => d.Id == id);
 
             if (donation!= null)
             {
                 donation.Paid = true;
                 db.SaveChanges();
+
+                try
+                {
+                    hp.SendDonationThankYouEmail(donation.Email, donation.Student.Name, donation.Amount);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to send donation confirmation email: {ex.Message}");
+                }
             }
+
 
             return RedirectToAction("Success");
         }

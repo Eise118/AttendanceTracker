@@ -3,12 +3,12 @@
 @using X.PagedList.Mvc.Core
 @{
     ViewData["Title"] = "My Attendance";
-    
+
     // Summary statistics are stored in ViewBag since the model is now paginated records
     var summaries = ViewBag.AttendanceSummaries as List<ClassAttendanceSummaryVM> ?? new List<ClassAttendanceSummaryVM>();
     var totalRecords = ViewBag.TotalRecords ?? 0;
     var displayedRecords = Model?.Count ?? 0;
-    
+
     // Get filter values from ViewBag or query string
     var selectedDate = ViewBag.SelectedDate as DateTime? ?? null;
     var selectedSubject = ViewBag.SelectedSubject as string ?? "all";
@@ -20,10 +20,21 @@
     <link rel="stylesheet" href="~/css/PagedList.css" asp-append-version="true">
 
     <style>
-        .row{
-			background: #f8f9fa;
-			padding: 20px;
-		}
+        .row {
+            background: #f8f9fa;
+            padding: 20px;
+        }
+
+        #loader {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .col-md-3 {
+			margin-bottom: 5px;
+        }
+
     </style>
 }
 
@@ -105,28 +116,25 @@
 
             <!-- Detailed Attendance Records -->
             <div class="col-12 mt-4">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h2 class="h4 mb-0">Attendance History</h2>
-                    <div>
-                        <span class="badge bg-info p-2">
-                            <i class="fas fa-info-circle me-1"></i>
-                            Showing @displayedRecords of @totalRecords records
-                        </span>
-                    </div>
-                </div>
-                
                 <div class="card">
                     <!-- Filter Form -->
                     <div class="card-header bg-light">
-                        <form method="get" action="@Url.Action("ViewAttendance")" id="filterForm" class="row g-2 align-items-center">
+                        <form data-ajax="true"
+                              data-ajax-update="#attendanceRecordsContainer"
+                              data-ajax-loading="#loader"
+                              method="get"
+                              asp-action="ViewAttendance"
+                              id="filterForm"
+                              class="row g-2 align-items-center">
+
                             <div class="col-md-3 mb-2 mb-md-0">
                                 <div class="input-group input-group-sm">
                                     <span class="input-group-text">Date</span>
-                                    <input type="date" name="date" id="dateFilter" class="form-control" 
+                                    <input type="date" name="date" id="dateFilter" class="form-control"
                                            value="@(selectedDate?.ToString("yyyy-MM-dd"))">
                                 </div>
                             </div>
-                            <br>
+
                             <div class="col-md-3 mb-2 mb-md-0">
                                 <label for="filterSubject" class="form-label">Subject</label>
                                 <select name="subject" id="filterSubject" class="form-select form-select-sm">
@@ -134,15 +142,16 @@
                                     @{
                                         // Get distinct subjects from the actual attendance records
                                         var availableSubjects = ViewBag.AvailableSubjects as List<string> ?? new List<string>();
-                                            foreach (var subject in availableSubjects)
-                                            {
-                                                <option value="@subject" selected="@(subject == selectedSubject ? "selected" : null)">@subject</option>
-                                            }
+                                        foreach (var subject in availableSubjects)
+                                        {
+                                            <option value="@subject" selected="@(subject == selectedSubject ? "selected" : null)">@subject</option>
+                                        }
                                     }
                                 </select>
                             </div>
+
                             <div class="col-md-3 mb-2 mb-md-0">
-                            <br>
+                                <label for="filterStatus" class="form-label">Status</label>
                                 <select name="status" id="filterStatus" class="form-select form-select-sm">
                                     <option value="all">All Records</option>
                                     <option value="Present" selected="@(selectedStatus == "Present")">Present</option>
@@ -150,104 +159,28 @@
                                     <option value="Absent" selected="@(selectedStatus == "Absent")">Absent</option>
                                 </select>
                             </div>
-                            <br>
+
                             <div class="col-md-3">
-                                <div class="d-flex">
-                                    <button type="submit" class="btn btn-sm btn-primary me-2">
-                                        <i class="fas fa-filter me-1"></i>Apply
-                                    </button>
+                                <div class="d-flex align-items-end h-100">
                                     <a href="@Url.Action("ViewAttendance")" class="btn btn-sm btn-outline-secondary">
                                         <i class="fas fa-times me-1"></i>Clear
                                     </a>
                                 </div>
                             </div>
+
                             <input type="hidden" name="page" value="1" />
                         </form>
                     </div>
 
-                    <!-- Attendance Records Table -->
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th>Date</th>
-                                        <th>Subject</th>
-                                        <th>Class</th>
-                                        <th>Teacher</th>
-                                        <th>Session Period</th>
-                                        <th>Status</th>
-                                        <th>Reason</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @if (Model != null && Model.Any())
-                                    {
-                                        @foreach (var record in Model)
-                                        {
-                                            <tr>
-                                                <td>@record.Date.ToString("MMM dd, yyyy h:mm tt")</td>
-                                                <td>@record.SubjectName</td>
-                                                <td>@record.GradeCode</td>
-                                                <td>@record.TeacherName</td>
-                                                <td>@record.SessionPeriod</td>
-                                                <td>
-                                                    @if (record.Status == "Present")
-                                                    {
-                                                        <span class="badge bg-success">Present</span>
-                                                    }
-                                                    else if (record.Status == "Late")
-                                                    {
-                                                        <span class="badge bg-warning text-dark">Late</span>
-                                                    }
-                                                    else if (record.Status == "Absent")
-                                                    {
-                                                        <span class="badge bg-danger">Absent</span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="badge bg-secondary">Not Recorded</span>
-                                                    }
-                                                </td>
-                                                <td>@(string.IsNullOrEmpty(record.Reason) ? "-" : record.Reason)</td>
-                                            </tr>
-                                        }
-                                    }
-                                    else
-                                    {
-                                        <tr>
-                                            <td colspan="7" class="text-center py-4">
-                                                <p class="text-muted mb-0">No attendance records found matching the selected filters.</p>
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
+                    <div id="loader" class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
                         </div>
                     </div>
 
-                    <!-- Pagination Controls -->
-                    <div class="card-footer">
-                        @if (Model != null && Model.PageCount > 0)
-                        {
-                            <div class="pagination-container d-flex justify-content-center">
-                                @Html.PagedListPager(Model, page => Url.Action("ViewAttendance", new { 
-                                    page, 
-                                    date = selectedDate?.ToString("yyyy-MM-dd"),
-                                    subject = selectedSubject,
-                                    status = selectedStatus
-                                }),
-                                new PagedListRenderOptions
-                                {
-                                    LiElementClasses = new string[] { "page-item" },
-                                    PageClasses = new string[] { "page-link" },
-                                    UlElementClasses = new string[] { "pagination pagination-sm" },
-                                    LinkToNextPageFormat = "&raquo;",
-                                    LinkToPreviousPageFormat = "&laquo;",
-                                    MaximumPageNumbersToDisplay = 5
-                                })
-                            </div>
-                        }
+                    <!-- Attendance Records Container -->
+                    <div id="attendanceRecordsContainer">
+                        <partial name="_AttendanceRecords" model="Model" />
                     </div>
                 </div>
             </div>
@@ -258,21 +191,29 @@
 @section Scripts {
     <script src="~/js/studentScript.js" asp-append-version="true"></script>
 
+    <script>
+        $(document).ready(function() {
+            // Auto-submit form when filters change
+            $('#dateFilter, #filterSubject, #filterStatus').on('change', function() {
+                $('#filterForm').submit();
+            });
+        });
+    </script>
+
     @if (summaries.Any())
     {
-        
         var chartLabels = summaries.Select(s => s.GradeCode).ToList();
         var presentData = summaries.Select(s => s.PresentCount).ToList();
         var lateData = summaries.Select(s => s.LateCount).ToList();
         var absentData = summaries.Select(s => s.AbsentCount).ToList();
-        
+
         <script id="attendance-chart-data" type="application/json">
-        {
-            "labels": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels)),
-            "present": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(presentData)),
-            "late": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lateData)),
-            "absent": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(absentData))
-        }
+            {
+                "labels": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels)),
+                "present": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(presentData)),
+                "late": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lateData)),
+                "absent": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(absentData))
+            }
         </script>
     }
 }

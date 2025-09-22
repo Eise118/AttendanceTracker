@@ -11,7 +11,6 @@ public class AttendanceCodeService
     public AttendanceCodeService(DB db)
     {
         _db = db;
-        // Load any existing codes from database into memory when service starts
         LoadCodesFromDatabase();
     }
 
@@ -121,7 +120,6 @@ public class AttendanceCodeService
             }
         }
 
-        // If not found in cache, check the database
         var session = _db.ClassSessions
             .Include(cs => cs.ClassSchedule)
             .FirstOrDefault(s => s.Id == sessionId && !string.IsNullOrEmpty(s.AttendanceCode));

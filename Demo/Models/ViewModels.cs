@@ -602,7 +602,7 @@ public class MarkAttendanceVM
 {
     [Required]
     [StringLength(6, MinimumLength = 6, ErrorMessage = "Attendance code must be 6 characters")]
-    [RegularExpression(@"^[A-Z0-9]{6}$", ErrorMessage = "Attendance code can only contain uppercase letters and numbers")]
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "Attendance code only contain 6 digit numbers")]
     public string AttendanceCode { get; set; }
 }
 
@@ -617,6 +617,7 @@ public class AttendanceCodeVM
 
 public class ClassAttendanceSummaryVM
 {
+
     public int ClassroomId { get; set; }
     public string GradeCode { get; set; }
     public string SubjectName { get; set; }

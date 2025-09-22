@@ -3,6 +3,10 @@
 @{
     ViewData["Title"] = $"Classroom {Model.GradeCode} Details";
     var daysOfWeek = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+
+    var today = DateTime.Now;
+    var currentWeekStart = today.AddDays(-(int)today.DayOfWeek);
+    var currentWeekEnd = currentWeekStart.AddDays(6);
 }
 
 @section head {
@@ -187,9 +191,20 @@
                     else
                     {
                         <br>
-                        <!-- Use the partial view for timetable with data-attribute for AJAX loading -->
-                        <div id="timetableContainer" data-classroom-id="@Model.ClassroomId">
-                            <partial name="_TimeTablePartial" model="Model.Schedules" />
+                        <div id="timetableContainer" data-classroom-id="@Model.ClassroomId" data-week-start="@currentWeekStart.ToString("yyyy-MM-dd")">
+                            @{
+                                // Filter schedules for current week only
+                                var currentWeekSchedules = Model.Schedules
+                                .Where(s => !s.IsSpecialSession ||
+                                (s.SessionDate.HasValue &&
+                                s.SessionDate.Value.Date >= currentWeekStart.Date &&
+                                s.SessionDate.Value.Date <= currentWeekEnd.Date))
+                                .ToList();
+
+                                // Set the current week as the ViewBag property for the partial view
+                                ViewBag.CurrentDisplayDate = currentWeekStart;
+                            }
+                            <partial name="_TimeTablePartial" model="currentWeekSchedules" />
                         </div>
 
                         <div class="schedule-list mt-4">
@@ -208,12 +223,6 @@
                                     </thead>
                                     <tbody id="scheduleDetailsTable">
                                         @{
-                                            // Calculate current week range
-                                            var today = DateTime.Now;
-                                            var currentWeekStart = today.AddDays(-(int)today.DayOfWeek);
-                                            var currentWeekEnd = currentWeekStart.AddDays(6);
-
-                                            // Filter schedules to show only regular ones and special sessions in current week
                                             var filteredSchedules = Model.Schedules
                                             .Where(s => !s.IsSpecialSession ||
                                             (s.SessionDate.HasValue &&

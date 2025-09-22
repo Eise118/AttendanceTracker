@@ -32,115 +32,155 @@ public class TeacherController : Controller
     // GET: Teacher/ViewSchedule
     public IActionResult ViewSchedule()
     {
-        try
-        {
-            var teacherId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-            // Get current teacher info for display
-            var teacher = db.Teachers.FirstOrDefault(t => t.Id == teacherId);
-            if (teacher == null)
+        // Get current teacher info for display
+        var teacher = db.Teachers.FirstOrDefault(t => t.Id == teacherId);
+        if (teacher == null)
+        {
+            return NotFound("Teacher not found");
+        }
+
+        ViewBag.TeacherId = teacherId;
+        ViewBag.TeacherName = teacher.Name;
+
+        // Get current week date range
+        var today = DateTime.Today;
+        var currentWeekStart = today.AddDays(-(int)today.DayOfWeek); // Get Sunday
+        var currentWeekEnd = currentWeekStart.AddDays(6); // Get Saturday
+
+        // Get teacher's schedules
+        var schedules = db.ClassSchedules
+            .Where(cs => cs.TeacherId == teacherId && cs.Status == "Active")
+            .Include(cs => cs.Subject)
+            .Include(cs => cs.Classroom)
+            .Include(cs => cs.Term)
+            .Select(s => new ClassScheduleVM
             {
-                return NotFound("Teacher not found");
-            }
+                Id = s.Id,
+                DayOfWeek = s.DayOfWeek,
+                StartTime = s.StartTime,
+                EndTime = s.EndTime,
+                SubjectName = s.Subject.Name,
+                TeacherName = teacher.Name, // Set to teacher's own name
+                ClassroomGradeCode = s.Classroom.GradeCode,
+                Status = s.Status,
+                TermName = s.Term.Name
+            })
+            .ToList();
 
-            ViewBag.TeacherId = teacherId;
-            ViewBag.TeacherName = teacher.Name;
+        // Set the current week info for the view
+        ViewBag.CurrentDisplayDate = currentWeekStart;
+        ViewBag.CurrentWeekStart = currentWeekStart.ToString("yyyy-MM-dd");
+        ViewBag.CurrentWeekEnd = currentWeekEnd.ToString("yyyy-MM-dd");
 
-            // Get current week date range
-            var today = DateTime.Today;
-            var weekStart = today.AddDays(-(int)today.DayOfWeek); // Get Sunday
-            var weekEnd = weekStart.AddDays(6); // Get Saturday
-
-            // Convert to DateOnly for database comparison
-            DateOnly weekStartDateOnly = DateOnly.FromDateTime(weekStart);
-            DateOnly weekEndDateOnly = DateOnly.FromDateTime(weekEnd);
-
-            // Use the helper method to get initial schedules
-            var schedules = GetTeacherSchedulesForWeek(teacherId, weekStartDateOnly, weekEndDateOnly);
-
-            // Set the current display date for the timetable partial
-            ViewBag.CurrentDisplayDate = weekStart;
-
-            return View(schedules);
-        }
-        catch (Exception ex)
-        {
-            // Log the error
-            return View(new List<ClassScheduleVM>());
-        }
+        return View(schedules);
     }
+
     // GET: Teacher/GetTimetableForWeek
-    [HttpGet]
-    public IActionResult GetTimetableForWeek(string teacherId, string weekStartDate)
+    public IActionResult GetTimetableForWeek(string weekStartDate)
     {
-        try
+        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(teacherId))
         {
-            // Get currently logged-in teacher ID if not provided
-            if (string.IsNullOrEmpty(teacherId))
-            {
-                teacherId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(teacherId))
-                {
-                    return PartialView("_ErrorPartial", "Teacher ID not found");
-                }
-            }
-
-            // Get week range
-            var (startDate, endDate) = hp.GetWeekRange(weekStartDate);
-
-            // Get timetable data
-            var schedules = hp.GetTimetableData("teacher", teacherId, startDate, endDate);
-
-            // Set the week start date for the view to use
-            ViewBag.CurrentDisplayDate = startDate;
-
-            return PartialView("_TimeTablePartial", schedules);
+            return Content("User not authenticated", "text/html");
         }
-        catch (Exception ex)
+
+        // Parse the week start date
+        DateTime startDate;
+        if (!DateTime.TryParse(weekStartDate, out startDate))
         {
-            // Return a user-friendly error message
-            return PartialView("_ErrorPartial", $"Error loading timetable: {ex.Message}");
+            startDate = DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek); // Get Sunday
         }
+
+        // Get week range
+        var endDate = startDate.AddDays(6);
+        DateOnly startDateOnly = DateOnly.FromDateTime(startDate);
+        DateOnly endDateOnly = DateOnly.FromDateTime(endDate);
+
+        // Use the helper method to get filtered schedules
+        var schedules = hp.GetTimetableData("teacher", teacherId, startDate, endDate);
+
+        // Set ViewBag data for the partial view
+        ViewBag.CurrentDisplayDate = startDate;
+
+        return PartialView("_TimeTablePartial", schedules);
     }
 
     // GET: Teacher/GetScheduleDetails
-    public IActionResult GetScheduleDetails(string teacherId, string weekStartDate)
+    public IActionResult GetScheduleDetails(string weekStartDate)
     {
+        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrEmpty(teacherId))
+        {
+            return Content("<tr><td colspan='4' class='text-center'>User not authenticated</td></tr>", "text/html");
+        }
+
+        // Parse the week start date
+        DateTime startDate;
+        if (!DateTime.TryParse(weekStartDate, out startDate))
+        {
+            startDate = DateTime.Today.AddDays(-(int)DateTime.Today.DayOfWeek);
+        }
+
+        // Get week end date
+        var endDate = startDate.AddDays(6);
+        DateOnly startDateOnly = DateOnly.FromDateTime(startDate);
+        DateOnly endDateOnly = DateOnly.FromDateTime(endDate);
+
         try
         {
-            if (string.IsNullOrEmpty(teacherId))
-            {
-                return BadRequest("Teacher ID is required");
-            }
-
-            DateOnly startDate;
-            if (!DateOnly.TryParse(weekStartDate, out startDate))
-            {
-                startDate = DateOnly.FromDateTime(DateTime.Today);
-            }
-
-            var endDate = startDate.AddDays(6);
-
-            // Get the schedules for this teacher for the specified week
-            var schedules = GetTeacherSchedulesForWeek(teacherId, startDate, endDate);
-
-            // Return HTML partial with schedules
+            var daysOfWeek = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
             var html = "";
 
-            if (!schedules.Any())
-            {
-                html += "<tr><td colspan='4' class='text-center'>No schedules found for this week.</td></tr>";
-                return Content(html, "text/html");
-            }
+            // Get regular schedules
+            var regularSchedules = db.ClassSchedules
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.Term)
+                .Where(cs => cs.TeacherId == teacherId &&
+                       cs.Status == "Active" &&
+                       cs.Term.StartDate <= endDateOnly &&
+                       cs.Term.EndDate >= startDateOnly)
+                .ToList();
 
-            foreach (var schedule in schedules.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime))
+            // Get special sessions for this week
+            var specialSessions = db.ClassSessions
+                .Include(cs => cs.Subject)
+                .Include(cs => cs.Classroom)
+                .Include(cs => cs.ClassSchedule)
+                .Where(cs => cs.TeacherId == teacherId &&
+                       cs.SessionDate >= startDateOnly &&
+                       cs.SessionDate <= endDateOnly &&
+                       !cs.IsCancelled &&
+                       (cs.ClassSchedule.Status == "Special" || cs.ClassSchedule.Status == "SpecialSession"))
+                .ToList();
+
+            // Process regular schedules
+            foreach (var schedule in regularSchedules.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime))
             {
                 html += $@"<tr>
-                        <td>{schedule.DayOfWeek}</td>
-                        <td>{schedule.StartTime:hh\:mm} - {schedule.EndTime:hh\:mm}</td>
-                        <td>{schedule.SubjectName}</td>
-                        <td>{schedule.ClassroomGradeCode}</td>
-                      </tr>";
+                <td>{daysOfWeek[(int)schedule.DayOfWeek]}</td>
+                <td>{schedule.StartTime.ToString(@"hh\:mm")} - {schedule.EndTime.ToString(@"hh\:mm")}</td>
+                <td>{schedule.Subject?.Name ?? "Unknown"}</td>
+                <td>{schedule.Classroom?.GradeCode ?? "Unknown"}</td>
+              </tr>";
+            }
+
+            // Process special sessions
+            foreach (var session in specialSessions.OrderBy(s => s.SessionDate).ThenBy(s => s.ClassSchedule.StartTime))
+            {
+                html += $@"<tr class='special-session'>
+                <td>{daysOfWeek[(int)session.SessionDate.DayOfWeek]} <span class='badge bg-primary'>Special</span></td>
+                <td>{session.ClassSchedule.StartTime.ToString(@"hh\:mm")} - {session.ClassSchedule.EndTime.ToString(@"hh\:mm")}</td>
+                <td>{session.Subject?.Name ?? "Unknown"}</td>
+                <td>{session.Classroom?.GradeCode ?? "Unknown"}</td>
+              </tr>";
+            }
+
+            if (string.IsNullOrEmpty(html))
+            {
+                html = "<tr><td colspan='4' class='text-center'>No schedules found for this week</td></tr>";
             }
 
             return Content(html, "text/html");

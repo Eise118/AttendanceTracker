@@ -757,4 +757,100 @@ public class Helper
 
         SendEmail(mail);
     }
+
+    public void SendDonationThankYouEmail(string email, string name, decimal amount)
+    {
+        var mail = new MailMessage();
+        mail.To.Add(new MailAddress(email, name));
+        mail.Subject = "Thank You for Your Generous Donation";
+
+        string body = $@"
+    <html>
+    <head>
+        <style>
+            body {{
+                font-family: Arial, sans-serif;
+                line-height: 1.6;
+                color: #333;
+            }}
+            .container {{
+                max-width: 600px;
+                margin: 0 auto;
+                padding: 20px;
+                border: 1px solid #ddd;
+                border-radius: 5px;
+            }}
+            .header {{
+                background-color: #f8f9fa;
+                padding: 15px;
+                border-radius: 5px;
+                margin-bottom: 20px;
+                border-left: 4px solid #28a745;
+                text-align: center;
+            }}
+            .amount-highlight {{
+                background-color: #e8f5e8;
+                padding: 15px;
+                border-radius: 5px;
+                text-align: center;
+                margin: 20px 0;
+                border-left: 4px solid #28a745;
+            }}
+            .footer {{
+                font-size: 12px;
+                text-align: center;
+                margin-top: 30px;
+                color: #6c757d;
+                border-top: 1px solid #eee;
+                padding-top: 20px;
+            }}
+            .thank-you {{
+                color: #28a745;
+                font-size: 24px;
+                font-weight: bold;
+                margin: 0;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class='container'>
+            <div class='header'>
+                <h2 class='thank-you'>Thank You for Your Donation!</h2>
+            </div>
+            
+            <p>Dear {name},</p>
+            
+            <p>We are incredibly grateful for your generous donation to our school. Your support makes a real difference in the lives of our students and helps us continue providing quality education.</p>
+            
+            <div class='amount-highlight'>
+                <h3 style='margin: 0; color: #28a745;'>Donation Amount: RM {amount:F2}</h3>
+                <p style='margin: 5px 0 0 0; font-size: 14px;'>Payment processed successfully</p>
+            </div>
+            
+            <p>Your contribution will help us:</p>
+            <ul>
+                <li>Improve educational facilities and resources</li>
+                <li>Support student programs and activities</li>
+                <li>Enhance learning opportunities for all students</li>
+                <li>Maintain and upgrade school infrastructure</li>
+            </ul>
+                        
+            <p>Once again, thank you for your kindness and support. Together, we are building a brighter future for our students.</p>
+            
+            <p>With sincere appreciation,<br>
+            <strong>School Administration Team</strong></p>
+            
+            <div class='footer'>
+                <p>This is an automated confirmation email for your donation.</p>
+                <p>If you have any questions, please contact us at blablabla.gmail.com</p>
+                <p>&copy; 2024 YamCha All rights reserved.</p>
+            </div>
+        </div>
+    </body>
+    </html>";
+
+        mail.Body = body;
+        mail.IsBodyHtml = true;
+        SendEmail(mail);
+    }
 }

@@ -2,6 +2,7 @@ global using Demo;
 global using Demo.Models;
 using Demo.Services;
 using Stripe;
+
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSqlServer<DB>($@"

@@ -40,17 +40,6 @@ function showNotification(message, type = 'info') {
     setTimeout(() => $(`#${notificationId}`).alert('close'), 5000);
 }
 
-// Show error message
-//function showErrorMessage(message) {
-//    const alertHtml = `
-//        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-//            ${message}
-//            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-//        </div>
-//    `;
-
-//    $('#alertContainer').html(alertHtml);
-//}
 
 // Load students via AJAX
 function loadStudentsByGradeAndStream(grade, stream, gradeCode, usePartialView = true) {
@@ -529,7 +518,6 @@ function initTimetablePagination() {
             },
             error: function (xhr, status, error) {
                 console.error('Error loading timetable:', error);
-                console.error('Response:', xhr.responseText);
                 $('#timetableContainer').html(`
                 <div class="alert alert-danger">
                     <i class="fa fa-exclamation-circle me-2"></i>
@@ -610,33 +598,6 @@ function initTimetablePagination() {
 
 }
 
-// ==================== Subject Management ====================
-
-//function initSubjectManagement() {
-//    if (!$('#subjectForm').length) return;
-
-//    console.log('Initializing subject management');
-    
-//    // Delete subject confirmation
-//    $(document).on('click', '.delete-subject-btn', function() {
-//        const id = $(this).data('id');
-//        const name = $(this).data('name');
-        
-//        // Set modal values
-//        $('#deleteSubjectId').val(id);
-//        $('#deleteSubjectName').text(name);
-        
-//        // Show modal
-//        new bootstrap.Modal($('#deleteSubjectModal')).show();
-//    });
-    
-//    // Reset subject form
-//    $('#resetSubjectBtn').on('click', function () {
-//        $('#subjectForm')[0].reset();
-//    });
-    
-//}
-
 // ==================== Classroom Management ====================
 
     // Initialize classroom details page functionality
@@ -695,69 +656,54 @@ function initTimetablePagination() {
         initScheduleDeletionModal();
     }
 
-    // Delete schedule confirmation modal management
-    function initScheduleDeletionModal() {
-        if (!$('#deleteScheduleModal').length) return;
+function initScheduleDeletionModal() {
+    if (!$('#deleteScheduleModal').length) return;
 
-        // Store schedule data when delete button is clicked
-        $('.delete-schedule').on('click', function () {
-            const scheduleId = $(this).data('id');
-            const classroomId = $(this).data('classroom-id');
-            const dayText = $(this).closest('tr').find('td:first').text();
-            const timeText = $(this).closest('tr').find('td:eq(1)').text();
-            const subjectText = $(this).closest('tr').find('td:eq(2)').text();
+    // Use event delegation for dynamically loaded content
+    $(document).on('click', '.delete-schedule', function () {
+        const scheduleId = $(this).data('id');
+        const classroomId = $(this).data('classroom-id');
+        const dayText = $(this).closest('tr').find('td:first').text().trim();
+        const timeText = $(this).closest('tr').find('td:eq(1)').text().trim();
+        const subjectText = $(this).closest('tr').find('td:eq(2)').text().trim();
 
-            // Store data for form submission
-            $('#deleteScheduleModal').data('schedule-id', scheduleId);
-            $('#deleteScheduleModal').data('classroom-id', classroomId);
+        // Store data for form submission
+        $('#deleteScheduleModal').data('schedule-id', scheduleId);
+        $('#deleteScheduleModal').data('classroom-id', classroomId);
 
-            // Display schedule info in the modal
-            $('#scheduleInfoText').text(`${dayText} at ${timeText} - ${subjectText}`);
+        // Display schedule info in the modal
+        $('#scheduleInfoText').text(`${dayText} at ${timeText} - ${subjectText}`);
 
-            // Ensure modal is properly shown
-            $('#deleteScheduleModal').modal('show');
+        // Show the modal programmatically
+        const deleteModal = new bootstrap.Modal(document.getElementById('deleteScheduleModal'));
+        deleteModal.show();
+    });
+
+    // Confirm delete button
+    $('#confirmDeleteScheduleBtn').on('click', function () {
+        const scheduleId = $('#deleteScheduleModal').data('schedule-id');
+        const classroomId = $('#deleteScheduleModal').data('classroom-id');
+        const reason = $('#cancellationReason').val();
+
+        // Log the values for debugging
+        console.log("Deleting schedule:", {
+            id: scheduleId,
+            classroomId: classroomId,
+            reason: reason
         });
 
-        // Handle modal hidden event for proper cleanup
-        $('#deleteScheduleModal').on('hidden.bs.modal', function () {
-            // Reset the form when modal is closed
-            $('#cancellationReason').val('');
+        // Create and submit form with absolute path
+        const form = $('<form>')
+            .attr('method', 'post')
+            .attr('action', '/Admin/DeleteClassSchedule')  // Make sure this matches exactly
+            .append($('<input>').attr({ type: 'hidden', name: 'id', value: scheduleId }))
+            .append($('<input>').attr({ type: 'hidden', name: 'classroomId', value: classroomId }))
+            .append($('<input>').attr({ type: 'hidden', name: 'cancellationReason', value: reason }));
 
-            // Remove any lingering backdrops
-            $('.modal-backdrop').remove();
-            $('body').removeClass('modal-open').css('padding-right', '');
-        });
-
-        // Confirm delete button
-        $('#confirmDeleteScheduleBtn').on('click', function () {
-            const scheduleId = $('#deleteScheduleModal').data('schedule-id');
-            const classroomId = $('#deleteScheduleModal').data('classroom-id');
-            const reason = $('#cancellationReason').val();
-
-            // Hide modal first to prevent UI issues
-            $('#deleteScheduleModal').modal('hide');
-
-            // Small delay to ensure modal is hidden before form submission
-            setTimeout(() => {
-                // Create and submit form
-                const form = $('<form>')
-                    .attr('method', 'post')
-                    .attr('action', '/Admin/DeleteClassSchedule')
-                    .append($('<input>').attr({ type: 'hidden', name: 'id', value: scheduleId }))
-                    .append($('<input>').attr({ type: 'hidden', name: 'classroomId', value: classroomId }))
-                    .append($('<input>').attr({ type: 'hidden', name: 'cancellationReason', value: reason }));
-
-                // Append to body and submit
-                $('body').append(form);
-                form[0].submit();
-            }, 300);
-        });
-
-        // Also handle ESC key and backdrop clicks
-        $(document).on('click', '.modal-backdrop', function () {
-            $('#deleteScheduleModal').modal('hide');
-        });
-    }
+        $('body').append(form);
+        form.submit();
+    });
+}
 
     // ==================== Session Management ====================
 
@@ -1260,63 +1206,6 @@ function initTimetablePagination() {
         $('#validationErrors')
             .show()
             .append($('<div>').html(`<i class="fa fa-exclamation-circle"></i> ${message}`));
-    }
-
-    // Enhanced teacher search function with proper error handling
-    function initTeacherSearch() {
-        if (!$('#teacherSearch').length) return;
-
-        $('#searchTeacherBtn').on('click', searchTeachers);
-        $('#teacherSearch').on('keypress', function (e) {
-            if (e.which === 13) {
-                e.preventDefault();
-                searchTeachers();
-            }
-        });
-
-        function searchTeachers() {
-            const $input = $('#teacherSearch');
-            const $results = $('#teacherSearchResults');
-
-            if ($input.val().length < 2) {
-                $results.html('<p class="text-warning">Please enter at least 2 characters</p>');
-                return;
-            }
-
-            $results.html('<div class="loading">Searching...</div>');
-
-            $.ajax({
-                url: `/Admin/SearchTeachers?term=${encodeURIComponent($input.val())}`,
-                type: 'GET',
-                dataType: 'json',
-                success: function (data) {
-                    if (!data.length) {
-                        $results.html('<p class="text-info">No teachers found</p>');
-                    } else {
-                        let html = '<ul style="list-style:none;padding:0">';
-                        $.each(data, function (_, t) {
-                            html += `<li class="teacher-result" data-id="${t.id}" data-name="${t.name}"
-                                    style="padding:8px;margin:4px 0;border:1px solid #ddd;cursor:pointer;border-radius:4px;">
-                                    ${t.name} (${t.id})</li>`;
-                        });
-                        html += '</ul>';
-                        $results.html(html);
-
-                        $('.teacher-result').on('click', function () {
-                            $('#selectedTeacherId').val($(this).data('id'));
-                            $('#selectedTeacherName').text($(this).data('name'));
-                            $('#selectedTeacherId_display').text(` (${$(this).data('id')})`);
-                            $('#selectedTeacherInfo').show();
-                            $results.empty();
-                            $input.val('');
-                        });
-                    }
-                },
-                error: function () {
-                    $results.html('<p class="text-danger">Error searching teachers</p>');
-                }
-            });
-        }
     }
 
 function initTermSearch() {
