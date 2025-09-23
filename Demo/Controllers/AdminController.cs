@@ -1587,7 +1587,7 @@ public class AdminController : Controller
             db.Subjects.Add(subject);
             db.SaveChanges();
 
-            TempData["Success"] = $"Subject '{model.Name}' added successfully.";
+            TempData["Info"] = $"Subject '{model.Name}' added successfully.";
             return RedirectToAction("ViewSubject");
         }
         catch (Exception ex)
@@ -1688,7 +1688,7 @@ public class AdminController : Controller
             db.Subjects.Remove(subject);
             db.SaveChanges();
 
-            TempData["Success"] = "Subject deleting successfully.";
+            TempData["Info"] = "Subject deleted successfully.";
             return RedirectToAction("ViewSubject");
         }
         catch (Exception ex)

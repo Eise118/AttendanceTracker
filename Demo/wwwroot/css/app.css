@@ -16,7 +16,7 @@ body, input, select, textarea, button {
 body {
     margin: 0;
     padding: 0;
-    height: 100vh;
+    min-height: 100vh;
     color: var(--text-color);
     background-color: var(--light-gray);
     display: flex;

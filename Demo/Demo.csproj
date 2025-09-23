@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Folder Include="wwwroot\images\map\" />
     <Folder Include="wwwroot\images\profile\" />
   </ItemGroup>
 
