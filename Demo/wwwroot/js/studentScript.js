@@ -2,6 +2,7 @@
  * Student Features JavaScript
  * Handles attendance, timetables, and filtering
  */
+
 $(function() {
     console.log('Student features loaded');
 

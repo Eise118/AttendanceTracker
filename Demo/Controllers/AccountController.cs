@@ -68,58 +68,6 @@ public class AccountController : Controller
         ViewBag.ReturnUrl = returnUrl;
         return View();
     }
-    ////[Authorize(Roles = "Admin")]
-    //public IActionResult SignUpAdmin()
-    //{
-    //    // Check if the GenerateUserId method exists in this controller
-    //    // If not, you'll need to implement it or call it from another service
-    //    var model = new AdminSignUpVM
-    //    {
-    //        Id = GenerateUserIdForAdmin(), // You'll need to implement this
-    //        Role = "Admin"
-    //    };
-    //    return View(model);
-    //}
-
-    //[HttpPost]
-    ////[Authorize(Roles = "Admin")]
-    //public IActionResult SignUpAdmin(AdminSignUpVM vm)
-    //{
-    //    if (ModelState.IsValid)
-    //    {
-    //        try
-    //        {
-    //            var admin = new Admin
-    //            {
-    //                Id = vm.Id,
-    //                Name = vm.Name,
-    //                Email = vm.Email,
-    //                Hash = hp.HassPassword(vm.Password),
-    //                Age = vm.Age,
-    //                Phone = vm.Phone ?? "",
-    //                Gender = vm.Gender,
-    //                Role = "Admin",
-    //                Status = "Active"
-    //            };
-    //            db.Admins.Add(admin);
-    //            db.SaveChanges();
-    //            TempData["Info"] = "Admin registered successfully. Please login.";
-    //            return RedirectToAction("Index");
-    //        }
-    //        catch (Exception ex)
-    //        {
-    //            Console.WriteLine($"Error saving admin: {ex.Message}");
-    //            if (ex.InnerException != null)
-    //            {
-    //                Console.WriteLine($"Inner exception: {ex.InnerException.Message}");
-    //            }
-
-    //            ModelState.AddModelError("", $"Error registering admin: {ex.Message}");
-    //        }
-    //    }
-
-    //    return View(vm);
-    //}
 
     [HttpPost]
     public IActionResult Login(UserLoginVM vm, string? returnURL)
@@ -346,40 +294,6 @@ public class AccountController : Controller
         return View(vm);
     }
 
-    //// GET: Account/ResetPassword(new)
-    //public IActionResult ResetPassword()
-    //{
-    //    return View();
-    //}
-
-    //// POST: Account/ResetPassword
-    //[HttpPost]
-    //public IActionResult ResetPassword(ResetPasswordVM vm)
-    //{
-    //    // Validate incoming model first
-    //    if (!ModelState.IsValid)
-    //        return View(vm);
-
-    //    // Find user by email (Email is not the PK so don't use Find)
-    //    var u = db.Users.FirstOrDefault(x => x.Email == vm.Email);
-    //    if (u == null)
-    //    {
-    //        // Attach error to the Email field so it's shown next to the input
-    //        ModelState.AddModelError("Email", "Email not found.");
-    //        return View(vm);
-    //    }
-
-    //    // Generate and save new password
-    //    string password = hp.RandomPassword();
-    //    u.Hash = hp.HashPassword(password);
-    //    db.SaveChanges();
-
-    //    // TODO: send reset password email to u.Email
-
-    //    TempData["Info"] = $"Password reset to <b>{password}</b>.";
-    //    return RedirectToAction("Login", "Account");
-    //}
-
     // GET: Account/ForgotPassword(new)
     [HttpGet]
     public IActionResult ForgotPassword()
@@ -401,11 +315,11 @@ public class AccountController : Controller
             user = db.Users.Find(userId);
         }
 
-        //if (user == null)
-        //{
-        //    TempData["Error"] = "User not found. Please log in again.";
-        //    return RedirectToAction("Login");
-        //}
+        if (user == null)
+        {
+            TempData["Error"] = "User not found. Please log in again.";
+            return RedirectToAction("Login");
+        }
 
         // Create the base view model with common properties
         var vm = new UpdateProfileVM
@@ -485,12 +399,6 @@ public class AccountController : Controller
             // Get user by Id from claims
             var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             var user = db.Users.Find(userId);
-
-            //if (user == null)
-            //{
-            //    TempData["Error"] = "User not found. Please log in again.";
-            //    return RedirectToAction("Login");
-            //}
 
             // Update common properties
             user.Phone = vm.Phone;

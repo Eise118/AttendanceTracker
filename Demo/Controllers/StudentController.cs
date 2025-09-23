@@ -598,7 +598,6 @@ public IActionResult ViewAttendance(string date = null, string subject = "all", 
 
         var session = new SessionService().Create(options);
 
-        // TODO: Redirect to Stripe checkout page
         return Redirect(session.Url);
 
     }
@@ -606,7 +605,14 @@ public IActionResult ViewAttendance(string date = null, string subject = "all", 
     public IActionResult Cancel(int id)
     {
 
-        TempData["Error"] = "Your donation was cancelled.";
+        if (TempData.ContainsKey("Error"))
+        {
+            ViewBag.ErrorMessage = TempData["Error"];
+        }
+        else
+        {
+            ViewBag.ErrorMessage = "Your donation was cancelled.";
+        }
         return View();
     }
 

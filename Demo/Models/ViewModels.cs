@@ -788,7 +788,7 @@ public class DonationVM
     public string Email { get; set; }
 
     [Required]
-    [Range(1, 10000, ErrorMessage = "Amount must be between 1 and 10,000.")]
+    [Range(2, 10000, ErrorMessage = "Amount must be between 2 and 10,000.")]
     public decimal Amount { get; set; }
 
     public DateTime Date { get; set; } = DateTime.UtcNow;

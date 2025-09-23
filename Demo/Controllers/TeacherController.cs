@@ -3,7 +3,7 @@ using Demo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Globalization;
+using Microsoft.AspNetCore.Mvc.Filters;
 using System.Security.Claims;
 using X.PagedList;
 using X.PagedList.Extensions;
@@ -24,6 +24,25 @@ public class TeacherController : Controller
         _attendanceCodeService = attendanceCodeService;
     }
 
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        base.OnActionExecuting(context);
+
+        if (!User.Identity.IsAuthenticated || context.Result != null)
+            return;
+
+        var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(teacherId))
+        {
+            var teacher = db.Teachers.FirstOrDefault(t => t.Id == teacherId);
+            if (teacher != null && teacher.Status != "Active")
+            {
+                TempData["AccessDeniedReason"] = "Your account has been deactivated. Please contact administration for assistance.";
+                context.Result = RedirectToAction("AccessDenied", "Account");
+            }
+        }
+    }
+
     public IActionResult Index()
     {
         return View();
@@ -36,10 +55,10 @@ public class TeacherController : Controller
 
         // Get current teacher info for display
         var teacher = db.Teachers.FirstOrDefault(t => t.Id == teacherId);
-        //if (teacher == null)
-        //{
-        //    return NotFound("Teacher not found");
-        //}
+        if (teacher == null)
+        {
+            return NotFound("Teacher not found");
+        }
 
         ViewBag.TeacherId = teacherId;
         ViewBag.TeacherName = teacher.Name;

@@ -1,9 +1,11 @@
 ﻿using Demo.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using System.Security.Cryptography.X509Certificates;
 using X.PagedList;
 using X.PagedList.Extensions;
@@ -23,6 +25,25 @@ public class AdminController : Controller
         this.db = db;
         this.hp = hp;
         this.env = env;
+    }
+
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        base.OnActionExecuting(context);
+
+        if (!User.Identity.IsAuthenticated || context.Result != null)
+            return;
+
+        var adminId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(adminId))
+        {
+            var admin = db.Admins.FirstOrDefault(a => a.Id == adminId);
+            if (admin != null && admin.Status != "Active")
+            {
+                TempData["AccessDeniedReason"] = "Your account has been deactivated.";
+                context.Result = RedirectToAction("AccessDenied", "Account");
+            }
+        }
     }
 
     //=============================================================================
