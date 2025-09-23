@@ -642,4 +642,9 @@ public IActionResult ViewAttendance(string date = null, string subject = "all", 
 
         return View();
     }
+
+    public IActionResult Map()
+    {
+        return View();
+    }
 }

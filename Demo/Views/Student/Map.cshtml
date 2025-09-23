@@ -1,0 +1,106 @@
+﻿@{
+    ViewBag.Title = "Our Location";
+}
+
+@section head {
+    <style>
+        /* NOTE: main > (h1 + div) */
+        main {
+            display: grid;
+            grid: auto 1fr / auto;
+        }
+
+            main > div {
+                display: grid;
+                grid: auto 1fr / auto;
+                gap: 5px;
+            }
+
+        #map {
+            border: 1px solid #333;
+        }
+
+        #info {
+            font: 16px 'Roboto';
+            text-align: center;
+        }
+
+            #info img {
+                border: 1px solid #333;
+                width: 300px;
+            }
+    </style>
+}
+
+<div>
+    <div>
+        <button id="store">School</button>
+        <select id="type">
+            <option>Roadmap</option>
+            <option>Satellite</option>
+            <option>Hybrid</option>
+            <option>Terrain</option>
+        </select>
+    </div>
+
+    <div id="map"></div>
+
+    <div hidden>
+        <div id="info">
+            <img src="/images/tarumt.png">
+            <div>
+                Find out more information
+                <a href="https://www.tarc.edu.my" target="_blank">here</a>.
+            </div>
+        </div>
+    </div>
+</div>
+
+@section foot {
+    <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyAIzmXkCIBFqi1EjiC3BFHEihb5aYj3RmY"></script>
+    <script>
+        // Setup map, marker and info window
+        // TAR UMT (KL) --> 3.215, 101.728
+
+        const gm = google.maps; // Alias
+
+        const center = new gm.LatLng(3.215913, 101.728648);
+
+        const map = new gm.Map($('#map')[0], {
+            center,
+            zoom: 18,
+            disableDefaultUI: true,
+            clickableIcons: false,
+        });
+
+        const marker = new gm.Marker({
+            map,
+            position: center,
+            icon: '/images/map/schools.png',
+            animation: gm.Animation.DROP,
+        });
+
+        const info = new gm.InfoWindow({
+            headerDisabled: true,
+            content: $('#info')[0],
+            anchor: marker,
+        });
+
+        marker.addListener('click', e => {
+            info.isOpen ? info.close() : info.open(map, marker);
+        });
+
+        // DOM events
+
+        $('#store').on('click', e => {
+            map.setZoom(18);
+            map.panTo(center);
+        });
+
+        $('#type').on('change', e => {
+            const type = $(e.target).val().toLowerCase();
+            map.setMapTypeId(type);
+        });
+
+    </script>
+}
