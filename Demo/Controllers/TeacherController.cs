@@ -100,10 +100,10 @@ public class TeacherController : Controller
     public IActionResult GetTimetableForWeek(string weekStartDate)
     {
         var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        //if (string.IsNullOrEmpty(teacherId))
-        //{
-        //    return Content("User not authenticated", "text/html");
-        //}
+        if (string.IsNullOrEmpty(teacherId))
+        {
+            return Content("User not authenticated", "text/html");
+        }
 
         // Parse the week start date
         DateTime startDate;
@@ -130,10 +130,10 @@ public class TeacherController : Controller
     public IActionResult GetScheduleDetails(string weekStartDate)
     {
         var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        //if (string.IsNullOrEmpty(teacherId))
-        //{
-        //    return Content("<tr><td colspan='4' class='text-center'>User not authenticated</td></tr>", "text/html");
-        //}
+        if (string.IsNullOrEmpty(teacherId))
+        {
+            return Content("<tr><td colspan='4' class='text-center'>User not authenticated</td></tr>", "text/html");
+        }
 
         // Parse the week start date
         DateTime startDate;
@@ -307,10 +307,10 @@ public class TeacherController : Controller
         // Get the current teacher's ID from claims
         var teacherId = User.FindFirstValue(ClaimTypes.NameIdentifier);
 
-        //if (string.IsNullOrEmpty(teacherId))
-        //{
-        //    return RedirectToAction("Login", "Account");
-        //}
+        if (string.IsNullOrEmpty(teacherId))
+        {
+            return RedirectToAction("AccessDenied", "Account");
+        }
 
         // Get all class sessions for this teacher
         var allSessions = db.ClassSessions
