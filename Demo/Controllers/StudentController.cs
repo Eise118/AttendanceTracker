@@ -2,6 +2,7 @@
 using Demo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using Stripe.Checkout;
 using System.Security.Claims;
@@ -24,6 +25,25 @@ public class StudentController : Controller
         _attendanceCodeService = attendanceCodeService;
     }
 
+    public override void OnActionExecuting(ActionExecutingContext context)
+    {
+        base.OnActionExecuting(context);
+
+        if (!User.Identity.IsAuthenticated || context.Result != null)
+            return;
+
+        var studentId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!string.IsNullOrEmpty(studentId))
+        {
+            var student = db.Students.FirstOrDefault(s => s.Id == studentId);
+            if (student != null && student.Status != "Active")
+            {
+                TempData["AccessDeniedReason"] = "Your account has been deactivated. Please contact administration for assistance.";
+
+                context.Result = RedirectToAction("AccessDenied", "Account");
+            }
+        }
+    }
 
     public IActionResult ViewClasses()
     {

@@ -937,7 +937,8 @@ public class AdminController : Controller
                 Name = s.Student.Name,
                 Email = s.Student.Email,
                 Grade = s.Student.Grade,
-                EnrollmentDate = s.Student.EnrollmentDate
+                EnrollmentDate = s.Student.EnrollmentDate,
+                Status = s.Student.Status
             }).ToList()
         };
 
@@ -1002,6 +1003,8 @@ public class AdminController : Controller
         }
     }
 
+
+    // Get student by their class grade
     [HttpGet]
     public IActionResult GetStudentsByGrade(int? grade = null, string gradeCode = null, bool usePartialView = false)
     {

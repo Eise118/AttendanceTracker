@@ -328,6 +328,8 @@ public class StudentVM
     public string Email { get; set; }
     public int Grade { get; set; }
     public DateOnly EnrollmentDate { get; set; }
+    public string Status { get; set; }
+
 }
 
 public class StudentSelectVM
@@ -337,6 +339,7 @@ public class StudentSelectVM
     public string? Email { get; set; }
     public int Grade { get; set; }
     public DateOnly EnrollmentDate { get; set; }
+    public string Status { get; set; }
     public bool IsSelected { get; set; }
 }
 

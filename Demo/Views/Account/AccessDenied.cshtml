@@ -9,8 +9,15 @@
                 <div class="card-header bg-danger text-white">
                 </div>
                 <div class="card-body">
-                    <h4>You don't have permission to access this resource.</h4>
-                    <p>This area requires different permissions than your current user role.</p>
+                    @if (TempData["AccessDeniedReason"] != null)
+                    {
+                        <h4>@TempData["AccessDeniedReason"]</h4>
+                    }
+                    else
+                    {
+                        <h4>You don't have permission to access this resource.</h4>
+                        <p>This area requires different permissions than your current user role.</p>
+                    }
                     
                     <div class="mt-4">
                         <a href="javascript:history.back()" class="btn btn-outline-secondary me-2">
