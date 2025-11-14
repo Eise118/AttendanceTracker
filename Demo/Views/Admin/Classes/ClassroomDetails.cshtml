@@ -1,0 +1,314 @@
+@model ClassroomVM
+
+@{
+    ViewData["Title"] = $"Classroom {Model.GradeCode} Details";
+    var daysOfWeek = new[] { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+
+    var today = DateTime.Now;
+    var currentWeekStart = today.AddDays(-(int)today.DayOfWeek);
+    var currentWeekEnd = currentWeekStart.AddDays(6);
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/TimeTableStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4 ">
+        <div>
+            <a asp-controller="Admin" asp-action="ViewClasses" class="btn btn-outline-secondary">
+                <i class="fa fa-arrow-left"></i> Back to Classrooms
+            </a>
+            <a asp-controller="Admin" asp-action="AddClassSchedule" asp-route-classroomId="@Model.ClassroomId" class="btn btn-sm btn-primary">
+                <i class="fa fa-calendar-plus"></i> Add Schedule
+            </a>
+            <a asp-controller="Admin" asp-action="AddUniqueClassSession" asp-route-classroomId="@Model.ClassroomId" class="btn btn-sm btn-success">
+                <i class="fa fa-calendar-plus"></i> Add Special Class
+            </a>
+
+        </div>
+
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="info-alert alert alert-success alert-dismissible fade show">
+            <i class="fa fa-check-circle"></i> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show ">
+            <i class="fa fa-exclamation-circle"></i> @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
+        </div>
+    }
+
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card schedule-card">
+                <div class="card-header">
+                    <h3>Classroom Information</h3>
+                </div>
+
+                <div class="card-body">
+                    <div id="classroomViewMode">
+                        <dl class="classroom-info-list">
+                            <div class="info-item">
+                                <dt>Grade Code:</dt>
+                                <dd id="displayGradeCode">@Model.GradeCode</dd>
+                            </div>
+
+                            <div class="info-item">
+                                <dt>Academic Year:</dt>
+                                <dd id="displayAcademicYear">@Model.AcademicYear</dd>
+                            </div>
+
+                            <div class="info-item">
+                                <dt>Status:</dt>
+                                <dd id="displayStatus">
+                                    @if (Model.Status == "Active")
+                                    {
+                                        <span class="badge bg-success">Active</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">@Model.Status</span>
+                                    }
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+
+                    <div class="mt-3 no-print">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="toggleEditClassroom">
+                            <i class="fa fa-edit me-2"></i> Edit Classroom
+                        </button>
+                        <a asp-controller="Admin" asp-action="AddStudentsToClass" asp-route-id="@Model.ClassroomId"
+                           class="btn btn-sm btn-outline-success">
+                            <i class="fa fa-user-plus me-2"></i> Add Students
+                        </a>
+                    </div>
+
+                    <!-- Edit Mode - Initially hidden -->
+                    <div id="classroomEditMode" style="display:none;" class="mt-3">
+                        <form id="editClassroomForm" asp-controller="Admin" asp-action="UpdateClassroom" method="post" class="schedule-form">
+                            <input type="hidden" name="ClassroomId" value="@Model.ClassroomId" />
+                            <br>
+                            <div class="mb-3">
+                                <label for="gradeCode" class="form-label">Grade Code:</label>
+                                <input type="text" id="gradeCode" name="GradeCode" class="form-control" value="@Model.GradeCode"
+                                       pattern="\d{1,2}[A-G]" title="Format: Number followed by letter (A-G), e.g. 7A" />
+                                <small class="form-text">Format: Number followed by letter (A-G), e.g. 7A</small>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="academicYear" class="form-label">Academic Year:</label>
+                                <select name="AcademicYear" id="academicYear" class="form-select">
+                                    @{
+                                        int currentYear = DateTime.Now.Year;
+                                        for (int year = currentYear - 2; year <= currentYear + 2; year++)
+                                        {
+                                            <option value="@year" selected="@(year == Model.AcademicYear)">@year - @(year + 1)</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="status" class="form-label">Status:</label>
+                                <select name="Status" id="status" class="form-select">
+                                    <option value="Active" selected="@(Model.Status == "Active")">Active</option>
+                                    <option value="Inactive" selected="@(Model.Status == "Inactive")">Inactive</option>
+                                </select>
+                            </div>
+
+                            <div class="form-buttons">
+                                <button type="button" class="btn btn-schedule-secondary me-2" id="cancelEditClassroom">Cancel</button>
+                                <button type="submit" class="btn btn-schedule-primary" id="saveClassroomBtn">Save Changes</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Students Card -->
+            <div class="card schedule-card no-print">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="toggleStudentsList">
+                        <i class="fa fa-chevron-down me-1 toggle-icon"></i> Students List (@Model.EnrolledStudents.Count)
+                    </button>
+                </div>
+                <div id="studentsList" style="display: none;">
+                    <div class="card-body p-0">
+                        <partial name="_StudentListReadOnly" 
+                         model="@Model.EnrolledStudents.Select(s => 
+                                new StudentSelectVM
+                                {
+                                    Id = s.Id,
+                                    Name = s.Name,
+                                    Email = s.Email,
+                                    Grade = s.Grade,
+                                    EnrollmentDate = s.EnrollmentDate,
+									Status = s.Status,
+                                }).ToList()" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Class Timetable Column -->
+        <div class="col-md-8">
+            <div class="card schedule-card" id="classroomTimetable">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h3>Class Timetable - @Model.GradeCode</h3>
+                    <span id="currentWeekDisplay" class="mx-2">Current Week</span>
+                </div>
+                <div class="card-body">
+                    <div class="mt-2 d-flex justify-content-between align-items-center">
+                        <div class="week-navigation">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-2" id="prevWeekBtn">
+                                <i class="fa fa-chevron-left"></i> Previous Week
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary ms-2" id="nextWeekBtn">
+                                Next Week <i class="fa fa-chevron-right"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="resetWeekBtn">
+                                Reset to Current Week
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (!Model.Schedules.Any())
+                    {
+                        <div class="info-alert">
+                            <i class="fa fa-info-circle"></i> No schedules have been assigned to this classroom yet.
+                        </div>
+                    }
+                    else
+                    {
+                        <br>
+                        <div id="timetableContainer" data-classroom-id="@Model.ClassroomId" data-week-start="@currentWeekStart.ToString("yyyy-MM-dd")">
+                            @{
+                                // Filter schedules for current week only
+                                var currentWeekSchedules = Model.Schedules
+                                .Where(s => !s.IsSpecialSession ||
+                                (s.SessionDate.HasValue &&
+                                s.SessionDate.Value.Date >= currentWeekStart.Date &&
+                                s.SessionDate.Value.Date <= currentWeekEnd.Date))
+                                .ToList();
+
+                                // Set the current week as the ViewBag property for the partial view
+                                ViewBag.CurrentDisplayDate = currentWeekStart;
+                            }
+                            <partial name="_TimeTablePartial" model="currentWeekSchedules" />
+                        </div>
+
+                        <div class="schedule-list mt-4">
+                            <h3>Schedule Details</h3>
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Day</th>
+                                            <th>Time</th>
+                                            <th>Subject</th>
+                                            <th>Teacher</th>
+                                            <th>Term</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="scheduleDetailsTable">
+                                        @{
+                                            var filteredSchedules = Model.Schedules
+                                            .Where(s => !s.IsSpecialSession ||
+                                            (s.SessionDate.HasValue &&
+                                            s.SessionDate.Value.Date >= currentWeekStart.Date &&
+                                            s.SessionDate.Value.Date <= currentWeekEnd.Date))
+                                            .OrderBy(s => s.DayOfWeek)
+                                            .ThenBy(s => s.StartTime);
+                                        }
+
+                                        @foreach (var schedule in filteredSchedules)
+                                        {
+                                            <tr data-schedule-id="@schedule.Id"
+                                                data-is-special="@(schedule.IsSpecialSession ? "true" : "false")"
+                                                @(schedule.IsSpecialSession ? $"data-session-date=\"{schedule.SessionDate?.ToString("yyyy-MM-dd")}\"" : "")>
+                                                <td>
+                                                    @daysOfWeek[(int)schedule.DayOfWeek]
+                                                    @if (schedule.IsSpecialSession && schedule.SessionDate.HasValue)
+                                                    {
+                                                        <span class="ms-1 text-primary">(@schedule.SessionDate.Value.ToString("MMM d, yyyy"))</span>
+                                                    }
+                                                </td>
+                                                <td>@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</td>
+                                                <td>@schedule.SubjectName</td>
+                                                <td>@schedule.TeacherName</td>
+                                                <td>
+                                                    @schedule.TermName
+                                                    @if (schedule.Status == "Special" || schedule.IsSpecialSession)
+                                                    {
+                                                        <span class="badge bg-info ms-1">Special</span>
+                                                    }
+                                                </td>
+                                                <td>
+                                                    <div class="d-flex gap-2">
+                                                        <a asp-controller="Admin" asp-action="EditClassSchedule" asp-route-id="@schedule.Id" class="btn btn-sm btn-outline-primary">
+                                                            <i class="fa fa-edit"></i> Edit
+                                                        </a>
+                                                        <button type="button" class="btn btn-sm btn-outline-danger delete-schedule"
+                                                                data-id="@schedule.Id"
+                                                                data-classroom-id="@Model.ClassroomId"
+                                                                data-bs-toggle="modal"
+                                                                data-bs-target="#deleteScheduleModal">
+                                                            <i class="fa fa-trash"></i>
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Schedule Modal -->
+<div class="modal fade" id="deleteScheduleModal" tabindex="-1" aria-labelledby="deleteScheduleModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title" id="deleteScheduleModalLabel">Confirm Delete</h3>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete this schedule? This action cannot be undone.</p>
+                <p>Note: Associated class sessions will be marked as cancelled.</p>
+                <p><strong>Schedule: </strong><span id="scheduleInfoText"></span></p>
+
+                <div class="form-group mt-3">
+                    <label for="cancellationReason" class="form-label">Cancellation Reason:</label>
+                    <textarea id="cancellationReason" class="form-control" rows="3"
+                              placeholder="Please provide a reason for cancellation (optional)"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-schedule-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmDeleteScheduleBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/app.js" asp-append-version="true"></script>
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+}

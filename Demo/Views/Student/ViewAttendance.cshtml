@@ -1,0 +1,219 @@
+﻿@model IPagedList<AttendanceRecordDetailVM>
+@using X.PagedList
+@using X.PagedList.Mvc.Core
+@{
+    ViewData["Title"] = "My Attendance";
+
+    // Summary statistics are stored in ViewBag since the model is now paginated records
+    var summaries = ViewBag.AttendanceSummaries as List<ClassAttendanceSummaryVM> ?? new List<ClassAttendanceSummaryVM>();
+    var totalRecords = ViewBag.TotalRecords ?? 0;
+    var displayedRecords = Model?.Count ?? 0;
+
+    // Get filter values from ViewBag or query string
+    var selectedDate = ViewBag.SelectedDate as DateTime? ?? null;
+    var selectedSubject = ViewBag.SelectedSubject as string ?? "all";
+    var selectedStatus = ViewBag.SelectedStatus as string ?? "all";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Student/ViewAttendanceStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/PagedList.css" asp-append-version="true">
+
+    <style>
+        .row {
+            background: #f8f9fa;
+            padding: 20px;
+        }
+
+        #loader {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .col-md-3 {
+			margin-bottom: 5px;
+        }
+
+    </style>
+}
+
+<div class="container py-4">
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
+        </div>
+    }
+
+    @if (!summaries.Any())
+    {
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i>
+            You don't have any attendance records yet.
+        </div>
+    }
+    else
+    {
+        <div class="row">
+            <!-- Attendance Summary Cards -->
+            <div class="col-12">
+                <div class="row">
+                    @foreach (var summary in summaries)
+                    {
+                        <div class="col-md-6 col-lg-4 mb-4">
+                            <div class="card h-100 attendance-summary-card">
+                                <div class="card-header d-flex justify-content-between align-items-center">
+                                    <h2 class="h4 mb-3">Attendance by Class @summary.GradeCode</h2>
+                                </div>
+                                <div class="card-body">
+                                    <div class="attendance-percentage mb-3 text-center">
+                                        <div class="attendance-circle @summary.AttendanceStatus">
+                                            <span class="percentage">@summary.AttendancePercentage%</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="row mb-4">
+                                        <div class="col-12">
+                                            <div class="card">
+                                                <div class="card-header">
+                                                    <h4>Attendance Overview Chart</h4>
+                                                </div>
+                                                <div class="card-body">
+                                                    <canvas id="attendanceChart" width="250" height="60"></canvas>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="attendance-stats">
+                                        <div class="row text-center">
+                                            <div class="col">
+                                                <div class="stat-value text-success">@summary.PresentCount</div>
+                                                <div class="stat-label">Present</div>
+                                            </div>
+                                            <div class="col">
+                                                <div class="stat-value text-warning">@summary.LateCount</div>
+                                                <div class="stat-label">Late</div>
+                                            </div>
+                                            <div class="col">
+                                                <div class="stat-value text-danger">@summary.AbsentCount</div>
+                                                <div class="stat-label">Absent</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="card-footer text-center">
+                                    <small class="text-muted">Total Sessions: @summary.TotalSessions</small>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Detailed Attendance Records -->
+            <div class="col-12 mt-4">
+                <div class="card">
+                    <!-- Filter Form -->
+                    <div class="card-header bg-light">
+                        <form data-ajax="true"
+                              data-ajax-update="#attendanceRecordsContainer"
+                              data-ajax-loading="#loader"
+                              method="get"
+                              asp-action="ViewAttendance"
+                              id="filterForm"
+                              class="row g-2 align-items-center">
+
+                            <div class="col-md-3 mb-2 mb-md-0">
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">Date</span>
+                                    <input type="date" name="date" id="dateFilter" class="form-control"
+                                           value="@(selectedDate?.ToString("yyyy-MM-dd"))">
+                                </div>
+                            </div>
+
+                            <div class="col-md-3 mb-2 mb-md-0">
+                                <label for="filterSubject" class="form-label">Subject</label>
+                                <select name="subject" id="filterSubject" class="form-select form-select-sm">
+                                    <option value="all">All Subjects</option>
+                                    @{
+                                        // Get distinct subjects from the actual attendance records
+                                        var availableSubjects = ViewBag.AvailableSubjects as List<string> ?? new List<string>();
+                                        foreach (var subject in availableSubjects)
+                                        {
+                                            <option value="@subject" selected="@(subject == selectedSubject ? "selected" : null)">@subject</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+
+                            <div class="col-md-3 mb-2 mb-md-0">
+                                <label for="filterStatus" class="form-label">Status</label>
+                                <select name="status" id="filterStatus" class="form-select form-select-sm">
+                                    <option value="all">All Records</option>
+                                    <option value="Present" selected="@(selectedStatus == "Present")">Present</option>
+                                    <option value="Late" selected="@(selectedStatus == "Late")">Late</option>
+                                    <option value="Absent" selected="@(selectedStatus == "Absent")">Absent</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                <div class="d-flex align-items-end h-100">
+                                    <a href="@Url.Action("ViewAttendance")" class="btn btn-sm btn-outline-secondary">
+                                        <i class="fas fa-times me-1"></i>Clear
+                                    </a>
+                                </div>
+                            </div>
+
+                            <input type="hidden" name="page" value="1" />
+                        </form>
+                    </div>
+
+                    <div id="loader" class="text-center">
+                        <div class="spinner-border text-primary" role="status">
+                            <span class="visually-hidden">Loading...</span>
+                        </div>
+                    </div>
+
+                    <!-- Attendance Records Container -->
+                    <div id="attendanceRecordsContainer">
+                        <partial name="_AttendanceRecords" model="Model" />
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@section Scripts {
+    <script src="~/js/studentScript.js" asp-append-version="true"></script>
+
+    <script>
+        $(document).ready(function() {
+            // Auto-submit form when filters change
+            $('#dateFilter, #filterSubject, #filterStatus').on('change', function() {
+                $('#filterForm').submit();
+            });
+        });
+    </script>
+
+    @if (summaries.Any())
+    {
+        var chartLabels = summaries.Select(s => s.GradeCode).ToList();
+        var presentData = summaries.Select(s => s.PresentCount).ToList();
+        var lateData = summaries.Select(s => s.LateCount).ToList();
+        var absentData = summaries.Select(s => s.AbsentCount).ToList();
+
+        <script id="attendance-chart-data" type="application/json">
+            {
+                "labels": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(chartLabels)),
+                "present": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(presentData)),
+                "late": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lateData)),
+                "absent": @Html.Raw(System.Text.Json.JsonSerializer.Serialize(absentData))
+            }
+        </script>
+    }
+}

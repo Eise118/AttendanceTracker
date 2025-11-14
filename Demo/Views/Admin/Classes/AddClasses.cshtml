@@ -1,0 +1,67 @@
+﻿@model CreateClassroomVM
+
+@{
+    ViewData["Title"] = "Add Classroom";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show">
+        <i class="fa fa-exclamation-circle me-2"></i> @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+    </div>
+}
+
+<div class="container mt-4">
+    <form asp-action="AddClasses" method="post" id="addClassroomForm" class="schedule-form">
+        <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+        <div class="row">
+            <div class="col-md-5">
+                <br>
+                <div class="card schedule-card">
+                    <div class="card-header">
+                        <h3>Classroom Details</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <label asp-for="GradeCode" class="form-label">Grade Code</label>
+                            <input asp-for="GradeCode" id="GradeCode" class="form-control" placeholder="e.g., 7A, 8B" />
+                            <span asp-validation-for="GradeCode" class="text-danger validation-error"></span>
+                            <small class="form-text">Format: Grade number followed by section letter (A-G)</small>
+                        </div>
+                        <br>
+                        <div class="mb-3">
+                            <label asp-for="AcademicYear" class="form-label">Academic Year</label>
+                            <select asp-for="AcademicYear" asp-items="Model.AvailableYears" class="form-select">
+                                <option value="">-- Select Academic Year --</option>
+                            </select>
+                            <span asp-validation-for="AcademicYear" class="text-danger validation-error"></span>
+                        </div>
+    
+                    </div>
+                </div>
+            </div>
+
+     
+        </div>
+
+        <div class="form-buttons">
+            <button type="submit" class="btn btn-schedule-primary">
+                <i class="fa fa-save"></i> Create Classroom
+            </button>
+            <a asp-action="ViewClasses" class="btn btn-schedule-secondary ms-2">
+                <i class="fa fa-arrow-left"></i> Back to Classrooms
+            </a>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js"></script>
+}

@@ -1,0 +1,61 @@
+﻿@model MarkAttendanceVM
+@{
+    ViewData["Title"] = "Mark Attendance";
+}
+
+@section head{
+    <link rel="stylesheet" href="~/css/Student/MarkAttendanceStyle.css" asp-append-version="true">
+}
+
+<div class="container py-4">
+    <div class="row">
+        <div class="col-md-6 mx-auto">
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    @TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
+                </div>
+            }
+
+            <div class="card">
+                <div class="card-body">
+
+                    <!-- Manual Code Entry -->
+                    <div>
+                        <h3>Enter Attendance Code</h3>
+                        <p class="text-muted small">Enter the 6-digit code provided by your teacher.</p>
+
+                        <form id="markAttendanceForm" method="post" asp-action="MarkAttendance">
+                            @Html.AntiForgeryToken()
+                            <div class="mb-3">
+                                <div class="code-input-wrapper">
+                                    <input asp-for="AttendanceCode" id="AttendanceCode" class="form-control form-control-lg text-center" 
+                                           placeholder="Enter 6-digit code" maxlength="6" autocomplete="off">
+                                    <label asp-for="AttendanceCode" class="form-label"></label>
+                                </div>
+                                <span asp-validation-for="AttendanceCode" class="text-danger"></span>
+                            </div>
+                            <br>
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-success btn-lg">Mark Attendance</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="card-footer">
+                    <div class="text-center text-muted small">
+                        <i class="fas fa-info-circle me-1"></i>
+                        You can only mark attendance for ongoing classes you are enrolled in.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section Scripts {
+    <script src="~/js/studentScript.js" asp-append-version="true"></script>
+}

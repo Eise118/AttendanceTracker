@@ -1,0 +1,104 @@
+﻿/* Class List Styles */
+
+.card-header {
+    background-color: #f8f9fa;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.125);
+    padding: 0.75rem 1.25rem;
+}
+
+.class-list-card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    height: 100%;
+    transition: all 0.3s ease;
+}
+
+.class-item {
+    transition: all 0.2s ease;
+    border-left: 3px solid transparent;
+}
+
+    .class-item:hover {
+        background-color: #f8f9fa;
+        border-left: 3px solid #007bff;
+    }
+
+    .class-item.active {
+        background-color: #e8f0fe;
+        border-left: 3px solid #0d6efd;
+    }
+
+/* Timetable Card Styles */
+.timetable-card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+    margin-bottom: 1.5rem;
+}
+
+    .timetable-card .card-header {
+        background-color: #f8f9fa;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.125);
+    }
+
+/* Schedule Details Card */
+.schedule-details-card {
+    box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+}
+
+    .schedule-details-card .card-header {
+        background-color: #6c757d;
+        color: white;
+    }
+
+    .schedule-details-card .table {
+        margin-bottom: 0;
+    }
+
+        .schedule-details-card .table td,
+        .schedule-details-card .table th {
+            padding: 0.75rem 1rem;
+        }
+
+/* Week Navigation Styles */
+.week-navigation {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* Badge Styles */
+.badge.rounded-pill {
+    font-weight: 500;
+    padding: 0.35em 0.65em;
+}
+
+/* Responsive adjustments */
+@media (max-width: 991.98px) {
+    .class-list-card {
+        margin-bottom: 1.5rem;
+    }
+}
+
+/* Card Header Consistency */
+.card-header h2, .card-header h3 {
+    font-size: 1.25rem;
+    font-weight: 500;
+}
+
+/* Print Styling */
+@media print {
+    .week-navigation,
+    .btn,
+    .alert {
+        display: none !important;
+    }
+
+    .card {
+        border: none !important;
+        box-shadow: none !important;
+    }
+
+    .card-header {
+        background-color: transparent !important;
+        color: #000 !important;
+        border-bottom: 1px solid #ddd !important;
+    }
+}

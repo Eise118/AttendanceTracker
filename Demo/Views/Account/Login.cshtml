@@ -1,0 +1,54 @@
+﻿@model UserLoginVM
+
+@{
+    ViewBag.Title = "Login Page";
+
+    bool isLoggedIn = User.Identity.IsAuthenticated;
+    string userRole = User.IsInRole("Admin") ? "Admin" :
+                     (User.IsInRole("Teacher") ? "Teacher" :
+                     (User.IsInRole("Student") ? "Student" : ""));
+}
+
+
+@if (ViewBag.ErrorMessage != null)
+{
+    <div class="alert alert-danger">
+        @ViewBag.ErrorMessage
+    </div>
+}
+
+@if (TempData["Info"] != null)
+{
+    <div class="alert alert-info alert-dismissible fade show">
+        @Html.Raw(TempData["Info"])
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close">x</button>
+    </div>
+    <br>
+}
+
+<form class="form" method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+    <label asp-for="Id">User ID</label>
+    <input asp-for="Id" />
+    <span asp-validation-for="Id"></span>
+
+    <label asp-for="Password"></label>
+    <input asp-for="Password">
+    <span asp-validation-for="Password"></span>
+
+    <br>
+    <label>
+        <input asp-for="RememberMe">Remember Me
+    </label>
+    <br>
+
+    <div class="forgot-password">
+        <a href="@Url.Action("ForgotPassword", "Account")">Forgot your password?</a>
+    </div>
+
+    <section>
+        <button>Login</button>
+        <button type="reset">Reset</button>
+    </section>
+</form>

@@ -1,0 +1,85 @@
+﻿@model StudentSignUpVM
+@{
+    ViewBag.Title = "Student Registration";
+}
+
+<div class="admin-header d-flex justify-content-between align-items-center">
+    <div>
+        <p class="text-muted mb-0">Create a new student account</p>
+    </div>
+    <div class="admin-actions">
+        <button class="btn btn-outline-secondary" data-back="@Url.Action("ManageUsers")">
+            <i class="fas fa-arrow-left me-2"></i> Back
+        </button>
+    </div>
+</div>
+
+<form class="form" method="post" enctype="multipart/form-data">
+    @* <div asp-validation-summary="All" class="text-danger"></div> *@
+
+    <label asp-for="Id">User ID</label>
+    <input asp-for="Id" data-upper data-trim readonly />
+    <span asp-validation-for="Id" class="text-danger"></span>
+
+    <label asp-for="Name">Full Name</label>
+    <input asp-for="Name" data-trim data-upper />
+    <span asp-validation-for="Name" class="text-danger"></span>
+
+    <label asp-for="Email">Own Email Address / Parent Email</label>
+    <input asp-for="Email" type="email" data-trim />
+    <span asp-validation-for="Email" class="text-danger"></span>
+
+    <label asp-for="Password">Password</label>
+    <input asp-for="Password" type="password" />
+    <span asp-validation-for="Password" class="text-danger"></span>
+
+    <label asp-for="Phone">Phone Number (self/parent)</label>
+    <input asp-for="Phone" data-trim />
+    <span asp-validation-for="Phone" class="text-danger"></span>
+
+    <label asp-for="Age">Age</label>
+    <input asp-for="Age" id="ageInput" min="13" max="18" data-trim />
+    <span asp-validation-for="Age" class="text-danger"></span>
+
+    <label>Gender</label>
+    <div>
+        <label>
+            <input type="radio" asp-for="Gender" value="M" checked /> Male
+        </label>
+        <label>
+            <input type="radio" asp-for="Gender" value="F" /> Female
+        </label>
+    </div>
+    <span asp-validation-for="Gender" class="text-danger"></span>
+
+    <input type="hidden" asp-for="Role" value="Student" />
+
+
+    <label asp-for="Grade">Grade</label>
+    <input asp-for="Grade" type="number" id="gradeInput" readonly min="7" max="12" />
+    <span asp-validation-for="Grade" class="text-danger"></span>
+
+    <label asp-for="ParentPhone">Parent Phone</label>
+    <input asp-for="ParentPhone" data-trim />
+    <span asp-validation-for="ParentPhone" class="text-danger"></span>
+
+    <label asp-for="ParentEmail">Parent Email</label>
+    <input asp-for="ParentEmail" type="email" data-trim />
+    <span asp-validation-for="ParentEmail" class="text-danger"></span>
+
+    <label asp-for="EnrollmentDate">Enrollment Date</label>
+    <input asp-for="EnrollmentDate" type="date" />
+    <span asp-validation-for="EnrollmentDate" class="text-danger"></span>
+
+    <input type="hidden" asp-for="Role" value="Student" />
+
+    <section style="margin-top: 1rem;">
+        <button type="submit">Register</button>
+        <button type="reset">Reset</button>
+    </section>
+</form>
+
+
+@section Scripts {
+    <script src="/js/adminScript.js"></script>
+}

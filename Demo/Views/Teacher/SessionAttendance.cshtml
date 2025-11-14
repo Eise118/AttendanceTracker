@@ -1,0 +1,299 @@
+@model ManageAttendanceVM
+
+@{
+    ViewBag.Title = $"Attendance: {Model.SubjectName} - {Model.GradeCode}";
+    var presentCount = Model.Students.Count(s => s.AttendanceStatus == "Present");
+    var lateCount = Model.Students.Count(s => s.AttendanceStatus == "Late");
+    var absentCount = Model.Students.Count(s => s.AttendanceStatus == "Absent");
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Teacher/TeacherStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Teacher/SessionAttendanceStyle.css" asp-append-version="true">
+    <style>
+        /* Override select styling for attendance status */
+        .attendance-status option {
+            color: #212529 !important; /* Default text color for all options in dropdown */
+        }
+
+        /* The selected value will use these colors defined in SessionAttendanceStyle.css */
+        .attendance-status.status-present {
+            color: #28a745 !important;
+        }
+        /* Green */
+        .attendance-status.status-late {
+            color: #ffc107 !important;
+        }
+        /* Yellow */
+        .attendance-status.status-absent {
+            color: #dc3545 !important;
+        }
+        /* Red */
+        .attendance-status.status-excused {
+            color: #6c757d !important;
+        }
+
+    </style>
+}
+
+<div class="slim-container">
+
+    <!-- Attendance Chart Card -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">
+                    <h4>Session Attendance Chart</h4>
+                </div>
+                <div class="card-body">
+                    <canvas id="sessionAttendanceChart" height="120"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Serialize chart data for JS -->
+    <script id="session-attendance-chart-data" type="application/json">
+        {
+            "labels": ["Present", "Late", "Absent"],
+            "data": [@presentCount, @lateCount, @absentCount]
+        }
+    </script>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            @{
+                string returnTo = Context.Request.Query["returnTo"];
+                if (string.IsNullOrEmpty(returnTo) && TempData["ReturnTo"] != null)
+                {
+                    returnTo = TempData["ReturnTo"].ToString();
+                    // Keep it for the next request (after form submission)
+                    TempData.Keep("ReturnTo");
+                }
+                if (returnTo == "upcoming")
+                {
+                    <a href="@Url.Action("UpcomingClasses", "Teacher")" class="btn btn-outline-secondary">
+                        <i class="fa fa-arrow-left"></i> Back to Upcoming Classes
+                    </a>
+                }
+                else if (returnTo == "records")
+                {
+                    <a href="@Url.Action("ManageAttendance", "Teacher")" class="btn btn-outline-secondary">
+                        <i class="fa fa-arrow-left"></i> Back to Attendance Records
+                    </a>
+                }
+                else
+                {
+                    <button type="button" class="btn btn-outline-secondary" onclick="history.back()">
+                        <i class="fa fa-arrow-left"></i> Go Back
+                    </button>
+                }
+            }
+            <button type="button" class="btn btn-outline-primary" id="refreshAttendanceBtn">
+                <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+        </div>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+        </div>
+    }
+
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show">
+            @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+        </div>
+    }
+
+    <div class="attendance-header">
+        <h3>Class Attendance</h3>
+        <div class="attendance-info mt-2">
+            <div class="info-item">
+                <strong>Date:</strong> @Model.SessionDate.ToString("dddd, MMMM d, yyyy")
+            </div>
+            <div class="info-item">
+                <strong>Time:</strong> @Model.StartTime.ToString("h\\:mm") - @Model.EndTime.ToString("h\\:mm")
+            </div>
+            <div class="info-item">
+                <strong>Class:</strong> @Model.GradeCode
+            </div>
+            <div class="info-item">
+                <strong>Subject:</strong> @Model.SubjectName
+            </div>
+            <div class="info-item">
+                <strong>Students:</strong> @Model.Students.Count
+            </div>
+        </div>
+    </div>
+
+
+    <div class="attendance-summary">
+        <div class="summary-stat">
+            <span class="summary-number status-present">@presentCount</span>
+            <span>Present</span>
+        </div>
+        <div class="summary-stat">
+            <span class="summary-number status-late">@lateCount</span>
+            <span>Late</span>
+        </div>
+        <div class="summary-stat">
+            <span class="summary-number status-absent">@absentCount</span>
+            <span>Absent</span>
+        </div>
+    </div>
+
+    <!-- Attendance Code Section -->
+    <div class="card-body code-container">
+        @if (Model.HasActiveCode && !Model.IsCodeExpired)
+        {
+            <div class="row">
+                <div class="col-md-6">
+                    <p>Students can use this code to mark themselves as present:</p>
+                    <div class="code-display" id="codeDisplay">@Model.AttendanceCode</div>
+                    <div class="code-expiry">
+                        Code expires in <span id="timer" data-expiration-time="@Model.CodeExpirationTime.ToString("yyyy-MM-ddTHH:mm:ss")"></span>
+                    </div>
+                    <div class="mt-3 small">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Share this code with your students to allow them to mark their attendance.
+                    </div>
+                </div>
+            </div>
+        }
+        else if (Model.CanGenerateCode)
+        {
+            <p>Generate a 6-digit code that students can use to mark their attendance:</p>
+            <button type="button" id="generateCodeBtn" class="btn btn-primary btn-generate-code" data-session-id="@Model.SessionId">
+                <i class="fas fa-key me-2"></i>Generate Attendance Code
+            </button>
+        }
+        else
+        {
+            <p class="text-muted">Attendance codes can only be generated during the session time.</p>
+            <input type="hidden" id="generateCodeBtn" data-session-id="@Model.SessionId">
+
+        }
+    </div>
+
+    <!-- Attendance Table -->
+        <form id="attendanceForm" method="post" action="@Url.Action("BulkUpdateAttendance", "Teacher", new { returnTo = Context.Request.Query["returnTo"] })">        
+        <input type="hidden" name="sessionId" value="@Model.SessionId" />
+        <input type="hidden" id="sessionData"
+               data-has-active-code="@Model.HasActiveCode.ToString().ToLowerInvariant()"
+               data-is-code-expired="@Model.IsCodeExpired.ToString().ToLowerInvariant()"
+               data-code-expiration-time="@Model.CodeExpirationTime.ToString("yyyy-MM-ddTHH:mm:ss")" />
+
+        <div class="position-relative">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">Student Attendance</h4>
+                    <div>
+                        <div class="btn-group btn-group-sm" role="group">
+                            <button type="button" class="btn btn-success" id="markAllPresentBtn">
+                                <i class="fas fa-check me-1"></i>Mark All Present
+                            </button>
+                            <button type="button" class="btn btn-warning" id="markAllLateBtn">
+                                <i class="fas fa-clock me-1"></i>Mark All Late
+                            </button>
+                            <button type="button" class="btn btn-danger" id="markAllAbsentBtn">
+                                <i class="fas fa-times me-1"></i>Mark All Absent
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-container">
+                        <table class="table table-hover attendance-table mb-0">
+                            <thead>
+                                <tr>
+                                    <th style="width: 40px;">#</th>
+                                    <th>ID</th>
+                                    <th>Name</th>
+                                    <th class="status-cell">Status</th>
+                                    <th class="reason-cell">Reason</th>
+                                    <th>Time Recorded</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (int i = 0; i < Model.Students.Count; i++)
+                                {
+                                    var student = Model.Students[i];
+                                    string statusClass = $"status-{student.AttendanceStatus.ToLower()}";
+
+                                    <tr>
+                                        <td>@(i + 1)</td>
+                                        <td>@student.StudentId</td>
+                                        <td>@student.Name</td>
+                                        <td>
+                                            <input type="hidden" name="students[@i].StudentId" value="@student.StudentId" />
+                                            <select class="form-select form-select-sm attendance-status @statusClass"
+                                                    name="students[@i].AttendanceStatus"
+                                                    data-student-id="@student.StudentId"
+                                                    data-session-id="@Model.SessionId">
+                                                @if (student.AttendanceStatus == "Present")
+                                                {
+                                                    <option value="Present" selected>Present</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="Present">Present</option>
+                                                }
+
+                                                @if (student.AttendanceStatus == "Late")
+                                                {
+                                                    <option value="Late" selected>Late</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="Late">Late</option>
+                                                }
+
+                                                @if (student.AttendanceStatus == "Absent")
+                                                {
+                                                    <option value="Absent" selected>Absent</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="Absent">Absent</option>
+                                                }
+                                            </select>
+                                        </td>
+                                        <td>
+                                            <input type="text" class="form-control form-control-sm attendance-reason"
+                                                   name="students[@i].Remarks"
+                                                   value="@student.Remarks"
+                                                   placeholder="Add reason..."
+                                                   data-student-id="@student.StudentId"
+                                                   data-session-id="@Model.SessionId">
+                                        </td>
+                                        <td class="time-recorded">
+                                            @(student.TimeRecorded.HasValue? student.TimeRecorded.Value.ToString("h:mm tt") : "-")
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer d-flex justify-content-between align-items-center">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Save All Changes
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <input type="hidden" name="returnTo" value="@Context.Request.Query["returnTo"]" />
+
+    </form>
+</div>
+
+@section Scripts {
+    <script src="~/js/teacherScript.js" asp-append-version="true"></script>
+}

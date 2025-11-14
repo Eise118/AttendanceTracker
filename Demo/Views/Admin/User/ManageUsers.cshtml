@@ -1,0 +1,104 @@
+@model UserManagementVM
+@{
+    ViewBag.Title = "User Management Dashboard";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true" />
+}
+
+
+    <div id="alertContainer">
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show">
+                @TempData["Success"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show">
+                @TempData["Error"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        }
+    </div>
+
+
+    <div class="admin-header d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="admin-title">User Management</h1>
+        </div>
+        <div class="admin-actions">
+            <div class="dropdown">
+                <h3>Create New User</h3>
+                <ul class="dropdown-menu" aria-labelledby="createUserDropdown">
+                    <li><a class="dropdown-item" href="@Url.Action("SignUpStudent")"><i class="fas fa-user-graduate me-2"></i> Student</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("SignUpTeacher")"><i class="fas fa-chalkboard-teacher me-2"></i> Teacher</a></li>
+                    <li><a class="dropdown-item" href="@Url.Action("SignUpAdmin")"><i class="fas fa-user-shield me-2"></i> Administrator</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="dashboard-container">
+
+        <div class="row mb-4">
+            <!-- Students Card -->
+            <div class="col-md-4 mb-3">
+                <div class="card user-role-card student-card">
+                    <div class="card-body text-center p-4">
+                        <p class="user-role-title">Students</p>
+                        <div class="user-count" id="studentCount">@Model.StudentCount</div>
+                        <p class="text-muted">Manage student accounts, assign classes and view enrollment details</p>
+                        <div class="user-action-buttons">
+                            <a href="@Url.Action("UserList", new { role = "student" })" class="btn btn-primary">
+                                <i class="fas fa-list me-1"></i> View All
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Teachers Card -->
+            <div class="col-md-4 mb-3">
+                <div class="card user-role-card teacher-card">
+                    <div class="card-body text-center p-4">
+                        <p class="user-role-title">Teachers</p>
+                        <div class="user-count" id="teacherCount">@Model.TeacherCount</div>
+                        <p class="text-muted">Manage teacher accounts, assign classes and view teaching schedules</p>
+                        <div class="user-action-buttons">
+                            <a href="@Url.Action("UserList", new { role = "teacher" })" class="btn btn-success">
+                                <i class="fas fa-list me-1"></i> View All
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Administrators Card -->
+            <div class="col-md-4 mb-3">
+                <div class="card user-role-card admin-card">
+                    <div class="card-body text-center p-4">
+                        <p class="user-role-title">Administrators</p>
+                        <div class="user-count" id="adminCount">@Model.AdminCount</div>
+                        <p class="text-muted">Manage administrator accounts and system access permissions</p>
+                        <div class="user-action-buttons">
+                            <a href="@Url.Action("UserList", new { role = "admin" })" class="btn btn-danger">
+                                <i class="fas fa-list me-1"></i> View All
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div> 
+
+@section Scripts {
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+
+}

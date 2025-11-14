@@ -1,0 +1,293 @@
+@model EditUserVM
+@{
+    ViewBag.Title = "Edit User - " + Model.Name;
+
+    var roleIconClass = Model.Role switch
+    {
+        "Student" => "fa-user-graduate",
+        "Teacher" => "fa-chalkboard-teacher",
+        "Admin" => "fa-user-shield",
+        _ => "fa-user"
+    };
+
+    // Generate timestamp for cache busting
+    var timestamp = DateTime.Now.Ticks;
+
+    var photoUrl = !string.IsNullOrEmpty(Model.PhotoURL)
+    ? $"/images/profile/{Model.PhotoURL}?v={timestamp}"
+    : "/images/icon/profile-placeholder.png";
+
+	Console.WriteLine($"Photo URL: {photoUrl}");
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
+    <style>
+        .user-photo-container {
+            width: 150px;
+            height: 150px;
+        }
+
+        .user-photo {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid #fff;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .form-section {
+            margin-bottom: 2rem;
+        }
+
+        .form-section-title {
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            color: var(--admin-dark);
+        }
+
+        .form-section-title i {
+            margin-right: 0.5rem;
+        }
+    </style>
+}
+
+<div class="admin-header d-flex justify-content-between align-items-center">
+    <div>
+        <h1 class="admin-title">Edit User</h1>
+        <p class="text-muted mb-0">Update user information and settings</p>
+    </div>
+    <div class="admin-actions">
+        <a href="@Url.Action("UserList", new { role = Model.Role })" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-2"></i> Back to Details
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header bg-light">
+        <h5 class="mb-0">
+            <i class="fas @roleIconClass me-2"></i>
+            Editing @Model.Role: @Model.Name
+        </h5>
+    </div>
+    <div class="card-body">
+        <form asp-action="EditUser" method="post" enctype="multipart/form-data">
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="Role" />
+            <input type="hidden" asp-for="PhotoURL" />
+
+            <div class="row">
+                <div class="col-md-3 text-center">
+                    <div class="user-photo-container">
+                        <img src="@photoUrl" alt="Profile Photo" class="user-photo">
+
+                    </div>
+                </div>
+
+                <div class="col-md-9">
+                    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+                    <div class="form-section">
+                        <h5 class="form-section-title">
+                            <i class="fas fa-info-circle"></i> Basic Information
+                        </h5>
+
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label asp-for="Name" class="control-label">Full Name</label>
+                                    <input asp-for="Name" class="form-control" />
+                                    <span asp-validation-for="Name" class="text-danger"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label asp-for="Email" class="control-label">Email Address</label>
+                                    <input asp-for="Email" class="form-control" />
+                                    <span asp-validation-for="Email" class="text-danger"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label asp-for="Age" class="control-label">Age</label>
+                                    <input asp-for="Age" class="form-control" type="number" />
+                                    <span asp-validation-for="Age" class="text-danger"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label asp-for="Gender" class="control-label">Gender</label>
+                                    <select asp-for="Gender" class="form-select">
+                                        <option value="M">Male</option>
+                                        <option value="F">Female</option>
+                                    </select>
+                                    <span asp-validation-for="Gender" class="text-danger"></span>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label asp-for="Phone" class="control-label">Phone Number</label>
+                                    <input asp-for="Phone" class="form-control" />
+                                    <span asp-validation-for="Phone" class="text-danger"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label asp-for="Status" class="control-label">Account Status</label>
+                                    <select asp-for="Status" class="form-select">
+                                        <option value="Active">Active</option>
+                                        <option value="Inactive">Inactive</option>
+                                        <option value="Suspended">Suspended</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (Model.Role == "Teacher")
+                    {
+                        <div class="form-section">
+                            <h5 class="form-section-title">
+                                <i class="fas fa-chalkboard"></i> Teacher Information
+                            </h5>
+
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label asp-for="Department" class="control-label">Department</label>
+                                        <select asp-for="Department" class="form-select"
+                                                asp-items="@(ViewBag.Departments != null ? new SelectList(ViewBag.Departments, "DepartmentId", "Name") : null)">
+                                            <option value="">Select Department</option>
+                                        </select>
+                                        <span asp-validation-for="Department" class="text-danger"></span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label asp-for="Qualifications" class="control-label">Qualifications</label>
+                                        <textarea asp-for="Qualifications" class="form-control" rows="5"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (Model.Role == "Student")
+                    {
+                        <div class="form-section">
+                            <h5 class="form-section-title">
+                                <i class="fas fa-user-graduate"></i> Student Information
+                            </h5>
+
+                            <div class="row mb-3">
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label asp-for="Grade" class="control-label">Grade</label>
+                                        <select asp-for="Grade" id="gradeSelect" class="form-select">
+                                            @for (int i = 7; i <= 12; i++)
+                                            {
+                                                <option value="@i">@i</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label asp-for="EnrollmentDate" class="control-label">Enrollment Date</label>
+                                        <input type="date" asp-for="EnrollmentDate" class="form-control" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label asp-for="ParentPhone" class="control-label">Parent/Guardian Phone</label>
+                                        <input asp-for="ParentPhone" class="form-control" />
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label asp-for="ParentEmail" class="control-label">Parent/Guardian Email</label>
+                                        <input asp-for="ParentEmail" class="form-control" type="email" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col-12">
+                                    <div class="form-group">
+                                        <label class="control-label">Assigned Classes</label>
+                                        <select id="classroomSelect" name="ClassroomId" class="form-select">
+                                            <option value="">Select Classroom</option>
+                                            @foreach (var classroom in ViewBag.Classrooms ?? new List<Classroom>())
+                                            {
+                                                var selected = Model.CurrentClassroomId == classroom.Id ? "selected" : "";
+                                                <option value="@classroom.Id" data-grade="@classroom.GradeCode.Substring(0, 1)" selected="@(Model.CurrentClassroomId == classroom.Id)">
+                                                    @classroom.GradeCode
+                                                </option>
+                                            }
+                                        </select>
+                                        <small class="text-muted">Select a classroom to assign this student</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="form-group mt-4 text-end">
+                        <a href="@Url.Action("UserList", new { role = Model.Role })" class="btn btn-outline-secondary">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-admin-primary">
+                            <i class="fas fa-save me-2"></i> Save Changes
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+
+        // For students: Filter classrooms based on grade
+        // const gradeSelect = document.getElementById('gradeSelect');
+        // const classroomSelect = document.getElementById('classroomSelect');
+
+        // if (gradeSelect && classroomSelect) {
+        //     Initially filter the classrooms
+        //     filterClassrooms();
+
+        //     Add change event listener
+        //     gradeSelect.addEventListener('change', filterClassrooms);
+
+        //     function filterClassrooms() {
+        //         const selectedGrade = gradeSelect.value;
+
+        //         Loop through all options
+        //         Array.from(classroomSelect.options).forEach(option => {
+        //             if (option.value === "") return; Skip the placeholder option
+
+        //             const classGrade = option.getAttribute('data-grade');
+        //             if (classGrade === selectedGrade) {
+        //                 option.style.display = "";
+        //             } else {
+        //                 option.style.display = "none";
+        //             }
+        //         });
+        //     }
+        // }
+    </script>
+}

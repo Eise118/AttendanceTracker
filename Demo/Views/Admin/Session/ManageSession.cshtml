@@ -1,0 +1,138 @@
+@model ManageSessionVM
+@{
+    ViewBag.Title = "Session Details";
+    
+    // Get active subjects from the database for potential subject change
+    var activeSubjects = ViewBag.ActiveSubjects as List<Subject> ?? new List<Subject>();
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/UserDashboardStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/ManageSessionStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AddClassScheduleStyle.css" asp-append-version="true">
+}
+
+<div class="admin-header d-flex justify-content-between align-items-center">
+    <div>
+        <p class="text-muted mb-0">View session information or cancel if needed</p>
+    </div>
+    <div class="admin-actions">
+        <a href="@Url.Action("ViewSessions", "Admin", new { 
+            classroomId = Model.ClassroomId, 
+            subjectId = Model.SubjectId,
+            termId = ViewBag.TermId
+        })" class="btn btn-outline-primary ms-2">
+            Back to Sessions
+        </a>
+    </div>
+</div>
+
+<div class="card schedule-card">
+    <div class="card-header bg-light">
+        <div class="d-flex justify-content-between align-items-center">
+            <h3 class="mb-0">
+                <i class="fas fa-calendar-alt me-2"></i>
+                @Model.ClassroomName: @Model.SubjectName
+            </h3><br />
+            <span class="status-badge @(Model.IsCancelled ? "status-cancelled" : "status-active")">
+                @(Model.IsCancelled ? "Cancelled" : "Active")
+            </span>
+        </div>
+    </div>
+
+    <div class="card-body">
+        <form asp-action="CancelSession" method="post" id="sessionForm" class="schedule-form">
+            <input type="hidden" asp-for="SessionId" />
+            <input type="hidden" asp-for="ClassroomId" />
+            <input type="hidden" asp-for="SubjectId" />
+            <input type="hidden" asp-for="TeacherId" />
+            
+            <div class="row mb-4">
+                <div class="col-md-12">
+                    <div class="info-alert">
+                        <i class="fa fa-info-circle"></i> 
+                        Session details are shown below.
+                    </div>
+                    <div class="session-info-card">
+                        <div class="session-info-vertical">
+                            <div class="session-info-row">
+                                <div class="session-info-label">Class:</div>
+                                <div class="session-info-value">@Model.ClassroomName</div>
+                            </div>
+                            <div class="session-info-row">
+                                <div class="session-info-label">Date:</div>
+                                <div class="session-info-value">@Model.SessionDate.ToString("MMMM d, yyyy") (@Model.SessionDate.DayOfWeek)</div>
+                            </div>
+                            <div class="session-info-row">
+                                <div class="session-info-label">Subject:</div>
+                                <div class="session-info-value">@Model.SubjectName</div>
+                            </div>
+                            <div class="session-info-row">
+                                <div class="session-info-label">Teacher:</div>
+                                <div class="session-info-value">@Model.TeacherName</div>
+                            </div>
+                            <div class="session-info-row">
+                                <div class="session-info-label">Time:</div>
+                                <div class="session-info-value">
+                                    @DateTime.Today.Add(Model.StartTime).ToString("hh:mm tt") - @DateTime.Today.Add(Model.EndTime).ToString("hh:mm tt")
+                                </div>
+                            </div>
+                            @if (Model.IsCancelled)
+                            {
+                                <div class="session-info-row">
+                                    <div class="session-info-label">Cancellation Reason:</div>
+                                    <div class="session-info-value text-danger">
+                                        @(string.IsNullOrEmpty(Model.CancellationReason) ? "No reason provided" : Model.CancellationReason)
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            @if (!Model.IsCancelled)
+            {
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input asp-for="IsCancelled" class="form-check-input" id="cancelSessionToggle" />
+                            <label class="form-check-label" for="cancelSessionToggle">
+                                Cancel this session
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="cancellationSection" class="cancellation-section d-none">
+                    <div class="row mb-3">
+                        <div class="col-12">
+                            <div class="form-group">
+                                <label asp-for="CancellationReason" class="form-label">Cancellation Reason</label>
+                                <textarea asp-for="CancellationReason" class="form-control" rows="3" 
+                                         placeholder="Please provide a reason for cancelling this session (optional)"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="form-buttons">
+                    <a href="@Url.Action("ViewSessions", "Admin")" class="btn btn-schedule-secondary me-2">Back</a>
+                    <button type="submit" class="btn btn-danger" id="saveChangesBtn">
+                        <i class="fas fa-ban me-2"></i> Cancel Session
+                    </button>
+                </div>
+            }
+            else 
+            {
+                <div class="form-buttons">
+                    <a href="@Url.Action("ViewSessions", "Admin")" class="btn btn-schedule-secondary">Back to Sessions</a>
+                </div>
+            }
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+}

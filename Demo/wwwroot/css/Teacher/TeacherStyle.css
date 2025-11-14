@@ -1,0 +1,51 @@
+/* Teacher Schedule Specific Styles */
+.subject-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 10px;
+}
+
+.subject-legend-item {
+    display: flex;
+    align-items: center;
+    margin-right: 15px;
+    margin-bottom: 10px;
+}
+
+.color-box {
+    width: 20px;
+    height: 20px;
+    display: inline-block;
+    margin-right: 8px;
+    border-radius: 4px;
+}
+
+.subject-name {
+    font-size: 14px;
+}
+
+.timetable-wrapper {
+    margin-bottom: 20px;
+}
+
+.timetable-container {
+    overflow-x: visible !important; /* Override the auto scroll from TimeTableStyle.css */
+    max-width: 100%;
+    min-width: unset !important; /* Remove any fixed min-width */
+}
+
+/* Make the timetable responsive instead of scrolling */
+.timetable {
+    width: 100%;
+    min-width: unset !important; /* Remove any fixed min-width */
+    overflow-x: auto; /* Let this element handle the scrolling instead */
+}
+
+/* Make sure the main container properly handles overflow */
+@media (max-width: 992px) {
+    .container.mt-4 {
+        padding-left: 0;
+        padding-right: 0;
+    }
+}

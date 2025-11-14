@@ -1,0 +1,97 @@
+﻿@model List<ClassScheduleVM>
+
+@{
+    ViewBag.Title = "My Teaching Schedule";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/TimeTableStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Teacher/SessionAttendanceStyle.css" asp-append-version="true">
+}
+
+<div class="slim-container">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+                    <h2 class="mb-0">Teaching Schedule for @ViewBag.TeacherName</h2>
+                    <button class="btn btn-light btn-sm" data-print="#timetableContainer" data-print-exclude-details="true" data-print-title="Teaching Schedule for @ViewBag.TeacherName">
+                        <i class="fas fa-print me-1"></i> Print Schedule
+                    </button>
+                </div>
+
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+                        <span id="currentWeekDisplay" class="mx-2 fw-bold">Current Week</span>
+                        <br>
+                        <div class="week-navigation">
+                            <button type="button" class="btn btn-sm btn-outline-primary me-2" id="prevWeekBtn">
+                                <i class="fa fa-chevron-left"></i> Previous Week
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-primary ms-2" id="nextWeekBtn">
+                                Next Week <i class="fa fa-chevron-right"></i>
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary d-none" id="resetWeekBtn">
+                                Reset to Current Week
+                            </button>
+                        </div>
+                        <br>
+                    </div>
+
+                    <div id="scheduleContent">
+                        <!-- Timetable container with data attribute for AJAX loading -->
+                        <div id="timetableContainer" data-teacher-id="@ViewBag.TeacherId">
+                            @if (!Model.Any())
+                            {
+                                <div class="alert alert-info">
+                                    <i class="fas fa-info-circle me-2"></i>
+                                    You don't have any scheduled classes at the moment.
+                                </div>
+                            }
+                            else
+                            {
+                                <partial name="_TimeTablePartial" model="Model" />
+                            }
+                        </div>
+
+                        <div class="card mt-4 no-print">
+                            <div class="card-header bg-secondary text-white">
+                                <h3 class="mb-0">Schedule Details</h3>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-striped table-hover mb-0">
+                                        <thead>
+                                            <tr>
+                                                <th>Day</th>
+                                                <th>Time</th>
+                                                <th>Subject</th>
+                                                <th>Class</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="scheduleDetailsTable">
+                                            @foreach (var schedule in Model.OrderBy(s => s.DayOfWeek).ThenBy(s => s.StartTime))
+                                            {
+                                                <tr>
+                                                    <td>@schedule.DayOfWeek</td>
+                                                    <td>@schedule.StartTime.ToString(@"hh\:mm") - @schedule.EndTime.ToString(@"hh\:mm")</td>
+                                                    <td>@schedule.SubjectName</td>
+                                                    <td>@schedule.ClassroomGradeCode</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/app.js" asp-append-version="true"></script>
+    <script src="~/js/teacherScript.js" asp-append-version="true"></script>
+}

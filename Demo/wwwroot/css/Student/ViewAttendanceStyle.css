@@ -1,0 +1,67 @@
+﻿/* Attendance Circle Styling */
+.attendance-circle {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto;
+    border: 10px solid;
+    transition: all 0.3s ease;
+}
+
+.attendance-circle.good {
+    border-color: #28a745;
+    box-shadow: 0 0 10px rgba(40, 167, 69, 0.5);
+}
+
+.attendance-circle.warning {
+    border-color: #ffc107;
+    box-shadow: 0 0 10px rgba(255, 193, 7, 0.5);
+}
+
+.attendance-circle.danger {
+    border-color: #dc3545;
+    box-shadow: 0 0 10px rgba(220, 53, 69, 0.5);
+}
+
+.percentage {
+    font-size: 1.75rem;
+    font-weight: bold;
+}
+
+.stat-value {
+    font-size: 1.25rem;
+    font-weight: bold;
+}
+
+.stat-label {
+    font-size: 0.875rem;
+    color: #6c757d;
+}
+
+.attendance-summary-card {
+    transition: transform 0.2s;
+}
+
+/* Badge styling */
+.badge {
+    padding: 0.5em 0.75em;
+    font-weight: 500;
+}
+
+/* Table responsive styling */
+.table-responsive {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Filter styling */
+#filterStatus {
+    min-width: 120px;
+}
+
+.attendance-stats .stat-value {
+    margin-top: 15px;
+}

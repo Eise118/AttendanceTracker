@@ -1,0 +1,138 @@
+@model TermVM
+
+@{
+    ViewBag.Title = "Term Details";
+}
+
+@section head {
+    <link rel="stylesheet" href="~/css/Admin/TermStyle.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Admin/AdminStyle.css" asp-append-version="true">
+}
+
+<div class="container mt-4">
+
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-success alert-dismissible fade show">
+                    @TempData["Success"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+                </div>
+            }
+
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-danger alert-dismissible fade show">
+                    @TempData["Error"]
+                    <button type="button" class="btn-close" data-bs-dismiss="alert">x</button>
+                </div>
+            }
+            
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card term-card">
+                <div class="card-header term-header">
+                    <div id="termViewMode">
+                        <h3 class="term-title">@Model.Name</h3>
+                    </div>
+                    @if (Model.ClassScheduleCount == 0)
+                    {
+                        <a href="@Url.Action("EditTerm", "Admin", new { id = Model.Id })" class="btn btn-sm btn-outline-primary">
+                            <i class="fas fa-edit"></i> Edit
+                        </a>
+                    }
+                    else
+                    {
+                        <p class="text-warning"><i class="fas fa-exclamation-triangle"></i> To edit or delete the term, ensure no schedule is in this term</p>
+                    }
+                </div>
+                <div class="card-body term-details">
+                    <div id="termDetailsViewMode">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="term-date">
+                                    <i class="fas fa-calendar-day"></i>
+                                    <span><strong>Start Date:</strong> @Model.StartDate.ToString("MMMM d, yyyy")</span>
+                                </div>
+                                <div class="term-date">
+                                    <i class="fas fa-calendar-check"></i>
+                                    <span><strong>End Date:</strong> @Model.EndDate.ToString("MMMM d, yyyy")</span>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="term-classes">
+                                    <i class="fas fa-chalkboard"></i>
+                                    <span><strong>Class Schedules:</strong> @Model.ClassScheduleCount</span>
+                                </div>
+                                <div class="term-classes">
+                                    <i class="fas fa-clock"></i>
+                                    <span><strong>Duration:</strong> @((Model.EndDate - Model.StartDate).Days) days</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="termDetailsEditMode" style="display:none">
+                        <div class="row mb-4">
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label asp-for="StartDate" class="form-label">Start Date</label>
+                                    <input type="date" asp-for="StartDate" class="form-control" form="editTermForm" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group mb-3">
+                                    <label asp-for="EndDate" class="form-label">End Date</label>
+                                    <input type="date" asp-for="EndDate" class="form-control" form="editTermForm" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2 mt-3">
+                            <button type="submit" class="btn btn-primary" form="editTermForm">
+                                <i class="fas fa-save"></i> Save Changes
+                            </button>
+                            <button type="button" id="cancelEditTerm" class="btn btn-outline-secondary">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (Model.ClassScheduleCount > 0)
+                    {
+                        <div class="mt-4">
+                            <h5>Class Schedules</h5>
+                            <p class="text-muted">This term has @Model.ClassScheduleCount associated class schedules.</p>
+
+                            <a href="@Url.Action("ViewSessions", "Admin", new { termId = Model.Id })" class="btn btn-outline-primary">
+                                <i class="fas fa-calendar-alt me-2"></i>View Associated Classes
+                            </a>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert alert-info mt-4">
+                            <i class="fas fa-info-circle me-2"></i>
+                            This term doesn't have any class schedules yet.
+                        </div>
+                    }
+                </div>
+                <div class="card-footer term-actions">
+                    @if (Model.ClassScheduleCount == 0)
+                    {
+                        <a href="@Url.Action("DeleteTerm", "Admin", new { id = Model.Id })" class="btn btn-outline-danger"
+                           onclick="return confirm('Are you sure you want to delete this term?');">
+                            <i class="fas fa-trash me-1"></i> Delete
+                        </a>
+                    }
+                    <a asp-action="ViewTerms" class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-1"></i> Back to List
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/js/adminScript.js" asp-append-version="true"></script>
+}

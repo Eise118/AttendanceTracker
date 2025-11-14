@@ -1,0 +1,124 @@
+﻿/* Main container enhancements */
+.container {
+    max-width: 900px;
+}
+
+/* Card styling */
+.card {
+    border: none;
+    border-radius: 12px;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border: 2px solid #e0e0e0;
+}
+
+/* Card header */
+.card-header {
+    border-radius: 12px 12px 0 0 !important;
+    padding: 18px 24px;
+    border-bottom: none;
+}
+
+.card-header h4 {
+    font-weight: 600;
+    letter-spacing: 0.5px;
+}
+
+/* Card body styling */
+.card-body {
+    padding: 30px 24px;
+}
+
+/* Form inputs */
+.form-control-lg {
+    height: 60px;
+    font-size: 28px;
+    letter-spacing: 4px;
+    font-weight: 500;
+}
+
+.form-control-lg::placeholder {
+    letter-spacing: normal;
+    font-size: 16px;
+    opacity: 0.7;
+}
+
+.input-group-text {
+    background-color: #f8f9fa;
+    border-right: none;
+    padding-left: 16px;
+    padding-right: 16px;
+}
+
+.input-group-text i {
+    color: #6c757d;
+    font-size: 18px;
+}
+
+/* Button styling */
+.btn-lg {
+    padding: 14px 24px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    transition: all 0.3s ease;
+}
+
+.btn-primary {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+/* Card footer */
+.card-footer {
+    border-radius: 0 0 12px 12px !important;
+    padding: 18px 24px;
+    border-top: none;
+    background-color: #f8f9fa;
+}
+
+.card-footer p {
+    margin-bottom: 8px;
+    color: #6c757d;
+}
+
+.card-footer i {
+    width: 20px;
+    text-align: center;
+}
+
+/* Responsive adjustments */
+@media (max-width: 767px) {
+    .card-body {
+        padding: 20px 16px;
+    }
+    
+    .form-control-lg {
+        height: 50px;
+        font-size: 24px;
+    }
+    
+    .btn-lg {
+        padding: 12px 20px;
+    }
+}
+
+/* Animation for success message */
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.alert-success {
+    animation: fadeIn 0.5s ease-out;
+}
+
+/* Code input appearance */
+input[pattern="[0-9]{6}"] {
+    font-family: 'Courier New', monospace;
+}
+
+/* Remove spin buttons from number inputs */
+input[inputmode="numeric"]::-webkit-outer-spin-button,
+input[inputmode="numeric"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
